@@ -620,6 +620,8 @@ const CFG={
     gas:{name:'Gas station',level:4,jobs:5,need:{concrete:4,steel:3},price:700,time:60,pay:700,xp:40,color:0x2f6fd0},
     dealer:{name:'Car dealership',level:4,jobs:12,need:{steel:4,window:4,concrete:4},price:1500,time:120,pay:1800,xp:70,color:0x30404f},
     parking:{name:'Parking lot',level:1,jobs:0,need:{},price:100,time:5,pay:0,xp:5,color:0x2f6fd0},
+    furnish:{name:'Furniture store',level:7,jobs:7,need:{concrete:3,lumber:4,window:2},price:700,time:60,pay:700,xp:45,color:0x8a5f3c},
+    cityhall:{name:'City hall',level:5,jobs:10,need:{concrete:6,block:4,window:4},price:1500,time:90,pay:600,xp:80,color:0x2f4f7f},
     mall:{name:'Shopping center',level:9,jobs:30,need:{concrete:10,sbeam:3,window:8},price:3500,time:180,pay:3200,xp:110,color:0x2f8f83}},
   /* services: capacity in people (utilities) or coverage radius in tiles; "from" is the population at which residents start to need it */
   civic:{
@@ -1169,6 +1171,7 @@ function emblem(m,k,x,y,z,c){m.rbox(x,y,z,2,2,.16,.6,0xf6f2e9);const Y=y+1,f=z+.
 const car_=(m,x,z,col)=>{m.rbox(x,.5,z,1.85,.65,4.5,.28,col,7);m.rbox(x,1.1,z-.2,1.65,.55,2.3,.25,0x2e4354,6);for(const a of[-.9,.9])for(const b of[-1.45,1.45])m.torus([x+a,.5,z+b],0,.3,.14,12,8,0x1b1d21);m.solid(x,z,2,4.6,1.7)};
 const bays=(m,x0,z,n)=>{for(let i=0;i<=n;i++)m.box(x0+i*2.7,.14,z,.1,.01,5.4,0xe8e6dc)};
 function makerModel(k,hi){const m=new Model();m.seed=41+k.length;
+  if(INTERIORS[k]){pad(m,0x9d988d,TX.concrete);intFar(m,k,INTERIORS[k].col,hi);return m}
   if(k==='lumber'){pad(m,0x9a8a68,TX.gravel);pitched(m,-2.6,-3,9,7,4.2,0xa9774a,0x6d3f32,TX.wood,hi,2.6);m.box(-2.6,.14,.52,4.4,3.4,.06,0x3a2a1e);
     for(let r=0;r<3;r++)for(let i=0;i<5-r;i++){const x=3+i*.85+r*.42;m.tube([x,.55+r*.72,1],[x,.55+r*.72,6.6],.42,.42,10,0x8a5c36,0,TX.wood);m.tube([x,.55+r*.72,6.6],[x,.55+r*.72,6.63],.34,.34,10,0xdcb884)}m.solid(4.7,3.8,4.5,5.8,2.4);
     for(let i=0;i<6;i++)m.rbox(-4.8,.14+i*.2,5,4.6,.17,1.5,.02,0xd9b37a,0,TX.wood);m.solid(-4.8,5,4.6,1.5,1.4);m.torus([-.4,1.5,2.6],2,.8,.08,20,6,0xc9d1d8,9);m.rbox(-.4,.14,2.6,2.4,.7,1,.04,0x6a4a33,0,TX.wood);m.solid(-.4,2.6,2.4,1,1.7);
@@ -1234,13 +1237,14 @@ function homeModel(k,v,hi){const m=new Model();m.seed=600+v*19+k.length*7;
     const h=block(0,-1.2,w,d,floors,c,TX.panel,{door:true});for(let f=1;f<floors;f+=k==='highrise'?3:2)m.rbox(0,f*3+.45,-1.2,w+.5,.22,d+.5,.05,0xf6f2e9);
     if(k==='highrise'){m.rbox(0,h+.2,-1.2,4.4,2.4,3.6,.15,0x56606a,9);m.tube([0,h+2.6,-1.2],[0,h+7,-1.2],.14,.04,6,0x777f88,9);m.ball(0,h+7.2,-1.2,.2,0xff4433,7,1,1,4)}else m.rbox(-2,h+.2,-1.2,2.8,1.4,2.4,.12,0xaab0b6,9);
     const f=-1.2+d/2;m.door(0,.14,f,0x2f3b46,2.6,2.2);m.rbox(0,3,f+.8,4.6,.18,1.6,.05,0x39434f,9);walk(0,f+.2,2.6);m.tree(-6.4,6,1.1,0,hi);m.tree(6.4,6,1.1,3,hi)}
+  if(INTERIORS[k]?.swap&&hi)lobbySolids(m,k);
   return m}
 function shopModel(k,hi){const m=new Model();m.seed=800+k.length*13;const c=CFG.shops[k].color,cream=0xf0ebdf;pad(m,0xbdb8ae,TX.paver);
   const front=(x,z,w,d,h,wall,tex)=>{flat(m,x,z,w,h,d,wall,c,tex);const f=z+d/2,ww=w*.3;m.rbox(x,h-.95,f+.1,w-.9,1,.18,.08,c,7);for(let i=0;i<7;i++)m.rbox(x-1.5+i*.5,h-.74,f+.22,.28,.36+(i*3%2)*.12,.04,.08,cream,10);
     for(const s of[-1,1]){m.rbox(x+s*(w/2-.14),.14,f+.06,.34,h,.16,.06,trimC);m.ball(x+s*(w*.5-.7),h-.42,f+.3,.13,0xffe4a8,8,.8,1,2);m.tube([x+s*(w*.5-.7),h-.3,f],[x+s*(w*.5-.7),h-.36,f+.3],.03,.03,5,darkC)}
     m.rbox(x,.14,f+.45,2.2,.07,.8,.02,0x3f444b,0,TX.carpet);
     m.window(x-w*.28,.6,f,0,ww,2.3,0x262c33,{glass:0x9fd0e8,simple:!hi});m.window(x+w*.28,.6,f,0,ww,2.3,0x262c33,{glass:0x9fd0e8,simple:!hi});m.door(x,.14,f,0x3c2f28,2.4,1.5)};
-  if(k==='gas'||k==='dealer')intFar(m,k,c,hi);
+  if(INTERIORS[k])intFar(m,k,c,hi);
   else if(k==='parking'){m.box(0,.14,0,15.4,.02,15.4,0x52575f,0,TX.asphalt);bays(m,-6.75,-3.6,5);bays(m,-6.75,4.6,5);
     m.tube([7.2,.14,7],[7.2,3.4,7],.07,.07,7,0x8d949c,9);m.rbox(7.2,3,7,1.2,1.2,.14,.05,c,7);m.box(7.0,3.15,7.09,.16,.9,.02,cream,10);m.box(7.25,3.75,7.09,.4,.15,.02,cream,10);m.box(7.25,3.4,7.09,.4,.15,.02,cream,10);m.box(7.45,3.52,7.09,.14,.3,.02,cream,10)}
   else if(k==='mall'){front(0,-2.4,15.2,10,8.4,cream,TX.stone);emblem(m,k,0,9.1,2.6,c);planter(m,-5,3,hi,2.4);planter(m,5,3,hi,2.4);m.rbox(0,8.6,-2.4,6,2.2,5,.8,0x9fd0e8,6);wins(m,0,4.6,2.62,14,6,hi,c);for(const x of[-6.6,6.6])m.tree(x,5.8,1,0,hi);m.bench(-2.8,5.8,0);m.bench(2.8,5.8,0)}
@@ -1255,6 +1259,7 @@ function shopModel(k,hi){const m=new Model();m.seed=800+k.length*13;const c=CFG.
     else for(const x of[-3.4,3.4]){m.tube([x-1,1.55,f+2.6],[x+1,1.55,f+2.6],.035,.035,6,0x8d949c,9);for(const q of[-1,1])m.tube([x+q,.14,f+2.6],[x+q,1.55,f+2.6],.03,.03,6,0x8d949c,9);for(let j=0;j<5;j++)m.rbox(x-.7+j*.35,.75,f+2.6,.24,.75,.6,.07,[0xd8574e,0x2f6fd0,0xf2c230,0x3aa56b,0x9d7ad8][j],0,TX.carpet);m.solid(x,f+2.6,2.1,.7,1.6)}}
   return m}
 function civicModel(k,hi){const m=new Model();m.seed=900+k.length;
+  if(INTERIORS[k]){pad(m,0xbdb8ae,TX.paver);intFar(m,k,INTERIORS[k].col,hi);return m}
   if(k==='power'){pad(m,0x8f9a72,TX.gravel);for(const z of[-4.8,-.8,3.2])for(const x of[-4.2,1.2]){m.quad([x-2.2,.9,z+1.5],[x+2.2,.9,z+1.5],[x+2.2,2.4,z-1],[x-2.2,2.4,z-1],0x24406e,9);for(const s of[-1.7,1.7])m.box(x+s,.14,z-.6,.14,2,.14,0x8d949c,9);m.solid(x,z,4.4,2.6,2.4)}
     flat(m,5.8,-3,2.8,2.8,3.4,0x9aa2aa,0x39434f,TX.panel);m.door(5.8,.14,-1.3,0xf2c230,2.2,1);m.fence(-7.6,6.8,7.6,6.8,0x8d949c,1.8);m.fence(-7.6,-7.6,7.6,-7.6,0x8d949c,1.8)}
   else if(k==='water'){pad(m);for(const[a,b]of[[-3,-3],[3,-3],[-3,3],[3,3]]){m.tube([a,.14,b],[a*.6,11,b*.6],.28,.22,8,0x8d949c,9);m.solid(a,b,.7,.7,11)}m.cyl(0,10.8,0,3.4,3.8,3.8,24,0x4f93b8,9,TX.panel);m.cyl(0,14.6,0,4.1,.2,1.8,24,0x39434f,9);m.tube([0,.14,0],[0,10.8,0],.5,.5,10,0x8d949c,9);m.solid(0,0,1.2,1.2,11);for(let i=0;i<24;i++)m.box(3*(1-i*.017),.5+i*.44,3*(1-i*.017)+.3,.6,.07,.07,0x56606a,9);flat(m,5.6,-5.4,3,3,3,0xd9d2c3,0x39434f);m.door(5.6,.14,-3.9,0x2f3b46,2.2,1)}
@@ -1945,7 +1950,7 @@ const wx=i=>i*T-HALF+T/2,tileOf=v=>Math.floor((v+HALF)/T);
 const stats=()=>cityInfo();
 
 /* ---------- meshes ---------- */
-const built=(f,asset)=>{const own=asset&&ASSETS[asset],hi=own?{d:own.d,solids:f(true).solids}:f(true),lo=own||f(false),a=makeMesh(hi.d);a.solids=hi.solids;return[a,makeMesh(lo.d)]};
+const built=(f,asset)=>{const own=asset&&ASSETS[asset],hi=own?{d:own.d,solids:f(true).solids}:f(true),lo=own||f(false),a=makeMesh(hi.d);a.solids=hi.solids;a.mass=hi.mass;return[a,makeMesh(lo.d)]};
 const lazy=make=>{const c={};return(...k)=>c[k]||(c[k]=make(...k))};
 const M={house:Array.from({length:12},(_,v)=>built(h=>house(v,h))),shop:[0,1,2,3,4,5].map(v=>built(h=>shop(v,h))),
   factory:[0,1,2,3].map(v=>built(h=>factory(v,h))),park:[0,1,2].map(v=>built(h=>park(v,h)))};
@@ -1982,7 +1987,7 @@ const impostor=lazy(t=>{const m=simple(q=>{if(t==='road')q.box(0,0,0,T,.3,T,0x44
 const PALE=[0xe9dcb8,0xb6644c,0xf1eee6,0x9fb8c9,0xd6a58c,0xc9d3b4],ROOFC=[0x8e4a3d,0x4d5663,0x6d5040,0x39434f];
 let massN=0;const massOf=new Map();
 function massing(mesh){
-  let m=massOf.get(mesh);if(m===undefined){const big=(mesh.solids||[]).filter(([a,b,c,d,h])=>h>2&&(c-a)*(d-b)>9);const n=massN++;
+  let m=massOf.get(mesh);if(m===undefined){const big=mesh.mass||(mesh.solids||[]).filter(([a,b,c,d,h])=>h>2&&(c-a)*(d-b)>9);const n=massN++;
     m=big.length?simple(q=>{for(const[a,b,c,d,h]of big){const x=(a+c)/2,z=(b+d)/2;q.box(x,0,z,c-a,h-1,d-b,PALE[n%6]);q.box(x,h-1,z,c-a+.4,.8,d-b+.4,ROOFC[n%4])}}):null;
     if(m)m.noShadow=true;massOf.set(mesh,m)}
   return m;
@@ -2425,7 +2430,7 @@ function render(dt){
     for(const s of ch.list){
       const dx=s.x-cam.eye[0],dz=s.z-cam.eye[2],d=Math.hypot(dx,dz,cam.eye[1]);
       if(overview){emit(impostor(s.t),s.x,0,s.z,s.rot,1);continue}
-      if(intHidden.size&&s.t==='shop'&&intHidden.has(s.x+','+s.z))continue; /* drawn by interiors.js, with its inside */
+      if(intHidden.size&&s.t!=='road'&&intHidden.has(s.x+','+s.z))continue; /* drawn by interiors.js, with its inside */
       if(d>far||(d>50&&!seen(s.x,s.z,14)))continue;
       /* flower beds and planted trees cost far more than they show from a distance */
       if(s.deco&&d>massAt*(s.deco==='trees'?2:1))continue;
@@ -4437,6 +4442,9 @@ for(const[id,label,title,fn]of[['dLeft','⟲','Turn left',()=>dress.yaw+=.6],['d
   const b=btn(label,dTools,fn);b.id=id;b.title=title;b.setAttribute('aria-label',title)}
 const wardrobeOpen=()=>!!dress.state;
 const copy=o=>JSON.parse(JSON.stringify(o));
+/* a shop's fitting mirror: the same screen as the wardrobe at home */
+function openDressing(){if(dress.state)return;if(mpGuest()){toast('Change your look from the join screen');return}
+  releaseAll();input.x=input.y=0;me.moving=false;me.speed=0;me.auto=null;dress.state='opening';dress.item=null;dress.back={x:me.x,z:me.z,h:me.h,yaw:look.yaw,pitch:look.pitch};showDress();dress.tab='top';drawDress()}
 function openWardrobe(it){
   if(dress.state)return;const reach=wardReach(it);if(!reach)return;
   releaseAll();input.x=input.y=0;me.moving=false;me.speed=0;me.auto=null;
@@ -7363,7 +7371,7 @@ function happyLayer(u){const bands=TINTS.map(()=>[]);for(const h of cityInfo().h
 $('happy').style.pointerEvents='auto';$('happy').onclick=()=>openPanel({type:'happy'});
 
 /* ===================== progression: XP feedback, level-ups, locked previews, construction effects ===================== */
-const ABOUT={villa:'A luxury home in imported hardwood and granite.',skytower:'A marble-clad tower on a specialty alloy frame.',starter:'A small first home. Cheap and quick.',brick:'A sturdy family home in brick.',family:'More room for a growing family.',large:'A wide two-storey home.',luxury:'A grand residence that pays far more tax.',
+const ABOUT={furnish:'Sofas, beds and tables to walk among.',cityhall:'Your office: walk in for the city’s figures.',villa:'A luxury home in imported hardwood and granite.',skytower:'A marble-clad tower on a specialty alloy frame.',starter:'A small first home. Cheap and quick.',brick:'A sturdy family home in brick.',family:'More room for a growing family.',large:'A wide two-storey home.',luxury:'A grand residence that pays far more tax.',
   duplex:'Two households on one plot.',town:'A terrace of townhouses.',aptS:'Small apartment block.',complex:'Several apartment wings around a court.',lowrise:'City apartments.',midrise:'A tall residential block.',highrise:'A skyline tower for over a hundred residents.',
   grocery:'Food and jobs close to home.',coffee:'A neighbourhood meeting place.',restaurant:'Sit-down dining.',clothing:'Fashion and jobs.',hardware:'Tools and supplies.',gas:'Keeps vehicles fuelled.',dealer:'Opens the showroom so you can buy cars.',parking:'Somewhere to leave vehicles.',mall:'A large shopping centre with many jobs.',
   lumber:'Makes timber, framing lumber and beams.',concrete:'Makes concrete, cement and blocks.',metal:'Makes fasteners, steel and rebar.',supply:'Makes windows, doors, drywall and roofing.',furniture:'Makes furniture and furnishings.',
@@ -8267,7 +8275,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='b1384cee15',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='40aca7578a',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -9615,6 +9623,7 @@ function intSolids(m,k){
   const I=INTERIORS[k],{x0,x1,z0,z1,h,door,dw}=I,t=.34;
   m.solid((x0+x1)/2,z0,x1-x0+t,t,h);m.solid(x0,(z0+z1)/2,t,z1-z0,h);m.solid(x1,(z0+z1)/2,t,z1-z0,h);
   const a=door-dw/2,b=door+dw/2;m.solid((x0+a)/2,z1,a-x0,t,h);m.solid((b+x1)/2,z1,x1-b,t,h);
+  if(I.fit){fitSolids(m,k);return}
   for(const[x,z,w,d,hh]of INT_FURN[k])m.solid(x,z,w,d,hh);
   for(const[x,z,w,d]of INT_PART[k])m.solid(x,z,w,d,h);
 }
@@ -9624,18 +9633,19 @@ function intShell(m,k,glass,col,hi=true){
   const I=INTERIORS[k],{x0,x1,z0,z1,h,door,dw}=I,w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
   const pane=glass||{box:(x,y,z,a,b,c,_,__)=>m.box(x,y,z,a,b,c,0x6d93ad,1)};
   m.box(cx,0,cz,w+.5,.16,d+.5,0x9b978c,0,TX.concrete);m.box(cx,.14,cz,w-.2,.02,d-.2,I.floor[0],0,I.floor[1]);
-  const front=I.holes.concat([[door-dw/2-x0,dw,0,3,'door']]);
+  const front=I.holes.concat([[door-dw/2-x0,dw,0,Math.min(3,h-.2),'door']]);
   fieldWall(m,pane,x0,z1,x1,z1,h,I.wall,I.tex,front);
   fieldWall(m,pane,x0,z0,x1,z0,h,I.wall,I.tex,[]);
-  for(const x of[x0,x1])fieldWall(m,pane,x,z0,x,z1,h,I.wall,I.tex,hi?[[d-3.4,2.4,1.1,h-1]]:[]);
+  for(const x of[x0,x1])fieldWall(m,pane,x,z0,x,z1,h,I.wall,I.tex,hi?d>6?[[d-3.4,2.4,1.1,h-1]]:[]:[]);
   for(const x of[x0,x1])for(const z of[z0,z1])m.box(x,0,z,.44,h+.15,.44,0x8d8578,0,TX.stone);
   /* sign band, door frame and canopy */
-  m.box(cx,h-.55,z1+.22,w+.5,.95,.16,col,7);plate(m,k==='gas'?'SPROUT MART':'SPROUT MOTORS',k==='gas'?-3:cx,h-.34,z1+.36,k==='gas'?.34:.44,col,0xf6f2e9,1);
-  for(const s of[-1,1]){m.box(door+s*(dw/2+.06),.14,z1,.12,2.95,.42,0x2f3943,9);planter(m,door+s*(dw/2+.9),z1+.62,hi,.8)}
+  m.box(cx,h-.55,z1+.22,w+.5,.95,.16,col,7);if(!I.swap)plate(m,I.name||(k==='gas'?'SPROUT MART':'SPROUT MOTORS'),k==='gas'?-3:cx,h-.34,z1+.36,I.name?Math.min(.36,(w-.8)/(I.name.length*1.25)):k==='gas'?.34:.44,col,0xf6f2e9,1);
+  for(const s of[-1,1]){m.box(door+s*(dw/2+.06),.14,z1,.12,2.95,.42,0x2f3943,9);if(!I.fit)planter(m,door+s*(dw/2+.9),z1+.62,hi,.8)}
   m.box(door,3.14,z1,dw+.24,.14,.42,0x2f3943,9);m.box(door,3.3,z1+.6,dw+1,.14,1.2,col,7);m.box(door,.15,z1+.55,dw+.4,.04,.9,0x3f444b,0,TX.carpet);
 }
 function intRoof(m,k,col){
   const{x0,x1,z0,z1,h}=INTERIORS[k],w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+  if(INTERIORS[k].fit){upperFloors(m,k,col);return}
   if(k==='gas'){m.rbox(1.9,4.6,3,12,.55,8,.15,col,7);m.box(1.9,4.58,3,10,.04,6,0xfff4d0,2);lettering_(m,'FUEL',1.9,4.72,7.06,.34,0xf6f2e9);}
   m.box(cx,h,cz,w+.5,.22,d+.5,0xf2f1ec);m.box(cx,h+.22,cz,w+.2,.12,d+.2,0x6d767e,0,TX.gravel);
   for(const z of[z0-.2,z1+.2])m.box(cx,h+.22,z,w+.6,.34,.16,col,7);for(const x of[x0-.2,x1+.2])m.box(x,h+.22,cz,.16,.34,d+.3,col,7);
@@ -9645,6 +9655,7 @@ function intRoof(m,k,col){
 }
 /* the outdoor part of each lot, the same near and far */
 function intSite(m,k,col,hi){
+  if(INTERIORS[k].fit){yard(m,k,INTERIORS[k],col,hi);return}
   if(k==='gas'){
     planter(m,-7,-.5,hi,1);bin(m,5.6,-1.8);skip(m,6.3,-6.4);for(const s of[-1,1])m.bush(s*7.2,7,.4,.14,hi);
     for(const x of[1.4,5.9])for(const q of[-1.25,1.25])m.box(x+q,.142,3,.1,.01,5.4,0xf2c230);for(const x of[-3.6,7.6])for(const z of[1,5])m.cyl(x,.14,z,.2,.2,4.5,10,0xf6f2e9);
@@ -9660,8 +9671,11 @@ const INT_CARS=[['sedan',-5.5,4,0,0],['muscle',-2.8,4,0,6],['lux',2.6,4,0,3],['p
 const SHOW_CARS=[['super',-4.9,-2.2,.75,0],['sport',4.9,-2.2,-.75,6],['suv',0,-3.9,1.5708,1]];
 /* what the city draws from a distance, and what you collide with */
 function intFar(m,k,col,hi){
+  /* from far off it is one solid block the size of the whole building */
+  const B=INTERIORS[k];if(B.fit&&!B.swap)m.mass=[[B.x0,B.z0,B.x1,B.z1,Math.max(B.top,B.h)+.6]];
   intShell(m,k,null,col,hi);intRoof(m,k,col);intSite(m,k,col,hi);
   const{door,z1,dw}=INTERIORS[k];for(const s of[-1,1]){m.box(door+s*dw/4,.16,z1,dw/2-.06,2.85,.07,0x7fa9c4,1);m.box(door+s*.07,1,z1+.06,.05,.6,.05,0xdfe3e6,9)}
+  for(const[x,w]of INTERIORS[k].bays||[]){m.box(x,.16,z1,w,3.75,.07,0xf2efe8,0,TX.panel);for(let i=0;i<5;i++)m.box(x,.6+i*.7,z1+.05,w-.1,.05,.02,0x9aa2aa)}
   if(k==='dealer')for(const[t,x,z,,c]of INT_CARS)car_(m,x,z,[0xc0453f,0x2f6fd0,0xf2c230,0xf6f2e9][INT_CARS.findIndex(q=>q[0]===t)]);
   if(hi){intSolids(m,k);if(k==='dealer')for(const[,x,z]of INT_CARS)m.solid(x,z,1.9,4.4,1.4)}
 }
@@ -9681,7 +9695,8 @@ function cooler(m,glass,x,z,n){
 }
 function register(m,x,y,z){m.rbox(x,y,z,.45,.14,.4,.03,0x22262b,7);m.box(x+.05,y+.14,z-.05,.06,.18,.06,0x22262b);m.rbox(x+.05,y+.3,z,.06,.3,.42,.02,0x14181d,1);m.box(x+.015,y+.33,z,.01,.22,.34,0x2a6b8f,10);m.box(x-.2,y+.02,z+.3,.14,.08,.2,0x3a424b,7)}
 function intFurnish(m,glass,k){
-  const I=INTERIORS[k],col=CFG.shops[k]?.color??0x2f6fd0;
+  const I=INTERIORS[k],col=I.col??CFG.shops[k]?.color??0x2f6fd0;
+  if(I.fit){I.fit(m,glass,col,I);return}
   for(const[x,z,w,d]of INT_PART[k])m.box(x,.16,z,w,2.5,d,0xdfe6e8,0,TX.tile);
   if(k==='gas'){
     gondola(m,-4.5,-2.7,4.2,0);gondola(m,-4.5,-4.1,4.2,3);plate(m,'SNACKS',-4.5,1.9,-2.7,.2,0xd9453f,0xf6f2e9,1);
@@ -9723,7 +9738,8 @@ const INT_PEOPLE={
   gas:[{look:2,at:[3.6,-3.3,-1.5708,0]},{look:1,loop:[[1.2,-5.2],[-1.4,-4.8],[-1.4,-2],[-6.9,-2],[-1.4,-2],[1,-2.4]]}],
   dealer:[{look:0,at:[0,-7.15,0,9]},{look:3,at:[-2.1,-1.4,-1.2,0]},{look:4,loop:[[2,-1.2],[2,-5.3],[-2.2,-5.3],[-2.2,-1.2]]}]};
 const intPeople=new Map();
-function intPerson(look,pose){const key=look+':'+pose;let m=intPeople.get(key);if(!m){m=makeMesh(avatarData(mpPreset(look),pose,0));intPeople.set(key,m)}return m}
+function intPerson(look,pose,wear){const key=look+':'+pose+':'+(wear?wear.top:'');let m=intPeople.get(key);
+  if(!m){const a=mpPreset(look);if(wear){for(const s of['top','bottom'])if(a.wear[s])a.wear[s].c=wear[s];a.wear.outer=null}m=makeMesh(avatarData(a,pose,0));intPeople.set(key,m)}return m}
 function loopAt(pts,dist){
   let total=0;const L=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);total+=l;return l});
   let d=dist%total,i=0;while(d>L[i]){d-=L[i];i++}
@@ -9734,12 +9750,12 @@ function loopAt(pts,dist){
 const intCache={};
 function intMeshes(k){
   if(intCache[k])return intCache[k];
-  const col=CFG.shops[k].color,m=new Model(),glass=new Model(),roof=new Model(),I=INTERIORS[k];
-  intShell(m,k,glass,col,true);intSite(m,k,col,true);intFurnish(m,glass,k);intRoof(roof,k,col);
+  const I0=INTERIORS[k],col=I0.col??CFG.shops[k]?.color??0x2f6fd0,m=new Model(),glass=new Model(),roof=new Model(),I=INTERIORS[k];
+  intShell(m,k,glass,col,true);if(!I0.swap)intSite(m,k,col,true);const fit=new Model();intFurnish(fit,glass,k);intRoof(roof,k,col);
   const leaf=new Model(),pane=new Model(),w=I.dw/2;pane.box(0,.18,0,w-.08,2.82,.04,0x9fd0e8,6);
   for(const s of[-1,1])leaf.box(s*(w/2-.04),.16,0,.07,2.88,.08,0x2f3943,9);leaf.box(0,.16,0,w,.09,.08,0x2f3943,9);leaf.box(0,2.95,0,w,.09,.08,0x2f3943,9);leaf.box(0,1.15,0,w-.1,.05,.09,0xdfe3e6,9);
   const g=x=>{const q=makeMesh(x.d);q.noShadow=true;return q};
-  return intCache[k]={body:makeMesh(m.d),glass:g(glass),roof:withLamps(roof),leaf:makeMesh(leaf.d),pane:g(pane)};
+  return intCache[k]={body:makeMesh(m.d),fit:makeMesh(fit.d),glass:g(glass),roof:withLamps(roof),leaf:makeMesh(leaf.d),pane:g(pane)};
 }
 /* lot-local to world and back; lots are only ever turned in quarter turns */
 function intFrame(i){
@@ -9755,9 +9771,9 @@ function intUpdate(dt){
   if(!intOn()){if(intLive.size)intReset();return}
   const p=mode==='drive'?car:me;
   if((intScan-=dt)<=0){intScan=.4;const want=new Set();
-    for(const[i,k]of shopTiles())if(INTERIORS[k]&&!city.b[i].site){const d=Math.hypot(wx(i%N)-p.x,wx(i/N|0)-p.z);if(d<(intLive.has(i)?48:36))want.add(i)}
+    for(const[i,k]of intTiles()){const d=Math.hypot(wx(i%N)-p.x,wx(i/N|0)-p.z);if(d<(intLive.has(i)?48:36))want.add(i)}
     for(const i of intLive.keys())if(!want.has(i)){intLive.delete(i);intHidden.delete(wx(i%N)+','+wx(i/N|0))}
-    for(const i of want){const k=city.b[i].k;if(!intLive.has(i)||intLive.get(i).k!==k){intLive.set(i,{i,k,F:intFrame(i),open:0,want:false});intHidden.add(wx(i%N)+','+wx(i/N|0))}else intLive.get(i).F=intFrame(i)}}
+    for(const i of want){const k=city.b[i].k;if(!intLive.has(i)||intLive.get(i).k!==k){intLive.set(i,{i,k,F:intFrame(i),open:0,want:false});if(!INTERIORS[k].swap)intHidden.add(wx(i%N)+','+wx(i/N|0))}else intLive.get(i).F=intFrame(i)}}
   intIn=null;
   const walkers=mode==='walk'?[[me.x,me.z]]:[];if(mp&&mp.peers)for(const q of mp.peers.values())if(q.live&&q.now&&q.now.md===0)walkers.push([q.now.x,q.now.z]);
   for(const s of intLive.values()){
@@ -9771,22 +9787,25 @@ function intUpdate(dt){
     if(near!==s.want){s.want=near;if(Math.hypot(s.F.X-me.x,s.F.Z-me.z)<20)intWhoosh()}
     s.open=clamp(s.open+(near?dt*2.6:-dt*1.8),0,1);
   }
+  /* lobbies replace the outside view only while you are in them */
+  for(const s of intLive.values())if(INTERIORS[s.k].swap){const key=wx(s.i%N)+','+wx(s.i/N|0);if(intIn===s&&!first)intHidden.add(key);else intHidden.delete(key)}
   if(intSit&&(!me.pose||mode!=='walk'))intSit=null;
 }
 function intWhoosh(){if(settings.sound===false||!audio()||!bus)return;try{hiss(0,.45,.07,900,.8)}catch(e){}}
 function intEmit(cam){
   for(const s of intLive.values()){
     const M_=intMeshes(s.k),I=INTERIORS[s.k],F=s.F,d=Math.hypot(F.X-cam.eye[0],F.Z-cam.eye[2]);
-    emit(M_.body,F.X,0,F.Z,F.r,1);put(M_.glass,F.X,0,F.Z,F.r,1);glassUsed.add(M_.glass);
+    if(I.swap&&(intIn!==s||first))continue;
+    emit(M_.body,F.X,0,F.Z,F.r,1);if(intIn===s||d<30)emit(M_.fit,F.X,0,F.Z,F.r,1);put(M_.glass,F.X,0,F.Z,F.r,1);glassUsed.add(M_.glass);
     if(!(intIn===s&&!first)){emit(M_.roof,F.X,0,F.Z,F.r,1);if(M_.roof.lamps)emit(M_.roof.lamps,F.X,0,F.Z,F.r,1)}
     const e=s.open*s.open*(3-2*s.open);
-    for(const side of[-1,1]){const[x,z]=F.at(I.door+side*(I.dw/4+e*I.dw*.46),I.z1-(side>0?.06:0));emit(M_.leaf,x,0,z,F.r,1);put(M_.pane,x,0,z,F.r,1);glassUsed.add(M_.pane)}
+    if(!I.swap)for(const side of[-1,1]){const[x,z]=F.at(I.door+side*(I.dw/4+e*I.dw*.46),I.z1-(side>0?.06:0));emit(M_.leaf,x,0,z,F.r,1);put(M_.pane,x,0,z,F.r,1);glassUsed.add(M_.pane)}
     if(s.k==='dealer'){for(const[t,x,z,h,c]of INT_CARS){const[a,b]=F.at(x,z);emitCar(t,a,b,h+F.r,CARPAINT[c],d,0,{},.16)}
       for(const[t,x,z,h,c]of SHOW_CARS){const[a,b]=F.at(x,z);emitCar(t,a,b,h+F.r,CARPAINT[c],d,0,{},.22)}}
-    if(d<40)for(const n of INT_PEOPLE[s.k]){
+    if(intIn===s||d<24&&!intIn)for(const n of INT_PEOPLE[s.k]||[]){
       let x,z,h,pose;if(n.at){[x,z,h,pose]=n.at;if(!pose)pose=(intT+n.look*1.7)%5>3.4?21:0}
       else{const dist=intT*.55+n.look*3,[a,b,hh]=loopAt(n.loop,dist);x=a;z=b;h=hh;pose=1+((dist/2*8|0)&7)}
-      const[a,b]=F.at(x,z);emit(intPerson(n.look,pose),a,pose===9?.12:.16,b,h+F.r,1,null)}
+      const[a,b]=F.at(x,z);emit(intPerson(n.look,pose,n.wear),a,pose===9?.12:.16,b,h+F.r,1,null)}
   }
 }
 function intLights(list,night,fx,fz){
@@ -9817,6 +9836,9 @@ function intAct(){
       if(intIn){offer(s,0,-5.6,1.7,'🚘 Browse all cars',showroom);
         for(const[x,z,h]of INT_SEATS.dealer)offer(s,x,z,.9,'Sit',()=>{const[a,b]=s.F.at(x,z);me.back=[me.x,me.z];me.x=a;me.z=b;me.h=h+s.F.r;me.pose=9;intSit=s})}
     }
+    if(intIn===s&&INTERIORS[s.k].fit){
+      for(const[x,z,r,label,run]of INT_ACTS[s.k]||[])offer(s,x,z,r,label,()=>run(s.i));
+      for(const[x,z,h]of INT_SEATS[s.k]||[])offer(s,x,z,.9,'Sit',()=>{const[a,b]=s.F.at(x,z);me.back=[me.x,me.z];me.x=a;me.z=b;me.h=h+s.F.r;me.pose=9;intSit=s})}
   }
   return best;
 }
@@ -9840,6 +9862,198 @@ function carCard(k,pick){
   b.id='carBuy';b.disabled=!can;
   note(guest?'Your car is parked beside you.':'Delivered to your home with a full tank.');
 }
+
+/* ===================== more walk-in buildings: shops, services, factories and lobbies =====================
+   Each entry: the room (lot metres, road on +z), its front door, and fit(), which draws and fills it.
+   Anything fit() marks with m.solid is what you bump into, near or far. */
+const IW=0xf6f2e9,IDK=0x2f3943,IWOOD=0x8a5f3c,SIL=0xdfe3e6,RED=0xc8342c,BLUE=0x2f6fd0,GRN=0x3f9a4a,YEL=0xf2b134;
+const PICK=[0xd9453f,0x2f6fd0,0x3f9a4a,0xf2b134,0x9d7ad8,0xf2efe8];
+/* ---------- furniture that blocks you ---------- */
+function desk(m,x,z,w=1.6,col=IWOOD,pc=true){m.box(x,.9,z,w,.07,.8,col,0,TX.wood);for(const s of[-1,1])m.box(x+s*(w/2-.08),.16,z,.08,.74,.7,IDK,9);if(pc)screen(m,x-.2,.97,z-.2,.6,1);m.solid(x,z,w,.8,1)}
+function counter(m,x,z,w,d,col=IWOOD,top=IDK){m.box(x,.16,z,w,.9,d,col,0,TX.wood);m.box(x,1.06,z,w+.14,.07,d+.14,top,11);m.solid(x,z,w+.14,d+.14,1.15)}
+function table(m,x,z,r=.5,col=IW){m.cyl(x,.9,z,r,r,.06,16,col,11);m.cyl(x,.16,z,.06,.06,.74,8,IDK,9);m.cyl(x,.16,z,r*.5,r*.5,.04,12,IDK,9);m.solid(x,z,r*1.6,r*1.6,1)}
+function booth(m,x,z,col){for(const s of[-1,1]){m.rbox(x,.16,z+s*.85,1.5,.45,.55,.08,col);m.rbox(x,.6,z+s*1.1,1.5,.75,.16,.07,col);m.solid(x,z+s*.95,1.5,.45,1.3)}m.box(x,.92,z,1.3,.06,.8,IWOOD,0,TX.wood);m.cyl(x,.16,z,.07,.07,.76,8,IDK,9);m.solid(x,z,1.3,.8,1)}
+function rack(m,x,z,w,seed){m.tube([x-w/2,1.55,z],[x+w/2,1.55,z],.03,.03,6,SIL,9);for(const s of[-1,1]){m.tube([x+s*w/2,.16,z],[x+s*w/2,1.55,z],.03,.03,6,SIL,9);m.box(x+s*w/2,.16,z,.1,.04,.6,IDK,9)}
+  for(let u=-w/2+.2,i=seed;u<w/2-.1;u+=.17,i++)m.rbox(x+u,.7,z,.12,.82,.46,.04,PICK[i%6],0,TX.carpet);m.solid(x,z,w,.6,1.6)}
+function mannequin(m,x,z,col){m.cyl(x,.16,z,.28,.28,.05,14,IDK,9);for(const s of[-1,1])m.tube([x+s*.11,.2,z],[x+s*.11,.95,z],.08,.09,8,0x3b4a66);m.rbox(x,.95,z,.46,.6,.26,.12,col,0,TX.carpet);for(const s of[-1,1])m.tube([x+s*.27,1.48,z],[x+s*.34,.98,z],.06,.05,6,col);m.ball(x,1.73,z,.13,0xd9c9b4,10,1.15);m.solid(x,z,.6,.5,1.8)}
+function lockers(m,x,z,n,col){for(let i=0;i<n;i++){const X=x+i*.55;m.box(X,.16,z,.52,2,.5,col,9);m.box(X,1.75,z+.26,.36,.14,.01,IDK,9);m.box(X+.16,1.1,z+.27,.04,.18,.03,SIL,9)}m.solid(x+(n-1)*.275,z,n*.55,.5,2.2)}
+function toilet(m,x,z){m.rbox(x,.16,z,.48,.42,.6,.12,0xf4f6f7,11);m.box(x,.55,z-.24,.46,.44,.14,0xf4f6f7,11);m.solid(x,z,.5,.65,1)}
+function washroom(m,x,z,I){/* a walled corner with its own doorway, at the back */
+  m.box(x,.16,z+1,.14,2.5,2,0xdfe6e8,0,TX.tile);m.solid(x,z+1,.14,2,2.7);toilet(m,x+.8,z+.35);m.rbox(x+1.5,.95,z+1.3,.3,.12,.5,.05,0xf4f6f7,11);plate(m,'WC',x+.55,2.35,z+2.02,.2,0x1f3d5c,IW,1)}
+function produceStand(m,x,z,w,cols){m.box(x,.16,z,w,.65,1,IWOOD,0,TX.wood);for(let i=0;i<w*4;i++)for(let j=0;j<4;j++)m.ball(x-w/2+.14+i*.245,.92+((i+j)%2)*.04,z-.36+j*.24,.12,cols[(i>>2)%cols.length],7);m.solid(x,z,w,1,1.1)}
+function cart(m,x,z){m.box(x,.62,z,.5,.34,.75,0xaab0b6,9);m.box(x,.66,z,.44,.3,.69,0x6d757e,9);m.tube([x-.25,1.02,z+.42],[x+.25,1.02,z+.42],.025,.025,5,RED,7);for(const a of[-.2,.2])for(const b of[-.3,.3]){m.tube([x+a,.2,z+b],[x+a,.62,z+b],.02,.02,5,SIL,9);m.ball(x+a,.2,z+b,.06,IDK,7)}m.solid(x,z,.55,.8,1)}
+function iPallet(m,x,z,n,col,tex){m.box(x,.16,z,1.3,.14,1.3,0xb98a52,0,TX.wood);for(let i=0;i<n;i++)m.rbox(x,.3+i*.36,z,1.15,.33,1.15,.03,col,0,tex);m.solid(x,z,1.3,1.3,.3+n*.36)}
+function iCrate(m,x,z,s=.8){m.rbox(x,.16,z,s,s,s,.04,0xb98a52,0,TX.wood);m.box(x,.16+s*.45,z,s+.02,.08,s+.02,0x8a6236);m.solid(x,z,s,s,s+.2)}
+function iForklift(m,x,z){m.rbox(x,.45,z,1.2,.7,1.8,.18,YEL,7);for(const s of[-1,1]){m.tube([x+s*.5,1.15,z-.5],[x+s*.5,2.2,z-.3],.04,.04,5,IDK,9);m.tube([x+s*.4,.2,z+1],[x+s*.4,2.3,z+1],.05,.05,5,IDK,9);m.box(x+s*.3,.3,z+1.55,.14,.06,1,SIL,9);for(const t of[-.6,.6])m.torus([x+s*.62,.45,z+t],0,.24,.11,12,7,0x1b1d21)}m.box(x,2.2,z-.1,1.1,.07,1,IDK,9);m.solid(x,z+.3,1.5,2.9,2.3)}
+function conveyor(m,x,z,len,col){m.box(x,.8,z,len,.12,.8,IDK,9);for(let u=-len/2+.2;u<len/2;u+=.3)m.tube([x+u,.93,z-.36],[x+u,.93,z+.36],.05,.05,6,SIL,9);for(const s of[-1,1]){m.box(x,.92,z+s*.43,len,.1,.06,YEL,7);for(const t of[-len/2+.2,0,len/2-.2])m.box(x+t,.16,z+s*.3,.08,.66,.08,IDK,9)}
+  for(let u=-len/2+.6,i=0;u<len/2-.3;u+=1.2,i++)m.rbox(x+u,.98,z,.55,.28,.5,.04,col);m.solid(x,z,len,.9,1.3)}
+function machine(m,x,z,col,label){m.rbox(x,.16,z,1.8,1.3,1.2,.14,col,7);m.rbox(x-.3,1.46,z,.9,.5,.9,.1,0x6d757e,9);m.cyl(x+.55,1.46,z,.22,.22,.7,12,IDK,9);m.box(x+.5,.9,z+.62,.5,.36,.05,IDK,7);m.box(x+.5,.98,z+.65,.36,.2,.02,0x3fbf7a,2);for(let i=0;i<6;i++)m.box(x-.8+i*.2,.18,z+.66,.1,.02,.14,i%2?YEL:0x1b1d21);m.solid(x,z,1.9,1.3,2)}
+function station(m,x,z){m.box(x,.16,z,.7,.95,.45,0x39434f,9);m.box(x,1.11,z,.75,.06,.5,SIL,9);screen(m,x,1.17,z-.1,.62,1);for(let i=0;i<3;i++)m.ball(x-.18+i*.18,1.19,z+.14,.04,[GRN,YEL,RED][i],7,1,1,2);m.solid(x,z,.75,.5,1.5)}
+function stripes(m,x0,x1,z){for(let x=x0;x<x1;x+=.6)m.box(x+.15,.162,z,.3,.008,.16,(Math.round(x/.6)&1)?YEL:0x22262b)}
+function truck(m,x,z){m.rbox(x,.75,z-.6,2.3,1.6,3.6,.18,0xc0453f,7);m.rbox(x,.75,z+1.9,2.3,1.9,1.4,.3,0xc0453f,7);m.box(x,1.75,z+2.62,2,.65,.03,0x8fb6cc,1);for(const s of[-1,1]){for(const t of[-1.8,-.5,1.9])m.torus([x+s*1.1,.6,z+t],0,.36,.17,14,8,0x1b1d21);m.box(x+s*1.16,1.3,z-.6,.04,.5,3,SIL,9)}
+  for(const s of[-.5,.5])m.tube([x+s,2.5,z-2.3],[x+s,2.5,z+.9],.06,.06,6,SIL,9);for(let u=-2.1;u<.9;u+=.35)m.tube([x-.5,2.5,z+u],[x+.5,2.5,z+u],.03,.03,5,SIL,9);m.ball(x,2.72,z+1.9,.14,RED,8,1,1,4);m.solid(x,z+.1,2.4,5.2,2.6)}
+function iBed(m,x,z,col){m.rbox(x,.16,z,1.1,.45,2,.08,SIL,9);m.rbox(x,.6,z+.05,1,.14,1.85,.06,col);m.rbox(x,.74,z-.7,.8,.14,.4,.07,IW);m.solid(x,z,1.15,2,1)}
+function rug(m,x,z,w,d,c){m.box(x,.162,z,w,.008,d,c,0,TX.carpet)}
+function sign(m,t,x,y,z,col=0x1f3d5c,s=.22){plate(m,t,x,y,z,s,col,IW,1)}
+function partition(m,x,z,w,d){m.box(x,.16,z,w,2.6,d,0xe7e9ea,0,TX.stucco);m.solid(x,z,w,d,2.8)}
+
+/* ---------- fittings for each building ---------- */
+const FIT={
+  grocery(m,g){for(const[x,s]of[[-4.3,0],[-4.3,3]])gondola(m,x,s?-3.7:-2.1,3.6,s);for(const s of[2,4])gondola(m,.2,s>2?-3.7:-2.1,3,s);
+    for(const[x,z]of[[-4.3,-2.1],[-4.3,-3.7],[.2,-2.1],[.2,-3.7]])m.solid(x,z,x<0?3.6:3,.66,1.6);cooler(m,g,-6.2,-6.85,8);m.solid(-2.35,-6.85,8.8,.7,2.5);sign(m,'DAIRY & DRINKS',-2.4,2.9,-6.9,BLUE);
+    produceStand(m,5,-6.4,2.8,[0xd8574e,0x67a857,0xf0a63c]);produceStand(m,5.2,-4.3,2.4,[0xf2d95c,0x67a857]);sign(m,'FRESH',5,2.9,-6.9,GRN);
+    for(const x of[2.6,4.9]){counter(m,x,-.4,.7,1.8,0x3f7f5a);register(m,x,1.13,-.8)}for(const z of[-.6,.4])cart(m,-6.3,z);for(let i=0;i<3;i++)m.rbox(-5.3,.16+i*.14,.9,.55,.13,.4,.04,RED);m.solid(-5.3,.9,.6,.5,.7);sign(m,'CHECKOUT',3.7,2.9,-6.9,RED)},
+  coffee(m){counter(m,-2.2,-3.7,4.2,.8);register(m,-.8,1.13,-3.7);for(const x of[-3.6,-2.8]){m.rbox(x,1.13,-3.75,.55,.55,.45,.07,0x14181d,7);m.cyl(x,1.7,-3.75,.1,.14,.22,8,SIL,9)}for(let i=0;i<6;i++)m.rbox(-2.1+i*.2,1.13,-3.6,.14,.1,.14,.04,0xd9a35a);
+    for(let i=0;i<3;i++)sign(m,['ESPRESSO 3','LATTE 4','PASTRY 3'][i],-3.6+i*1.5,2.6,-5.6,0x3b2a20,.13);shelves(m,-2.4,-5.4,3,false);
+    for(const[x,z]of[[2.6,-4.3],[3.8,-1.7],[1.8,.1],[-3.4,-.9]]){table(m,x,z,.45);for(const s of[-1,1])chair(m,x+s*.75,z,0,0x8a5a3c)}sofa(m,4.7,-3.4,1.8,true,0x7d5560);m.solid(4.7,-3.4,.8,1.8,1);plant(m,-4.8,1.2);plant(m,4.8,1.2);rug(m,0,-1.4,4,3,0x8a5a3c)},
+  restaurant(m){partition(m,-3.1,-3.5,4.2,.14);partition(m,3.4,-3.5,3.6,.14);/* kitchen behind */counter(m,-3.2,-5.2,3.6,.6,SIL,SIL);for(const x of[-4.4,-3.2,-2]){m.cyl(x,1.13,-5.2,.22,.24,.2,10,SIL,9)}m.rbox(1.2,.16,-5.3,1.2,1,.7,.08,0x3a424b,9);for(const x of[.9,1.5])m.torus([x,1.18,-5.3],1,.18,.03,10,5,0x14181d);m.solid(1.2,-5.3,1.3,.8,1.3);m.rbox(1.2,2.2,-5.45,1.6,.4,.6,.05,SIL,9);m.rbox(3.9,.16,-5.3,1,2,.7,.08,SIL,9);m.solid(3.9,-5.3,1,.7,2.2);
+    for(const x of[-4.3,4.3]){booth(m,x,-1.8,0x8e3a3a);booth(m,x,.35,0x8e3a3a)}for(const[x,z]of[[-1.6,-1.8],[1.6,-.5]]){table(m,x,z,.55,IW);for(const s of[-1,1])chair(m,x,z+s*.85,s,0x39516b);m.cyl(x,.96,z,.07,.05,.18,8,RED,7)}
+    counter(m,1.8,-2.8,1.1,.6,IWOOD);register(m,1.8,1.13,-2.8);sign(m,'KITCHEN',0,2.7,-3.4,RED);for(const x of[-2.5,2.5])m.ball(x,3.2,-1,.16,0xffe4a8,8,1,1,2)},
+  clothing(m,g){rack(m,-3.2,-3.2,2.6,0);rack(m,-3.2,-1.4,2.6,2);rack(m,2.9,-1.5,2.2,4);for(const[x,c]of[[-4.5,.95],[4.5,.95],[4.5,-.4]])mannequin(m,x,.9>c?c:.9,PICK[(x>0?2:0)+(c<0?1:0)]);
+    for(const x of[-3.9,-2.3]){partition(m,x-.75,-5.05,.1,1.4);m.box(x,.3,-4.38,1.3,2.1,.04,0x6d4c7d,0,TX.carpet);sign(m,'FITTING',x,2.7,-4.4,0x6d4c7d,.13)}partition(m,-1.5,-5.05,.1,1.4);m.solid(-3.1,-4.4,3.2,.12,2.6);
+    m.box(.6,.3,-5.7,1.4,2.3,.05,0x9fd0e8,11);m.box(.6,.26,-5.72,1.56,2.42,.03,IWOOD);sofa(m,.4,-3,1.6,false,0xc9a24a);m.solid(.4,-3,1.6,.8,1);counter(m,3.5,-4.3,2.4,.7,0xcbb3cf,IW);register(m,3.9,1.13,-4.3);for(let i=0;i<8;i++)m.rbox(1.9+i*.35,1.6,-5.55,.3,.36,.3,.03,PICK[i%6],0,TX.carpet);m.box(3.1,1.55,-5.55,3,.05,.4,IWOOD);sign(m,'NEW SEASON',3,2.7,-5.6,0x6d4c7d);rug(m,0,-2,3,4,0x6d4c7d)},
+  hardware(m){for(const[x,z,s]of[[-4.4,-2,1],[-4.4,-3.9,3],[-.4,-2,5],[-.4,-3.9,0]]){shelves(m,x,z,3,false);m.solid(x,z,3,.65,2.4)}
+    m.box(-2.4,.5,-6.95,8,2,.08,0xb98a52,0,TX.wood);for(let i=0;i<18;i++){const x=-6+i*.42,y=1.5+(i%3)*.35;m.tube([x,y,-6.88],[x+.1,y+.4,-6.88],.03,.03,5,SIL,9);m.box(x+.1,y+.4,-6.88,.22,.09,.08,[RED,IDK,YEL][i%3],7)}
+    for(let i=0;i<10;i++)m.cyl(3.4+(i%5)*.5,.16+(i/5|0)*.42,-6.6,.22,.22,.4,10,PICK[i%5],7);m.solid(4.4,-6.6,2.6,.5,1.1);sign(m,'PAINT',4.4,2.3,-6.9,RED);
+    iPallet(m,5.8,-4.4,4,0xd9b37a,TX.wood);iPallet(m,5.8,-2.6,3,0xb9b4aa,TX.concrete);counter(m,3,-.6,2.4,.8,0x6d7680);register(m,3.6,1.13,-.6);m.box(-4.5,.9,.2,2.4,.1,.9,IWOOD,0,TX.wood);for(const s of[-1,1])m.box(-4.5+s*1.1,.16,.2,.1,.74,.8,IDK,9);m.solid(-4.5,.2,2.4,.9,1);iCrate(m,-6.4,-5.6);sign(m,'TOOLS',-2.4,2.9,-6.9,YEL)},
+  furnish(m){const room=(x,z,c,n)=>{rug(m,x,z,3.6,2.8,c);sign(m,n,x,2.6,z-1.4<-6?-6.9:z-1.4,0x6d4c35,.15)};
+    room(-4.8,-5.3,0x6d7f94,'LIVING');sofa(m,-4.8,-6.4,2.4,false,0x3c5a78);m.solid(-4.8,-6.4,2.4,.8,1);lowTable(m,-4.8,-4.6,.5);m.solid(-4.8,-4.6,1,1,.6);
+    room(-.2,-5.3,0x8a6a7a,'BEDROOM');iBed(m,-.2,-5.6,0x8a6a7a);m.box(-1.5,.16,-6.4,.6,2,.6,IWOOD,0,TX.wood);m.solid(-1.5,-6.4,.6,.6,2);
+    room(4.6,-5.3,0x5f7f6a,'DINING');table(m,4.6,-5.2,.75,0xd9b37a);for(const s of[-1,1]){chair(m,4.6+s*1.1,-5.2,0,IWOOD);chair(m,4.6,-5.2+s*1.1,s,IWOOD)}
+    sofa(m,-5.6,-1.6,1.8,true,0xc9a24a);m.solid(-5.6,-1.6,.8,1.8,1);for(const x of[-2.6,-1.6]){m.cyl(x,.16,-1.4,.22,.22,.05,12,IDK,9);m.tube([x,.2,-1.4],[x,1.6,-1.4],.025,.025,5,IDK,9);m.cyl(x,1.5,-1.4,.28,.18,.34,12,0xf2e2b8,2);m.solid(x,-1.4,.5,.5,1.8)}
+    counter(m,3.6,-.8,2,.8);register(m,4,1.13,-.8);shelves(m,6.4,-2.6,2.2,true);m.solid(6.4,-2.6,.65,2.2,2.4)},
+  mall(m,g){for(const[x,n,c]of[[-5.2,'SHOES',RED],[0,'BOOKS',BLUE],[5.2,'GADGETS',0x6d4c7d]]){sign(m,n,x,3.3,-7.15,c,.3);counter(m,x,-6,2.6,.7,c,IW);register(m,x+.7,1.13,-6);for(let i=0;i<9;i++)m.rbox(x-1.6+i*.4,1.7,-7,.3,.3,.3,.04,PICK[(i+(x|0)+9)%6]);m.box(x,1.66,-7,3.8,.05,.45,IWOOD)}
+    partition(m,-2.6,-5.9,.14,2.4);partition(m,2.6,-5.9,.14,2.4);m.cyl(0,.16,-1.8,1.5,1.5,.5,24,0xd9d4c8,0,TX.stone);m.cyl(0,.62,-1.8,1.3,1.3,.03,24,0x3fa8d8,3);m.cyl(0,.6,-1.8,.18,.24,1.2,10,0xd9d4c8,0,TX.stone);m.ball(0,1.9,-1.8,.2,0xbfe3ff,10);m.solid(0,-1.8,3,3,1);
+    for(const s of[-1,1]){rack(m,s*5.6,-2.6,2,s+3);mannequin(m,s*6.6,-.6,s>0?BLUE:RED);bench(m,s*3,.4);m.solid(s*3,.4,2,.6,1);plant(m,s*6.8,1.7);plant(m,s*2.2,-4)}},
+  cityhall(m){counter(m,0,-3.4,3.6,.8,0x2f4f7f,IW);screen(m,-.9,1.13,-3.5,.65,1);sign(m,'CITY HALL',0,3.1,-6.7,0x2f4f7f,.35);for(const s of[-1,1]){m.cyl(s*2.6,.16,-3.6,.22,.22,3.4,12,IW);m.solid(s*2.6,-3.6,.45,.45,3.6)}
+    partition(m,-3,-5.6,.14,2.4);partition(m,2.6,-5.6,.14,2.4);/* the mayor's office, left */desk(m,-5,-5.4,2,0x6d4c35);chair(m,-5,-6.2,-1,0x7a2f2f);flag(m,-6.6,-6.4,0x2f4f7f);sign(m,'MAYOR',-4.9,2.7,-6.7,0x7a2f2f);
+    /* planning table, right */m.box(4.3,.16,-5.3,2.2,.8,1.4,IWOOD,0,TX.wood);m.box(4.3,.96,-5.3,2.1,.03,1.3,0x6fbf55);for(let i=0;i<14;i++)m.box(3.5+(i%5)*.4,1,-5.8+(i/5|0)*.45,.22,.1+(i*7%4)*.09,.22,PICK[i%6]);m.solid(4.3,-5.3,2.2,1.4,1.3);sign(m,'PLANNING',4.3,2.7,-6.7,GRN);
+    for(const x of[-5.6,-4.8,-4])chair(m,x,-.9,1);screen(m,4.8,1.5,-4.55,1.4,1);sofa(m,4.6,-.8,2.2,false,0x3c5a78);m.solid(4.6,-.8,2.2,.8,1);lowTable(m,4.6,.4,.4);plant(m,-5.9,.9);plant(m,5.6,1);rug(m,0,-1.2,2.4,4,0x7a2f2f)},
+  police(m){counter(m,-.6,-2.2,3.8,.8,0x2f4f7f,IW);screen(m,-1.5,1.13,-2.3,.65,1);chair(m,-.4,-3,-1);sign(m,'POLICE',-.6,3,-6.7,0x2f4f7f,.34);
+    for(const x of[-6,-5.2,-4.4])chair(m,x,.3,1);plant(m,5,.5);sign(m,'WAITING',-5.2,2.3,-6.7,IDK,.14);
+    partition(m,2.2,-5.6,.14,2.4);/* officers */for(const x of[-5.6,-3.4]){desk(m,x,-4.4);chair(m,x,-5.2,-1)}lockers(m,-6.6,-6.4,5,0x4f6f9f);
+    for(const x of[-1.6,-.2])chair(m,x,-5.6,1);screen(m,-.9,1.4,-6.65,1.8,1);
+    /* holding room, closed */for(let x=2.4;x<5.7;x+=.22)m.tube([x,.16,-4.5],[x,2.5,-4.5],.028,.028,5,0x6d757e,9);for(const y of[.5,2.4])m.box(4,y,-4.5,3.5,.06,.06,0x6d757e,9);m.solid(4,-4.5,3.6,.2,2.8);iBed(m,4.6,-5.7,0x6d757e);sign(m,'NO ENTRY',4,2.8,-4.45,RED,.14);
+    for(const x of[4.6,5.3])m.box(x,.16,-2,.6,1.3,.7,0x8d949c,9);m.solid(4.95,-2,1.4,.8,1.4)},
+  fire(m){truck(m,-5,-2.4);truck(m,-1,-2.4);stripes(m,-6.8,1,1);
+    for(let i=0;i<5;i++){const x=-6.6+i*.6;m.box(x,.5,-6.6,.5,1.8,.28,IDK,9);m.rbox(x,.9,-6.45,.4,.8,.18,.08,0xd9a441);m.ball(x,2.45,-6.55,.17,RED,9,.8)}m.solid(-5.4,-6.55,3,.5,2.6);
+    for(const x of[-2.6,-1.6,-.6])m.torus([x,1.4,-6.6],2,.34,.11,18,7,0xc8a45a);desk(m,.6,-6.2,1.5,IDK);partition(m,1.6,-4.6,.14,4.2);/* living side */counter(m,4.7,-6.3,2.2,.6,SIL);m.rbox(4.2,1.13,-6.3,.5,.3,.4,.05,0x14181d,7);
+    table(m,3.6,-3.6,.8,0xd9b37a);for(const s of[-1,1]){chair(m,3.6+s*1.15,-3.6,0);chair(m,3.6,-3.6+s*1.15,s)}sofa(m,5.3,-1.1,2,true,0x7d3b30);m.solid(5.3,-1.1,.8,2,1);screen(m,2,1.2,-.9,.1,1);sign(m,'KITCHEN',4.4,2.6,-6.7,RED,.15);sign(m,'STATION 1',-3,3.2,-6.7,RED,.3)},
+  clinic(m){counter(m,-.6,-2.1,3,.7,0x3aa56b,IW);screen(m,-1.3,1.13,-2.2,.65,1);chair(m,-.2,-2.9,-1);sign(m,'RECEPTION',-.6,3,-6.7,0x3aa56b,.24);
+    for(const x of[-6.2,-5.4,-4.6,-3.8])chair(m,x,-.9,1,0x3c7a9a);for(const x of[-6.2,-5.4])chair(m,x,.4,-1,0x3c7a9a);lowTable(m,-3.6,.5,.4);plant(m,5,.6);
+    for(const x of[-3,.8,3.2])partition(m,x,-5.4,.14,2.8);/* two exam rooms and a ward */for(const x of[-5.6,-1.8]){iBed(m,x,-5.5,0x6fb7e0);desk(m,x+1.6,-6.3,.9,IW);sign(m,'EXAM',x+.4,2.6,-6.7,0x3aa56b,.14)}
+    m.cyl(-4.3,.16,-6.4,.2,.2,.04,10,IDK,9);m.tube([-4.3,.2,-6.4],[-4.3,1.9,-6.4],.02,.02,5,SIL,9);m.rbox(-4.3,1.65,-6.4,.2,.3,.1,.05,0xbfe3ff,1);iBed(m,4.6,-5.5,0x8fd0ee);screen(m,5.6,1.3,-4.5,.1,1);sign(m,'WARD',4.4,2.6,-6.7,0x3aa56b,.14);
+    for(const z of[-2.9,-1.3]){m.box(5.4,.16,z,.5,1.5,1,SIL,9);m.solid(5.4,z,.6,1.1,1.6)}},
+  lumber(m){machine(m,-5,-4.6,0x3f7f5a);m.torus([-2.4,1.5,-4.6],2,.55,.05,22,6,0xc9d1d8,9);m.box(-2.4,.16,-4.6,2.4,.8,1,IWOOD,0,TX.wood);m.tube([-3.4,1.1,-4.6],[-1.4,1.1,-4.6],.22,.22,10,0x8a5c36,0,TX.wood);m.solid(-2.4,-4.6,2.4,1,1.7);
+    for(let r=0;r<3;r++)for(let i=0;i<4-r;i++){const z=-2.6+i*.5+r*.25;m.tube([-6.8,.4+r*.42,z],[-4.4,.4+r*.42,z],.24,.24,9,0x8a5c36,0,TX.wood)}m.solid(-5.6,-1.8,2.5,2,1.4);iPallet(m,.9,-5.6,4,0xd9b37a,TX.wood);iPallet(m,.9,-3.9,3,0xd9b37a,TX.wood);station(m,.8,-1.6);stripes(m,-4,.2,-3.2);iCrate(m,-6.4,-5.8)},
+  metal(m){machine(m,-5,-5,0x2f6fd0);machine(m,-2.2,-5,0x6d757e);conveyor(m,-3.4,-2.6,4.6,0x8796a6);for(let i=0;i<12;i++)m.box(2.2+(i%4)*.36,.3+(i/4|0)*.28,-4.6,.26,.2,3,0x8796a6,9);for(const z of[-5.9,-3.3])m.box(2.75,.16,z,1.8,.14,.3,IDK,9);m.solid(2.75,-4.6,1.8,3.1,1.2);
+    iForklift(m,2.6,-1.4);station(m,.2,-1.2);stripes(m,-6.4,.6,-3.7);for(const x of[-5.8,-4.9])m.cyl(x,.16,-.2,.36,.36,.9,12,0x3a6ea5,7);m.solid(-5.35,-.2,1.7,.8,1.2);sign(m,'SAFETY FIRST',-1,3.4,-6.3,YEL,.2)},
+  concrete(m){m.cyl(5.7,.9,-5,.5,.75,1.1,12,0xd9d6cd,9);m.tube([5.7,.16,-5],[5.7,.9,-5],.14,.14,7,IDK,9);m.solid(5.7,-5,1.4,1.4,2);for(let i=0;i<8;i++)m.rbox(3.3+(i%2)*.55,.16+(i/2|0)*.16,-5.4,.5,.15,.8,.04,0xc9bda0);m.solid(3.55,-5.4,1.1,.85,.9);station(m,5.8,-3);sign(m,'BATCH CONTROL',4.8,2.8,-5.9,YEL,.14)},
+  supply(m){for(const x of[-5.4,-2.4])for(const z of[-5,-3]){shelves(m,x,z,2.4,false);m.solid(x,z,2.4,.65,2.4)}for(let i=0;i<4;i++){const x=1+i*.55;m.rbox(x,.16,-5.9,.1,2,1,.02,IW);m.box(x+.06,.6,-5.9,.02,1.2,.8,0x8fc4e0,9)}m.solid(1.8,-5.9,2.2,1.1,2.2);
+    iPallet(m,4.8,-5.3,3,0xe8e6df);iPallet(m,5.9,-3.4,2,0x8e4a3d,TX.shingle);conveyor(m,.6,-2.2,3.4,0xd9b37a);iForklift(m,4.8,-1.8);station(m,-.4,-.3);stripes(m,-6.6,6.4,-.9)},
+  furniture(m){conveyor(m,-3,-4.6,4.4,0xc9965a);machine(m,2.2,-5.2,0x9d5fb8);for(const x of[-4.6,-2.2]){m.box(x,.9,-2.2,1.6,.1,.9,IWOOD,0,TX.wood);for(const s of[-1,1])m.box(x+s*.7,.16,-2.2,.1,.74,.8,IDK,9);chair(m,x,-2.2,1,0xc9965a);m.solid(x,-2.2,1.7,1,1.6)}
+    sofa(m,4.2,-2.6,2.2,false,0x3c5a78);m.solid(4.2,-2.6,2.2,.8,1);iBed(m,4.9,-.6,0x8a6a7a);iPallet(m,-5.2,-.2,3,0xd9b37a,TX.wood);station(m,.4,-1.6);sign(m,'ASSEMBLY',-3,2.9,-6.2,0x6d4c35)},
+  lobby(m,g,col,I){const{x0,x1,z0}=I,cx=(x0+x1)/2,z=z0+.5,w=x1-x0;
+    /* lifts and stairs at the back */for(const s of[-.7,.7]){m.box(cx+s,.16,z0+.22,1.1,2.4,.08,SIL,9);m.box(cx+s,.16,z0+.28,.03,2.4,.02,IDK,9)}sign(m,'LIFTS',cx,2.8,z0+.3,IDK,.16);
+    for(let i=0;i<6;i++){m.box(x1-1,.16,z0+2.4-i*.32,1.4,.18*(i+1),.32,0xb9b4aa,0,TX.stone)}m.solid(x1-1,z0+1.6,1.5,2,1.4);
+    counter(m,x0+1.6,z0+2.2,Math.min(2,w/3),.7,0x2f4f7f,IW);screen(m,x0+1.4,1.13,z0+2.1,.55,1);
+    const sz=I.z1-2.4;sofa(m,x0+1,sz,1.8,true,0x7d5560);m.solid(x0+1,sz,.8,1.8,1);lowTable(m,x0+2.2,sz,.35);m.solid(x0+2.2,sz,.7,.7,.6);
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++)m.box(x1-.22,1+j*.22,I.z1-2.6+i*.34,.05,.18,.3,0xb98a52,9);plant(m,x0+.6,I.z1-.7);plant(m,x1-.6,I.z1-.7);rug(m,cx,(z0+I.z1)/2+.6,2,w>8?4:5,0x7d3b30)}
+};
+
+/* ---------- the rooms themselves ---------- */
+const room_=(x0,x1,z0,z1,h,top,door,o)=>({x0,x1,z0,z1,h,top,door,dw:2,wall:0xefe9dc,tex:TX.stucco,floor:[0xe6e2d8,TX.tile],sound:.015,
+  holes:[[.5,Math.max(1,door-1.9-x0),.6,Math.min(2.9,h-.6)],[door+1.4-x0,Math.max(1,x1-door-1.9),.6,Math.min(2.9,h-.6)]],lights:[[(x0+x1)/2-2.5,(z0+z1)/2],[(x0+x1)/2+2.5,(z0+z1)/2]],...o});
+const BIG=(o)=>room_(-7,7,-7.3,1.7,4.2,5.4,0,o),SMALL=o=>room_(-5.3,5.3,-5.8,1.8,3.8,4.6,0,o),CIVIC=o=>room_(-7.1,5.9,-6.8,1.2,3.8,7,-.6,o);
+Object.assign(INTERIORS,{
+  grocery:BIG({name:'GROCERY',wall:0xe9dcb8,fit:FIT.grocery,sound:.03}),
+  hardware:BIG({name:'HARDWARE',wall:0x9aa2aa,tex:TX.panel,fit:FIT.hardware,floor:[0xb9b6ac,TX.concrete]}),
+  furnish:BIG({name:'HOME FURNITURE',wall:0xe4d8c8,fit:FIT.furnish,floor:[0xc9a57a,TX.wood]}),
+  cityhall:CIVIC({name:'CITY HALL',col:0x2f4f7f,wall:0xe8e4da,tex:TX.stone,fit:FIT.cityhall,floor:[0xe6e8ea,TX.marble]}),
+  coffee:SMALL({name:'COFFEE',wall:0xb6644c,tex:TX.brick,fit:FIT.coffee,floor:[0xc9a57a,TX.wood],sound:.03}),
+  restaurant:SMALL({name:'DINER',wall:0xf1eee6,fit:FIT.restaurant,sound:.04}),
+  clothing:SMALL({name:'FASHION',wall:0xcbb3cf,fit:FIT.clothing,floor:[0xc9a57a,TX.wood]}),
+  mall:room_(-7.6,7.6,-7.4,2.6,4.4,8.4,0,{name:'SHOPPING CENTRE',dw:2.6,wall:0xf0ebdf,tex:TX.stone,fit:FIT.mall,sound:.035,floor:[0xe6e8ea,TX.marble]}),
+  police:CIVIC({name:'POLICE',col:0x2f4f7f,wall:0x4f6f9f,fit:FIT.police}),
+  clinic:CIVIC({name:'CLINIC',col:0x3aa56b,wall:0xf4f2ea,fit:FIT.clinic,floor:[0xe2ece8,TX.tile],sound:.008}),
+  /* the engine bays stand open while you are near */
+  fire:room_(-7.1,5.9,-6.8,1.2,4.3,7,3.8,{name:'FIRE STATION',col:0xc0453f,wall:0xc0453f,tex:TX.brick,fit:FIT.fire,dw:1.6,floor:[0xaaa79f,TX.concrete],
+    bays:[[-5,3.7],[-1,3.7]],holes:[[.25,3.7,0,3.9],[4.25,3.7,0,3.9]]}),
+  lumber:room_(-7.1,1.9,-6.5,.5,4.2,5.2,-2.6,{name:'LUMBER MILL',col:0x8a5c36,wall:0xa9774a,tex:TX.wood,fit:FIT.lumber,dw:2.4,floor:[0xa38a66,TX.dirt],station:[.8,-1.6],sound:.04}),
+  metal:room_(-6.7,4.3,-6.4,1.6,4.4,5.4,-1.2,{name:'METAL WORKS',col:0x56606a,wall:0x7f8d99,tex:TX.panel,fit:FIT.metal,dw:2.4,floor:[0xaaa59a,TX.concrete],station:[.2,-1.2],sound:.045}),
+  concrete:room_(2.4,6.8,-6,-2,3.4,4.6,3.8,{name:'CONCRETE',col:0xe2b83c,wall:0xe2b83c,tex:TX.panel,fit:FIT.concrete,dw:1.5,floor:[0xaaa59a,TX.concrete],station:[5.8,-3],holes:[],lights:[[4.6,-4]],sound:.04}),
+  supply:room_(-7,7,-6.3,.7,4.4,5.4,-2.2,{name:'BUILDING SUPPLY',col:0x3f7f8f,wall:0x3f7f8f,tex:TX.panel,fit:FIT.supply,dw:2.4,floor:[0xaaa59a,TX.concrete],station:[-.4,-.3],sound:.035}),
+  furniture:room_(-6.2,6.2,-6.4,1.2,4.2,6,0,{name:'WORKSHOP',col:0x9d5fb8,wall:0xb6644c,tex:TX.brick,fit:FIT.furniture,floor:[0xc9a57a,TX.wood],station:[.4,-1.6],sound:.035})
+});
+/* apartment lobbies: the outside stays as it was, the room appears when you step through the front door */
+for(const[k,x0,x1,z0,z1,door]of[['aptS',-6.5,6.5,-6.1,2.9,0],['complex',-7.4,-2.4,-6.8,5.2,-4.9],['lowrise',-6.5,6.5,-6.4,4,0],['midrise',-6,6,-6,3.6,0],['highrise',-5.75,5.75,-5.8,3.4,0],['skytower',-6.5,6.5,-6.4,4,0]])
+  INTERIORS[k]=room_(x0,x1,z0,z1,3.2,0,door,{swap:true,dw:1.8,wall:0xe9e4d8,fit:FIT.lobby,holes:[],floor:[0xe6e8ea,TX.marble],sound:.006});
+/* yards: the few things that stand outside */
+function yard(m,k,I,col,hi){
+  const f=I.z1,{door,x0,x1}=I;
+  if(k==='grocery'){for(const x of[-5.4,-4,4,5.4]){m.rbox(x,.14,f+1,1.1,.7,.8,.05,0xa9825b,0,TX.wood);for(let j=0;j<6;j++)m.ball(x-.25+(j%3)*.25,.95,f+.85+(j>2)*.3,.16,[0xd8574e,0xf0a63c,0x67a857,0xf2d95c][(Math.abs(x|0)+j)%4],7);m.solid(x,f+1,1.2,.9,1.1)}bays(m,-6.75,5.6,5);car_(m,-2.7,5.6,0x3aa56b);car_(m,5.4,5.6,0x6c7f93)}
+  else if(k==='coffee'||k==='restaurant')for(const x of[-4.4,4.4]){m.cyl(x,.14,f+2.8,.05,.05,.7,6,0x262c33,9);m.cyl(x,.84,f+2.8,.55,.55,.05,14,IW,11);m.cyl(x,.89,f+2.8,.035,.035,1.7,6,0x262c33,9);m.cyl(x,2.45,f+2.8,1.15,.05,.55,12,col,0,TX.carpet);for(const q of[-.85,.85]){m.rbox(x+q,.14,f+2.8,.48,.46,.48,.05,0x8a5a3c,0,TX.wood);m.rbox(x+q*1.26,.6,f+2.8,.08,.55,.48,.02,0x8a5a3c,0,TX.wood)}m.solid(x,f+2.8,2.3,.7,1)}
+  else if(k==='hardware'){for(let i=0;i<5;i++)m.rbox(-5,.14+i*.22,4.8,3,.19,1.3,.02,0xd9b37a,0,TX.wood);m.solid(-5,4.8,3,1.3,1.3);bays(m,2.6,4.6,2);car_(m,4,4.6,0xc0453f)}
+  else if(k==='police'||k==='clinic'){flag(m,-7,3.4,col);bays(m,1.9,5,2);car_(m,3.3,5,k==='police'?0x2f4f7f:0xf6f2e9);m.tree(-6.4,5.6,1,0,hi)}
+  else if(k==='fire'){flag(m,-7.3,3,col);m.rbox(6.8,.14,-3,2,10,2.2,.08,col,0,TX.brick);m.rbox(6.8,10.14,-3,2.3,.35,2.5,.08,0xf2efe8);m.ball(6.8,10.9,-3,.4,0xff4433,9,1,1,4);m.solid(6.8,-3,2,2.2,10);for(const x of[-5,-1])for(const s of[-1,1])m.box(x+s*1.7,.142,f+3.2,.12,.01,4,0xf2c230)}
+  else if(k==='lumber'){for(let r=0;r<3;r++)for(let i=0;i<4-r;i++){const x=3+i*.85+r*.42;m.tube([x,.55+r*.72,1],[x,.55+r*.72,6.6],.42,.42,10,0x8a5c36,0,TX.wood)}m.solid(4.4,3.8,3.8,5.8,2.4);m.tree(5.8,-5.6,1.3,2,hi);m.tree(6,-1.6,1,2,hi)}
+  else if(k==='metal'){m.cyl(5.8,.14,-5.6,.9,.7,11,12,0x8d5a4a,0,TX.brick);m.solid(5.8,-5.6,1.8,1.8,11);for(const x of[2.4,4.2,6])for(const y of[.45,.78])m.torus([x,y,5],1,.6,.17,16,8,0xb8c0c8,9);m.solid(4.2,5,5,1.6,1.2)}
+  else if(k==='concrete'){for(const[x,h]of[[-4.6,11],[-.9,9.4]]){for(const[a,b]of[[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]])m.tube([x+a,.14,-3.8+b],[x+a*.7,3.4,-3.8+b*.7],.14,.14,6,0x56606a,9);m.cyl(x,2.8,-3.8,.6,1.65,1.6,14,0xd9d6cd,9);m.cyl(x,4.4,-3.8,1.65,1.65,h-5,18,0xd9d6cd,9,TX.panel);m.cyl(x,h-.6,-3.8,1.7,.4,.9,14,0x8d949c,9);m.solid(x,-3.8,3.3,3.3,h)}
+    m.tube([-.9,4.4,-2.6],[2.6,2.8,-3],.3,.3,8,0x56606a,9);for(const[x,c,r]of[[-5.2,0xb9b2a4,2.2],[-1,0x9c8f7c,1.8]]){m.cyl(x,.14,4.4,r,.1,r*.8,16,c,0,TX.gravel);m.solid(x,4.4,r*1.5,r*1.5,1.6)}}
+  else if(k==='supply'||k==='furniture'){bollards(m,door+1.6,door+5,f+1.4,4);m.tree(-6.6,6,1,0,hi);m.tree(6.6,6,1,3,hi);if(k==='supply')for(let i=0;i<4;i++)m.rbox(3+i*.8,.14,4.6,.18,2.2,1.6,.03,[0x8a5a3c,0x2f6fd0,0xb83f3a,0x3aa56b][i],0,TX.wood),m.solid(3+i*.8,4.6,.3,1.7,2.3)}
+  else{planter(m,-5,f+1.4,hi,2);planter(m,5,f+1.4,hi,2);m.bench(-2.8,6.4,0);m.bench(2.8,6.4,0);m.tree(-6.8,6.2,1,0,hi);m.tree(6.8,6.2,1,0,hi)}
+}
+/* the storeys above the ground floor: hidden while you are inside */
+function upperFloors(m,k,col){
+  const I=INTERIORS[k],{x0,x1,z0,z1,h,top,wall,tex}=I,w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+  if(top-h>1.6){m.box(cx,h+.3,cz,w,top-h-.3,d,wall,0,tex);for(let y=h+.9;y+1.4<top;y+=2.4){for(const z of[z0-.02,z1+.02])for(let x=x0+1.4;x<x1-.8;x+=2.2)m.box(x,y,z,1.3,1.4,.06,0x6f9fc0,1);for(const x of[x0-.02,x1+.02])for(let z=z0+1.4;z<z1-.8;z+=2.2)m.box(x,y,z,.06,1.4,1.3,0x6f9fc0,1)}}
+  const y=Math.max(top,h+.3);m.box(cx,y,cz,w+.5,.22,d+.5,0xf2f1ec);m.box(cx,y+.22,cz,w+.2,.12,d+.2,0x6d767e,0,TX.gravel);
+  for(const z of[z0-.2,z1+.2])m.box(cx,y+.22,z,w+.6,.34,.16,col,7);for(const x of[x0-.2,x1+.2])m.box(x,y+.22,cz,.16,.34,d+.3,col,7);
+  if(top-h<=1.6)m.box(cx,h,cz,w,y-h,d,wall,0,tex);
+  if(k==='clinic'){m.box(cx,5.2,z1+.1,.45,1.4,.08,0xd9453f,10);m.box(cx,5.68,z1+.11,1.4,.45,.08,0xd9453f,10)}
+  m.rbox(x0+Math.min(2.5,w/2),y+.34,z0+1.6,1.6,.8,1.1,.1,0xc3c9ce,9);
+  for(let x=x0+1.6;x<x1-.8;x+=3)for(let z=z0+1.5;z<z1-.7;z+=2.6)m.box(x,h-.06,z,1.1,.05,.45,0xfff6dc,2);
+}
+/* just what you bump into */
+function fitSolids(m,k){const I=INTERIORS[k],tmp=new Model();FIT_DUMMY=true;I.fit(tmp,tmp,I.col??CFG.shops[k]?.color,I);FIT_DUMMY=false;for(const s of tmp.solids)m.solids.push(s)}
+let FIT_DUMMY=false;
+/* swap buildings keep their outdoor collision and gain the room's walls */
+function lobbySolids(m,k){const I=INTERIORS[k];m.mass=m.solids.filter(([a,b,c,d,h])=>h>2&&(c-a)*(d-b)>9);m.solids=m.solids.filter(([a,b,c,d])=>{const x=(a+c)/2,z=(b+d)/2;return x<I.x0-.2||x>I.x1+.2||z<I.z0-.2||z>I.z1+.2});intSolids(m,k)}
+
+/* ---------- people: a preset character, with a uniform where the job has one ---------- */
+const COP={top:0x23406e,bottom:0x1d2638},FF={top:0xd9a441,bottom:0x3a3a40},MED={top:0x5fb3c4,bottom:0x5fb3c4},HAND={top:0xe08a2e,bottom:0x3a4a66};
+const spot_=(look,x,z,h,pose=0,wear)=>({look,at:[x,z,h,pose],wear}),loop_=(look,loop,wear)=>({look,loop,wear});
+Object.assign(INT_PEOPLE,{
+  grocery:[spot_(2,3.3,-.6,-1.57),loop_(1,[[-2,-1],[2,-1],[2,-5],[-2,-5]]),loop_(3,[[-6.45,-1.5],[-6.45,-5.6],[-2,-5.6],[-2,-1.5]])],
+  coffee:[spot_(4,-2,-4.6,0),spot_(1,2.6-.75,-4.3,1.57,9),loop_(3,[[-1,-2.6],[1,-2.6],[1,-1],[-1,-1]])],
+  restaurant:[spot_(2,0,-4.6,0),spot_(0,-4.3,-2.65,0,9),spot_(3,-4.3,-.95,3.14,9),loop_(1,[[-2.8,-2.8],[0,-2.8],[0,.8],[-2.8,.8]])],
+  clothing:[spot_(2,3.5,-5,0),loop_(4,[[-1,-2.3],[1.6,-2.3],[1.6,.4],[-1,.4]])],
+  hardware:[spot_(1,3,-1.5,0,0,HAND),loop_(0,[[-2.4,-1],[-2.4,-5],[1.3,-5],[1.3,-1]])],
+  furnish:[spot_(2,3.6,-1.7,0),loop_(3,[[-3,-3],[2,-3],[2,-.2],[-3,-.2]])],
+  mall:[spot_(2,-5.2,-6.8,0),spot_(4,5.2,-6.8,0),loop_(1,[[-4.3,-3.8],[-4.3,1.2],[4.3,1.2],[4.3,-3.8]]),loop_(3,[[1.7,-4.2],[-1.7,-4.2],[-1.7,.6],[1.7,.6]])],
+  cityhall:[spot_(4,0,-4.3,0),loop_(1,[[-1.6,-1],[1.6,-1],[1.6,-2.4],[-1.6,-2.4]])],
+  police:[spot_(0,-.4,-3,0,9,COP),spot_(1,-5.6,-5.2,0,9,COP),loop_(3,[[-3.4,-1],[2.8,-1],[2.8,-3],[1.8,-3.5],[-3.4,-3.5]],COP)],
+  fire:[spot_(1,1.2,-4.8,1.57,0,FF),spot_(0,3.6,-4.75,0,9,FF),loop_(3,[[-3,-5.5],[-3,.75],[1,.75],[1,-5.5]],FF)],
+  clinic:[spot_(4,-.2,-2.9,0,9,MED),spot_(2,-.6,-5,-1.57,0,MED),spot_(3,-5.4,-.9,0,9),loop_(1,[[1.7,-3.4],[4,-3.4],[4,-1],[1.7,-1]],MED)],
+  lumber:[spot_(1,-4.8,-3.4,3.14,0,HAND),loop_(0,[[-3.6,-3.2],[-.4,-3.2],[-.4,-.6],[-3.6,-.6]],HAND)],
+  metal:[spot_(3,-2.2,-3.9,3.14,0,HAND),loop_(1,[[-4,-1.2],[-.8,-1.2],[-.8,0],[-4,0]],HAND)],
+  concrete:[spot_(0,4.6,-4,1.2,0,HAND)],
+  supply:[spot_(4,-.4,-1.1,0,0,HAND),loop_(2,[[-6,-4],[-.4,-4]],HAND)],
+  furniture:[spot_(2,-4.6,-3,0,0,HAND),loop_(1,[[-.8,-.6],[2,-.6],[2,-3.4],[-.8,-3.4]],HAND)],
+});
+/* ---------- things to do inside: [x, z, reach, label, run(tile)] ---------- */
+const intStation=i=>openTile(i%N,i/N|0);
+const INT_ACTS={
+  grocery:[],hardware:[[3,-.6,1.8,'🏬 Buy building materials',()=>supplyMenu('depot')]],
+  clothing:[[3.5,-4.3,1.8,'👕 Browse clothing',()=>openDressing()],[.6,-5.2,1.3,'🪞 Try things on',()=>openDressing()]],
+  cityhall:[[0,-3.4,1.9,'📊 City figures and finances',()=>openPanel({type:'city'})],[-5,-5.4,1.6,'🏛 Mayor’s desk',()=>openPanel({type:'city'})],[4.3,-5.3,1.8,'🗺️ Planning table: happiness',()=>openPanel({type:'happy'})]],
+};
+for(const k of['lumber','metal','concrete','supply','furniture']){const[x,z]=INTERIORS[k].station;INT_ACTS[k]=[[x,z,1.6,'🏭 Production controls',intStation]]}
+Object.assign(INT_SEATS,{coffee:[[1.85,-4.3,1.57],[3.35,-4.3,-1.57],[3.05,-1.7,1.57],[2.55,.1,-1.57]],restaurant:[[-3.85,-.95,3.14],[3.85,-2.65,0],[3.85,-.95,3.14],[-1.6,-.95,3.14]],
+  clothing:[[.4,-3,0]],mall:[[-3,.4,3.14],[3,.4,3.14]],police:[[-6,.3,3.14],[-4.4,.3,3.14]],clinic:[[-4.6,-.9,0],[-3.8,-.9,0],[-6.2,.4,3.14]],fire:[[4.75,-3.6,-1.57],[3.6,-2.45,3.14]],
+  cityhall:[[-5.6,-.9,0],[-4,-.9,0]],furnish:[[-4.8,-6.4,0]]});
+/* apartment and skyscraper tiles count too */
+const intTiles=()=>{const out=[];for(let i=0;i<grid.length;i++){const r=city.b[i];if(r&&!r.fresh&&!r.site&&!r.mine&&grid[i]&&grid[i]!=='road'&&grid[i]!=='lot'&&INTERIORS[r.k])out.push([i,r.k])}return out};
 
 
 </script>
