@@ -49,6 +49,14 @@ body.mpv .build,body.mpv #stats,body.mpv #miniX{display:none!important}
 #mpUI button{pointer-events:auto;min-height:44px;padding:0 16px;white-space:nowrap}
 body.flying #mpUI,body.riding #mpUI{bottom:auto;top:118px}
 body.riding #play .walk{display:none!important}
+#mpUI button{font-size:14px}body.mpdrive #mpUI{bottom:auto;top:160px;left:max(8px,env(safe-area-inset-left));transform:none}body.racing #toast{top:128px!important}
+#mpTray{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(92vw,460px);padding:12px;border-radius:18px;background:#14233fee}#mpTray.hide,#mpRace.hide{display:none}#mpTray button{min-height:44px;padding:0 14px}#mpTray input{flex:1 1 200px;min-height:40px}#mpTray{max-height:92vh;overflow:auto}
+#mpRace{position:fixed;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);z-index:8;text-align:center;width:max-content;max-width:min(78vw,520px);padding:6px 14px;border-radius:14px;background:#14233fd9;color:#fff;font-weight:800;font-size:14px}
+#mpRace .big{font-size:46px;line-height:1.1;color:#ffd23f}#mpRace .big:empty{display:none}#mpRace .keys{display:flex;gap:8px;justify-content:center;margin-top:5px}#mpRace button{min-height:36px;padding:0 14px}
+body.racecar #play #bExit{display:none!important}
+#devInfo{position:fixed;left:50%;bottom:2px;transform:translateX(-50%);z-index:8;font:11px monospace;background:#000b;color:#9f9;padding:2px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}#devInfo.hide{display:none}
+#devCode{font-size:24px;letter-spacing:8px;text-align:center;width:220px;min-height:44px;border-radius:10px}
+#devCmd{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:40;width:min(80vw,420px)}
 #mpLooks{flex-wrap:wrap;gap:4px}#mpLooks button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;min-width:0;font-size:11px}#mpLooks canvas{border-radius:8px;width:44px;height:72px}#mpLooks button.on{outline:3px solid #ffd23f}
 #mapUI{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden;color:#fff;font-weight:700}
 #mapUI>svg{position:absolute;inset:0;width:100%;height:100%}#mapUI line{stroke:#ffd23f;stroke-width:2.5;stroke-dasharray:8 7}
@@ -1473,13 +1481,13 @@ const ease01=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 function skeleton(S,pose,lift,drop){
   const j=S.j,R=Array(19).fill(null),P=Array(19).fill(null);
   const run=pose>=12&&pose<20,walk=pose>0&&pose<9,u=walk?(pose-1)/8:run?(pose-12)/8:0;
-  const sit=pose===9,seat=pose===10||pose===11||pose===23,jump=pose===20,breathe=pose===21;
+  const wave=pose===24||pose===25,cheer=pose===26||pose===27,dance=pose>=28&&pose<=30,sit=pose===9,seat=pose===10||pose===11||pose===23,jump=pose===20,breathe=pose===21;
   const hipBind=j('thighL'),ankle=hipBind&&j('footL')[1],l1=Math.hypot(...vsub(j('shinL'),j('thighL'))),l2=Math.hypot(...vsub(j('footL'),j('shinL')));
   let hip=hipBind[1]*.999,lean=0,twist=0;
   const stride=(f,span)=>{let h=l1+l2;for(const v of[u,(u+.5)%1])if(v<f){const z=span*(1-2*v/f);h=Math.min(h,Math.sqrt(Math.max(.2,(l1+l2)**2*.998-z*z*.8)))}return h+ankle};
   if(walk){hip=stride(.55,.42)-.008;lean=.035;twist=.07*Math.cos(u*6.283)}
   else if(run){hip=Math.min(stride(.32,.44),l1+l2+ankle-.07)+.035*Math.abs(Math.sin(u*6.283));lean=.2;twist=.14*Math.cos(u*6.283)}
-  else if(sit)hip=.52;else if(seat)hip=.56-drop;else if(jump)hip-=.02;
+  else if(dance){hip-=pose===29?.05:.015;twist=pose===28?.3:pose===30?-.3:0}else if(cheer&&pose===27)hip-=.03;else if(sit)hip=.52;else if(seat)hip=.56-drop;else if(jump)hip-=.02;
   const set=(b,rot,pos)=>{R[b]=rot;const par=PARENT[b];P[b]=pos||vadd(P[par],m3v(R[par],vsub(j(PD.joints[BONE_AT[b]]),j(PD.joints[BONE_AT[par]]))))};
   const jp=j('pelvis');
   set(PB.pelvis,rotY(-twist*.5),[0,hip+jp[1]-hipBind[1],jp[2]-hipBind[2]]);
@@ -1515,7 +1523,10 @@ function skeleton(S,pose,lift,drop){
       else if(run){swing=-.85*Math.cos((u+(s>0?0:.5))*6.283);bend=1.5+swing*.25;out=.16}
       else if(sit){swing=.28;bend=1.05;out=.14}
       else if(jump){swing=.5;bend=.7;out=.45}
-      upper=[s*out,-Math.cos(swing),Math.sin(swing)];lower=[s*(sit?-.14:out*.55),-Math.cos(swing+bend),Math.sin(swing+bend)];handDir=lower}
+      upper=[s*out,-Math.cos(swing),Math.sin(swing)];lower=[s*(sit?-.14:out*.55),-Math.cos(swing+bend),Math.sin(swing+bend)];handDir=lower;
+      if(wave&&s<0){upper=[s*.9,.1,.15];lower=[s*(pose===24?-.25:.55),.95,.15];handDir=lower}
+      else if(cheer){upper=[s*.45,pose===26?.85:.55,.1];lower=[s*(pose===26?.15:-.1),1,.15];handDir=lower}
+      else if(dance){const up=pose===29?0:(pose===28)===(s>0)?1:-1;upper=up>0?[s*.7,.6,.2]:up<0?[s*.5,-.7,.2]:[s*.9,-.1,.3];lower=up>0?[s*.1,1,.2]:up<0?[-s*.3,.1,.9]:[-s*.2,.5,.8];handDir=lower}}
     R[B('uarm')]=m3mul(align(m3v(R[PB.chest],vsub(el,sh)),upper),R[PB.chest]);
     set(B('farm'),M3I);R[B('farm')]=m3mul(align(m3v(R[B('uarm')],vsub(wr,el)),lower),R[B('uarm')]);
     set(B('hand'),M3I);R[B('hand')]=m3mul(align(m3v(R[B('farm')],vsub(tip,wr)),handDir),R[B('farm')]);
@@ -2419,7 +2430,7 @@ function render(dt){
   if(!under){emitFx(near);
     for(const s of signals){const d=near(s.x,s.z);if(d>Math.min(far,200))continue;if(s.stop){emit(stopSign(),s.x,0,s.z,s.h,1.1);continue}emit(signalPole(),s.x,0,s.z,s.h,1.4);emit(signalLamp(light(s.tx,s.tz,s.ns)),s.x,0,s.z,s.h,1.4)}}
   for(const p of under?[]:peds){const d=near(p.x,p.z);if(d<Math.min(far*.6,230))emit(folk(p.look,d<90&&p.moving?1+((p.phase/7.7*8|0)&7):0,d>detail*.45?1:0),p.x,.2,p.z,p.h,1,p.color)}
-  if(mode==='walk'&&!mpRide&&!first&&me.pose!==10)emit(avatarMesh('body',me.pose||footPose(me.moving,me.phase,me.speed||0,me.y,performance.now()/1000)),me.x,(me.pose?.05:hooks.floorAt?.(me.x,me.z)?.075:.115)+me.y+(me.base||0),me.z,me.h,1,null,me.pose?0:Math.max(0,(me.speed||0)-1.8)*.055); /* lean into a run */
+  if(mode==='walk'&&!mpRide&&!first&&me.pose!==10)emit(avatarMesh('body',me.pose||(mp&&mpMyPose())||footPose(me.moving,me.phase,me.speed||0,me.y,performance.now()/1000)),me.x,(me.pose?.05:hooks.floorAt?.(me.x,me.z)?.075:.115)+me.y+(me.base||0),me.z,me.h,1,null,me.pose?0:Math.max(0,(me.speed||0)-1.8)*.055); /* lean into a run */
   hooks.emit(cam,near);if(!under)avEmit(cam,near);mpEmit(cam,near);
   stat.instances=0;stat.tris=0;for(const m of[...used,...glassUsed]){const n=m.list.length/12;stat.instances+=n;stat.tris+=n*m.count/3;upload(m)}
 
@@ -4647,7 +4658,9 @@ const MPS=2.237,MILE=1609.34;
 for(const[k,v]of Object.entries(CFG.cars))if(CARS[k]){CARS[k].price=v.price;CARS[k].name=v.name;delete CARS[k].npc}
 let myCar=null; /* the car every city starts with */
 const newMyCar=(x=0,z=0,h=0)=>({type:'sedan',color:[.75,.07,.09],rim:0,x,z,h,starter:true});
-const allCars=()=>mpv&&mpv.ready?mpv.cars:(myCar?[myCar]:[]).concat(home?home.cars:[]);
+/* cars made with the developer tools: parked for as long as this city is open, never saved */
+let devCars=[];
+const allCars=()=>mpv&&mpv.ready?mpv.cars:(myCar?[myCar]:[]).concat(home?home.cars:[],devCars);
 const specOf=c=>CFG.cars[c&&c.type]||CFG.cars.sedan;
 const topSpeed=type=>Math.min(CFG.cars[type].mph,CFG.drive.maxMph)/MPS;
 const tankOf=c=>specOf(c).tank;
@@ -6518,6 +6531,7 @@ function recentre(){const o=mapSubject();if(!o)return;view.x=o.x;view.z=o.z;view
 function places(){
   const list=AV.islands.map(d=>{const c=islandCentre(d);return{id:d.id,x:c.x,z:c.z-20,name:(islandLocked(d)?'🔒 ':'')+d.name,sub:(d.dist/1000).toFixed(1)+' km'+(islandLocked(d)?' · level '+d.level:''),rw:d.rw,surface:d.surface}});
   const f=portFrame();list.push({id:'home',x:f?f.x:0,z:f?f.z:0,name:f?'✈️ City airport':'🏙 Your city',sub:'',rw:f?412:0,surface:'paved'});
+  if(typeof mp!=='undefined'&&mp)for(const p of mp.peers.values())if(p.live&&p.now)list.push({id:'mp:'+p.id,x:p.now.x,z:p.now.z,name:'🧑 '+p.name,sub:'your friend'});
   return list;
 }
 /* compass heading to fly from a to b: north is -z, as on the aircraft's own instruments */
@@ -7021,7 +7035,7 @@ function restore(state){
   title=true; /* nothing may save half a world */
   setMode('build');
   myCar=null;lastWalk=null;closeCard();
-  clearFx();car.fx={};closeWardrobe(false);wardOpen.clear();setAvatar(fixAvatar(state.avatar));apply(state);clock=state.clock;car.on=false;car.own=null;lastMode=null;resetAgents();view.x=view.z=0;view.yaw=.7;view.pitch=.85;view.dist=170;
+  devCars=[];clearFx();car.fx={};closeWardrobe(false);wardOpen.clear();setAvatar(fixAvatar(state.avatar));apply(state);clock=state.clock;car.on=false;car.own=null;lastMode=null;resetAgents();view.x=view.z=0;view.yaw=.7;view.pitch=.85;view.dist=170;
   const p=state.player;first=!!p?.first;carView=p?.carView||0;lights=!!p?.lights;$('bLights').classList.toggle('on',lights);
   if(p?.view)Object.assign(view,p.view);
   ensureStation();rebuild();loadVehicles(p);
@@ -7141,7 +7155,7 @@ function inputScreen(heading,value,yes,fn,back){
 const storageNote=()=>db.kind==='memory'?'⚠️ This view cannot store saves. Your city will be lost when you close it, so use Export to keep it.'
   :'Saves stay in this browser on this device. Clearing browser data erases them, so export a backup now and then.';
 function showTitle(msg){
-  title=true;document.body.classList.add('titled');
+  title=true;Dev.lock();document.body.classList.add('titled');
   const p=screenBase('🌱 Street Sprout'),list=library(),latest=list.find(e=>e.rec);
   if(msg)el('div',msg,p,'note');
   const big=(t,fn,on)=>{const b=btn(t,el('div',undefined,p,'line'),fn,on);b.classList.add('wide');return b};
@@ -7269,6 +7283,7 @@ function showSettings(back){
     if(!settings.tilt&&DeviceOrientationEvent.requestPermission){try{if(await DeviceOrientationEvent.requestPermission()!=='granted')return}catch(e){return}}
     settings.tilt=!settings.tilt;store.set(PREFIX+'settings',settings);again()},settings.tilt);
   if(document.documentElement.requestFullscreen)btn('⛶ Fullscreen',row('Display'),()=>{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape'));q&&q.catch(()=>{})});
+  btn('Advanced settings ›',row(),()=>advancedScreen(()=>showSettings(back))).id='advOpen';
 }
 $('bMenu').onclick=()=>showPause();
 $('bPause').onclick=()=>showPause();
@@ -7407,7 +7422,7 @@ const comboOf=e=>((e.ctrlKey||e.metaKey)&&!/^(Control|Meta)/.test(e.code)?'Ctrl+
 addEventListener('keydown',e=>{
   const c=e.code;
   if(capture){e.preventDefault();e.stopPropagation();if(!e.repeat&&!/^(Meta)/.test(c))capture(c==='Escape'?null:comboOf(e));return}
-  if(c==='Escape'){e.preventDefault();setKbm(true);escapeKey();return}
+  if(c==='Escape'){e.preventDefault();setKbm(true);if($('devCmd'))$('devCmd').remove();else escapeKey();return}
   if(typing())return;
   const cat=catOfMode(),combo=comboOf(e),has=(k,a)=>bindsFor(k,a).includes(combo)||bindsFor(k,a).includes(c);
   const flying_=cat==='fly'; /* throttle keys may be Ctrl, so Ctrl plus a flight key still flies */
@@ -7554,7 +7569,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=2,MP_BUILD='2eb51103f5',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='e94db1a6d8',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -7607,17 +7622,21 @@ async function mpSendWorld(peer){
 }
 /* ---------- where everyone is ---------- */
 const mpPose=()=>{const o=mode==='drive'?car:mode==='fly'&&flying?flying:me,walking=mode==='walk';
-  return{k:'p',x:+o.x.toFixed(2),z:+o.z.toFixed(2),y:+((walking?me.y:o.y)||0).toFixed(2),b:+((walking&&me.base)||0).toFixed(2),h:+(o.h||0).toFixed(3),m:walking&&me.moving?1:0,s:+((walking&&me.speed)||0).toFixed(1),
+  return{k:'p',ts:Math.round(performance.now()),x:+o.x.toFixed(2),z:+o.z.toFixed(2),y:+((walking?me.y:o.y)||0).toFixed(2),b:+((walking&&me.base)||0).toFixed(2),h:+(o.h||0).toFixed(3),m:walking&&me.moving?1:0,s:+((walking&&me.speed)||0).toFixed(1),
     md:walking?(mpRide?4:0):mode==='drive'?1:mode==='fly'?2:3,v:mpVehicleNow(),pk:mpParked(),rd:mpRide?mpRide.id:null}};
 function mpCleanPose(q){const n=(v,l)=>Number.isFinite(v)?clamp(v,-l,l):0;return{x:n(q.x,4e4),z:n(q.z,4e4),y:n(q.y,3000),b:n(q.b,200),h:n(q.h,1e4),m:!!q.m,s:n(q.s,20),md:n(q.md,4)|0,v:mpCleanVehicle(q.v),rd:typeof q.rd==='string'?q.rd.slice(0,8):null}}
 function mpHear(peer,q){
   peer.seen=performance.now();const p=mpCleanPose(q),last=peer.buf[peer.buf.length-1];p.t=peer.seen;
+  if(Number.isFinite(q.ts)){const d=peer.seen-q.ts;peer.off=peer.off===undefined||Math.abs(d-peer.off)>4000?d:Math.min(d,peer.off+2);
+    peer.jit=Math.min(260,Math.max((peer.jit||0)*.97,d-peer.off));p.t=q.ts+peer.off;if(last&&p.t<=last.t)p.t=last.t+1;
+    const want=clamp(125+peer.jit,150,380),now_=peer.delay||170;peer.delay=now_+clamp(want-now_,-3,8)}
   peer.parked=mpCleanParked(q.pk);if(last&&(Math.hypot(p.x-last.x,p.z-last.z)>(p.md===2?200:25)||p.md!==last.md))peer.buf.length=0;peer.buf.push(p);if(peer.buf.length>20)peer.buf.shift();
 }
 /* shown a fraction of a second late, between two real positions, so a late packet never makes anyone jump */
 function mpAt(peer,now){
-  const b=peer.buf;if(!b.length)return null;const t=now-160;let i=b.length-1;while(i>0&&b[i-1].t>t)i--;
-  const a=b[Math.max(0,i-1)],c=b[i],k=c.t===a.t?1:clamp((t-a.t)/(c.t-a.t),0,1),l=(u,v)=>u+(v-u)*k;
+  const b=peer.buf;if(!b.length)return null;const t=now-(peer.delay||170);let i=b.length-1;while(i>0&&b[i-1].t>t)i--;
+  const a=b[Math.max(0,i-1)],c=b[i],moving=c.s>0||c.v&&Math.abs(c.v.sp||0)>1,gap=c.t-a.t,
+    k=!gap?1:t>c.t&&moving&&gap<300?1+Math.min(t-c.t,130)/gap:clamp((t-a.t)/gap,0,1),l=(u,v)=>u+(v-u)*k;
   return{x:l(a.x,c.x),z:l(a.z,c.z),y:l(a.y,c.y),b:l(a.b,c.b),h:a.h+Math.atan2(Math.sin(c.h-a.h),Math.cos(c.h-a.h))*k,m:c.m,s:c.s,md:c.md,v:c.v,rd:c.rd};
 }
 const mpMeshes=new Map();
@@ -7628,18 +7647,18 @@ function mpEmit(cam,near){
   for(const p of mp.peers.values()){if(!p.live||!p.avatar)continue;const q=mpAt(p,now);if(!q)continue;p.now=q;if(q.md!==0)continue;
     if(Math.hypot(q.x-cam.eye[0],q.z-cam.eye[2])>Math.max(Q.draw,300))continue;
     p.phase=(p.phase||0)+q.s*.033;
-    emit(mpMesh(p,footPose(q.m,p.phase,q.s,q.y,performance.now()/1000)),q.x,.115+q.y+q.b,q.z,q.h,1,null,0)}
+    emit(mpMesh(p,(!q.m&&mpEmoteOf(p.say,now))||footPose(q.m,p.phase,q.s,q.y,performance.now()/1000)),q.x,.115+q.y+q.b,q.z,q.h,1,null,0)}
 }
 const mpTags=el('div',undefined,document.body);mpTags.id='mpTags';
 function mpDrawTags(){
   const live=new Set();
   if(mp&&mpCam&&!paused&&mp.tags)for(const p of mp.peers.values()){const q=p.now;if(!p.live||!q)continue;
     const mine=mode==='drive'?car:mode==='fly'&&flying?flying:me,d=Math.hypot(q.x-mine.x,q.z-mine.z),s=screenOf(mpCam,q.x,q.y+q.b+2.15,q.z);if(!s||mode==='home')continue;
-    let t=p.tag;if(!t)t=p.tag=el('div',undefined,mpTags,'mptag');live.add(t);const text=p.name+(q.md===1?' 🚗':q.md===2?' ✈️':'')+(d>15?' · '+(d>950?(d/1000).toFixed(1)+' km':Math.round(d)+' m'):'');
+    let t=p.tag;if(!t)t=p.tag=el('div',undefined,mpTags,'mptag');live.add(t);const said=mpBubble(p),text=(said?'💬 '+said+' · ':'')+p.name+(q.md===1?' 🚗':q.md===2?' ✈️':'')+(d>15?' · '+(d>950?(d/1000).toFixed(1)+' km':Math.round(d)+' m'):'');
     if(t.textContent!==text)t.textContent=text;t.style.left=clamp(s[0],40,innerWidth-40)+'px';t.style.top=clamp(s[1],60,innerHeight-60)+'px';t.style.display=''}
   for(const t of mpTags.children)if(!live.has(t))t.style.display='none';
 }
-function mpMini(c,k){if(!mp)return;for(const p of mp.peers.values())if(p.live&&p.now){c.fillStyle='#ff4fd8';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(p.now.x*k,p.now.z*k,8,0,7);c.fill();c.stroke()}}
+function mpMini(c,k){if(!mp)return;mpFunMini(c,k);for(const p of mp.peers.values())if(p.live&&p.now){c.fillStyle='#ff4fd8';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(p.now.x*k,p.now.z*k,8,0,7);c.fill();c.stroke()}}
 /* ---------- the session ---------- */
 function mpStart(o){
   mpStop(true);
@@ -7649,7 +7668,7 @@ function mpStart(o){
 }
 let mpQueue=Promise.resolve();
 function mpStop(quiet){
-  if(!mp)return;const s=mp;
+  if(!mp)return;mpFunStop();const s=mp;
   if(!quiet){for(const p of s.peers.values())if(p.key)mpSeal(p.key,p.id,{k:'bye'});}
   clearInterval(s.timer);for(const p of s.peers.values()){mpDropMeshes(p.id);p.tag&&p.tag.remove()}
   mpAsk.classList.add('hide');setTimeout(()=>s.link&&s.link.close(),quiet?0:400);mp=null;mpRide=null;mpHomeSent='';document.body.classList.remove('mpv','riding');mpUI.classList.add('hide');if(s.host)mpClearHomes();
@@ -7678,7 +7697,7 @@ function mpTick(){
   }
   if(mp.link.up()&&(!mp.host||mp.peers.size)){
     const q=mpPose();if(mp.host){q.clock=+clock.toFixed(4);q.tm=settings.time;q.tags=mp.tags?1:0}
-    const text=JSON.stringify({...q,clock:0});
+    const text=JSON.stringify({...q,clock:0,ts:0});
     if(text!==mp.lastSent||now-mp.sentAt>1500){mp.lastSent=text;mp.sentAt=now;for(const p of mp.peers.values())if(p.key)mpSeal(p.key,p.id,q)}
   }
   if(mp.host&&mp.peers.size&&now-mp.worldAt>2000&&!paused){mp.worldAt=now;const m=mpWorldMark();if(mp.mark!==null&&m!==mp.mark)for(const p of mp.peers.values())if(p.key)mpSendWorld(p);mp.mark=m}
@@ -7707,6 +7726,7 @@ async function mpHostMsg(m){
   /* the whole list of things a visitor can ask of the host: say where they are, or leave */
   if(q.k==='p'){if(!p.live){p.live=true;toast(p.name+' is here');mpRefresh()}mpHear(p,q)}
   else if(q.k==='h')mpHostHome(p,q.home);
+  else if(q.k==='f')mpFunHear(p,q);
   else if(q.k==='bye'){mp.peers.delete(p.id);mpDropMeshes(p.id);mpSetHome(p.id,null);p.tag&&p.tag.remove();toast(p.name+' left');mpRefresh()}
 }
 async function mpWelcome(p){
@@ -7725,7 +7745,7 @@ function mpRemove(id){const p=mp&&mp.peers.get(id);if(!p)return;mpSeal(p.key,p.i
 /* ---------- visitor ---------- */
 function mpMyAvatar(){const i=mpPick(),own=mpOwnAvatar();return i!==null&&i>=0?mpPreset(i):own?fixAvatar(own):mpPreset(0)}
 async function mpJoin(server,code,name){
-  mpSetName(name);const keys=await mpKeys();
+  Dev.lock();mpSetName(name);const keys=await mpKeys();
   session=null; /* from here nothing can be saved over anyone's city */
   mpv=null;
   mpStart({host:false,server,code,name:mpName(name),keys,av:mpMyAvatar(),began:performance.now(),joined:false,asked:false});
@@ -7748,6 +7768,7 @@ async function mpGuestMsg(m){
     if(!(q.n>0&&q.n<=60&&q.i>=0&&q.i<q.n))return;const w=mp.parts.id===q.id?mp.parts:(mp.parts={id:q.id,got:[],n:0});if(w.got[q.i]===undefined){w.got[q.i]=String(q.d);w.n++}
     if(w.n===q.n){let s;try{s=fixState(JSON.parse(w.got.join('')))}catch(e){return mpFail('The city could not be read.')}mpShow(s,p)}
   }else if(q.k==='p'&&mp.joined){if(!p.live){p.live=true;mpRefresh()}mpHear(p,q);if(Number.isFinite(q.clock)&&Math.abs(q.clock-clock)>.003)clock=clamp(q.clock,0,1);if(['day','cycle','night','dusk','dawn','sunset'].includes(q.tm))settings.time=q.tm;mp.tags=!!q.tags}
+  else if(q.k==='f'&&mp.joined)mpFunHear(p,q);
   else if(q.k==='bye')mpFail(q.removed?'The host removed you from the game.':'The host ended the game.');
 }
 function mpShow(state,hostPeer){
@@ -7927,6 +7948,7 @@ function mpDrawVehicle(peer,v,driver,near){
 }
 /* everything of other people's: houses, parked and moving vehicles, and passengers */
 function mpVisitEmit(cam,near){
+  mpFunEmit(near);
   for(const rec of mpHomes.values())withHome(rec,()=>homeEmit(cam,near));
   const now=performance.now();
   for(const p of mp.peers.values()){if(!p.live||!p.avatar)continue;const q=mpAt(p,now);if(!q)continue;
@@ -8011,7 +8033,7 @@ function mpNewHouse(s){
 /* the host draws the visitor's house; nothing about it enters the host's city or saves */
 let mpHomeSent='',mpVisitAt=0;
 function mpVisitTick(now){
-  mpDrawUI();if(!mpGuest()||!mp.joined||now-mpVisitAt<1000)return;mpVisitAt=now;mpvSave();
+  mpDrawUI();mpFunTick(now);if(!mpGuest()||!mp.joined||now-mpVisitAt<1000)return;mpVisitAt=now;mpvSave();
   const text=JSON.stringify(home&&mpv.homeLive?{...home,cars:[],stored:[],used:undefined}:null),p=[...mp.peers.values()][0];
   if(p&&p.key&&(text!==mpHomeSent||now-(p.homeAt||0)>15000)&&text.length<150000){mpHomeSent=text;p.homeAt=now;mpSeal(p.key,p.id,{k:'h',home:JSON.parse(text)})}
 }
@@ -8038,6 +8060,371 @@ function mpPicker(p){
     try{thumb(c,i<0?fixAvatar(own):mpPreset(i))}catch(e){}}
   choose(now);
 }
+
+/* ===================== fun for two: finding each other, saying hello, horns and races =====================
+   Everything here is between two people already connected. A message can only pick from fixed lists or carry numbers,
+   which are checked on arrival; nothing from it is ever saved or changes anyone's city, money or vehicles. */
+/* [button, what the other player reads, pose frames] */
+const MP_SAY=[['👋 Wave','👋',[24,25]],['🎉 Cheer','🎉',[26,27]],['💃 Dance','💃',[28,29,30,29]],['Follow me!','Follow me!'],['Hop in!','Hop in!'],['Wait up!','Wait up!'],['Nice!','Nice!'],['Look at this!','Look at this!']];
+const MP_RACE={car:['🚗','Car race',9],foot:['🏃','Foot race',4],air:['✈️','Air race',38]};
+var race=null;
+let mpEmo=null,mpTray=null,mpWins={me:0,them:0},mpInbox=[],mpHonkAt=0,mpGates=null;
+const mpFriend=()=>mp&&[...mp.peers.values()].find(p=>p.live&&p.key);
+const mpTell=(o,p=mpFriend())=>{if(p)mpSeal(p.key,p.id,{k:'f',...o})};
+const mpClock=ms=>{const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')};
+
+/* ---------- waves, dances and quick messages ---------- */
+const mpEmoteOf=(e,now)=>{if(!e||!MP_SAY[e.i]||now>e.until)return null;const f=MP_SAY[e.i][2];return f?f[(now/(e.i===0?220:280)|0)%f.length]:null};
+/* my own character's pose while I am waving or dancing; walking off ends it */
+function mpMyPose(){if(!mpEmo)return null;if(me.moving||me.pose){mpEmo=null;return null}return mpEmoteOf(mpEmo,performance.now())}
+function mpSay(i){
+  const p=mpFriend();if(!p)return;mpTell({t:'say',i});mpCloseTray();
+  if(MP_SAY[i][2])mpEmo={i,until:performance.now()+4200};else toast('You: '+MP_SAY[i][1]);
+}
+const mpText=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,80):'';
+function mpSend(value){
+  const s=mpText(value);if(!s)return;mpCloseTray();if(Dev.run(s))return; /* commands are never sent */
+  const p=mpFriend();if(!p)return;mpTell({t:'chat',s},p);toast('You: '+s);
+}
+function mpHonk(){const now=performance.now();if(now-mpHonkAt<700)return;mpHonkAt=now;sfx('horn');mpTell({t:'horn'})}
+const mpBubble=p=>p.say&&performance.now()<p.say.until?p.say.text||MP_SAY[p.say.i][1]:'';
+
+/* ---------- going to your friend ---------- */
+const mpWhere=p=>p&&(p.now||p.buf[p.buf.length-1]);
+const mpMe=()=>mode==='drive'?car:mode==='fly'&&flying?flying:me;
+function mpGoTo(){
+  const p=mpFriend(),q=mpWhere(p);if(!q||mode!=='walk'||mpRide||race)return false;
+  if(q.y>3){toast(p.name+' is in the air. Try again when they land.');return false}
+  for(let r=2.5;r<30;r+=1.5)for(let k=0;k<12;k++){const a=q.h+3.14+k*.524,x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r;
+    if(onLandAt(x,z)&&!solid(x,z,.4)&&!hitsVehicle(x,z,.4)){me.pose=0;Object.assign(me,{x,z,y:0,vy:0,base:0,h:Math.atan2(q.x-x,q.z-z)});look.yaw=me.h;camSm.on=false;fadeNow();toast('You are beside '+p.name);return true}}
+  toast('No room beside '+p.name+' just now');return false;
+}
+
+/* ---------- making a course ---------- */
+/* along real streets: the longest way (up to a limit) from the road nearest the challenger */
+function mpRoadCourse(steps,every){
+  const o=mpMe(),cx=tileOf(o.x),cz=tileOf(o.z);let from=null,best=1e9;
+  for(let z=0;z<N;z++)for(let x=0;x<N;x++)if(grid[z*N+x]==='road'){const d=Math.hypot(x-cx,z-cz);if(d<best){best=d;from=z*N+x}}
+  if(from===null)return null;
+  const prev=new Map([[from,-1]]),dist=new Map([[from,0]]),queue=[from];let end=from;
+  for(let i=0;i<queue.length;i++){const c=queue[i],d=dist.get(c);if(d>dist.get(end))end=c;if(d>=steps)continue;
+    for(const[dx,dz]of DIRS){const x=c%N+dx,z=(c/N|0)+dz,k=z*N+x;if(at(x,z)==='road'&&!prev.has(k)){prev.set(k,c);dist.set(k,d+1);queue.push(k)}}}
+  if(dist.get(end)<Math.max(5,every*2))return null;
+  const path=[];for(let c=end;c>=0;c=prev.get(c))path.unshift(c);
+  const pts=[];for(let i=0;i<path.length;i+=every)pts.push([wx(path[i]%N),0,wx(path[i]/N|0)]);
+  if((path.length-1)%every)pts.push([wx(end%N),0,wx(end/N|0)]);
+  return pts.slice(0,20);
+}
+/* no road long enough: a loop over open ground */
+function mpOpenCourse(radius){
+  const o=mpMe(),pts=[];
+  for(let k=0;k<=6;k++)for(let r=radius;r>6;r-=6){const a=k/6*6.283,x=o.x+Math.sin(a)*r-0,z=o.z+Math.cos(a)*r-radius;
+    if(onLandAt(x,z)&&!solid(x,z,2)){pts.push([x,0,z]);break}}
+  return pts.length>2?pts:null;
+}
+function mpCourse(kind){
+  if(kind==='air'){const f=portFrame();if(!f)return null;
+    return[0,1,2,3,4,5,6].map(i=>{const q=i<6?f.at(Math.sin(i/6*6.283)*620,-420-Math.cos(i/6*6.283)*420,0):f.at(0,-60,0);return[q.x,i<6?70+(i%3)*25:45,q.z]})}
+  return kind==='car'?mpRoadCourse(48,6)||mpOpenCourse(110):mpRoadCourse(12,3)||mpOpenCourse(45);
+}
+
+/* ---------- racing ---------- */
+const mpCanRace=kind=>kind!=='air'||!!(portOpen()&&actPlane());
+const mpBusy=()=>mode==='fly'&&flying&&(!planeAt(flying)||flying.v>2);
+function mpChallenge(kind){
+  const p=mpFriend();mpCloseTray();if(!p||race)return;
+  if(!mpCanRace(kind))return toast('You need a plane of your own for an air race');
+  if(mpBusy())return toast('Land first');
+  const pts=mpCourse(kind);if(!pts)return toast('There is not enough open road for a race here');
+  race={id:mpRand(5),who:p.id,name:p.name,kind,pts,lead:true,phase:'asked',until:performance.now()+30000};
+  mpTell({t:'race',a:'ask',id:race.id,kind,pts},p);mpRaceDraw();
+}
+/* put me on the start line */
+function mpLineUp(){
+  const[a,b]=[race.pts[0],race.pts[1]];
+  if(mpRide)mpStandUp(true);if(mode==='home')exitEditor();closeCard();closeAv();if(wmap)closeMap();releaseAll();clearInput();mpEmo=null;me.pose=0;
+  if(race.kind==='air'){if(!(mode==='fly'&&flying))board(actPlane());return}
+  if(mode==='fly')exitPlane();
+  if(mode==='drive'){car.vf=car.vl=0;setMode('walk')}
+  if(mode!=='walk')setMode('walk');
+  let h=Math.atan2(b[0]-a[0],b[2]-a[2]);
+  /* face down the street you start on, not straight at a gate round the corner */
+  const sx=tileOf(a[0]),sz=tileOf(a[2]);if(at(sx,sz)==='road'){let best=-9;for(const[dx,dz]of DIRS){if(at(sx+dx,sz+dz)!=='road')continue;const d=(dx*(b[0]-a[0])+dz*(b[2]-a[2]));if(d>best){best=d;h=Math.atan2(dx,dz)}}}
+  const side=(race.lead?1:-1)*(race.kind==='car'?2.2:1),x=a[0]+Math.cos(h)*side,z=a[2]-Math.sin(h)*side;
+  race.at={x,z,h};Object.assign(me,{x,z,y:0,vy:0,base:0,h});look.yaw=h;camSm.on=false;
+  if(race.kind==='car'){ /* two identical loan cars, so it is a fair race and nobody's own car is used */
+    const c={type:'sport',color:race.lead?[.75,.08,.08]:[.08,.3,.8],rim:0,x,z,h,loan:true};c.fuel=CFG.cars.sport.tank;race.car=c;useCar(c);startDrive();document.body.classList.add('racecar')}
+}
+function mpBegin(){
+  race.phase='count';race.goAt=performance.now()+3200;race.i=1;race.theirI=1;race.mine=race.theirs=null;mpLineUp();mpRaceDraw();
+}
+/* give the loan car back */
+function mpRaceEnd(){
+  if(!race)return;const c=race.car;race=null;mpRaceDraw();document.body.classList.remove('racecar');
+  if(c&&car.own===c){car.vf=car.vl=0;if(mode==='drive'){if(!stepOut())Object.assign(me,safeSpot(car.x,car.z)||{x:car.x,z:car.z});setMode('walk')}car.own=null;car.on=false}
+}
+function mpResult(){
+  if(!race||race.phase==='over'||race.mine===null||race.theirs===null)return;
+  const won=race.mine<race.theirs||(race.mine===race.theirs&&race.lead);race.phase='over';
+  if(race.theirs!==Infinity||race.mine!==Infinity){if(won)mpWins.me++;else mpWins.them++}
+  race.text=(won?'🏆 You win!':'🥈 '+race.name+' wins!')+(Number.isFinite(race.mine)?' You: '+mpClock(race.mine):'')+(Number.isFinite(race.theirs)?' · '+race.name+': '+mpClock(race.theirs):'')+'  (score '+mpWins.me+'–'+mpWins.them+')';
+  if(won){sfx('complete');mpEmo={i:1,until:performance.now()+3500}}
+  mpRaceDraw();
+}
+function mpPass(now){
+  if(!race||race.phase!=='run')return;const t=race.pts[race.i],o=mpMe(),air=race.kind==='air';
+  const right=air?mode==='fly':race.kind==='car'?mode==='drive':mode==='walk';
+  if(!right||Math.hypot(o.x-t[0],o.z-t[2])>MP_RACE[race.kind][2]||(air&&Math.abs(o.y-t[1])>32))return;
+  race.i++;sfx('xp');
+  if(race.i>=race.pts.length){race.mine=Math.max(1,Math.round(now-race.goAt));race.phase='wait';mpTell({t:'race',a:'done',id:race.id,ms:race.mine});mpResult()}
+  else mpTell({t:'race',a:'cp',id:race.id,n:race.i});
+  mpRaceDraw();
+}
+function mpRaceTick(now){
+  if(!race)return;const p=mp.peers.get(race.who);
+  if(race.phase!=='over'&&(!p||!p.live)){toast('The race was cancelled');return mpRaceEnd()}
+  if((race.phase==='asked'||race.phase==='invited')&&now>race.until){toast('No answer to the race');return mpRaceEnd()}
+  if(race.phase==='count'&&now>=race.goAt){race.phase='run';sfx('complete')}
+  if(race.phase==='run'&&now-race.goAt>600000){toast('The race timed out');return mpRaceEnd()}
+  mpPass(now);mpRaceDraw();
+}
+function mpRaceHear(p,q){
+  const a=q.a;
+  if(a==='ask'){
+    const kind=Object.prototype.hasOwnProperty.call(MP_RACE,q.kind)?q.kind:null;
+    const pts=Array.isArray(q.pts)&&q.pts.length>1&&q.pts.length<=20?q.pts.map(v=>Array.isArray(v)?[mpFin(v[0],4e4),mpFin(v[1],400),mpFin(v[2],4e4)]:null):null;
+    if(!kind||!pts||pts.includes(null)||typeof q.id!=='string'||q.id.length>8)return;
+    /* both asked at once: the visitor takes the host's */
+    if(race&&!(race.phase==='over'||race.phase==='asked'&&mpGuest()))return;
+    if(race)mpRaceEnd();
+    race={id:q.id,who:p.id,name:p.name,kind,pts,lead:false,phase:'invited',until:performance.now()+28000};sfx('xp');toast(p.name+' wants to race!');mpRaceDraw();return;
+  }
+  if(!race||q.id!==race.id||p.id!==race.who)return;
+  if(a==='yes'&&race.phase==='asked')mpBegin();
+  else if(a==='no'&&race.phase==='asked'){toast(q.why==='plane'?p.name+' has no plane yet':q.why==='busy'?p.name+' is busy flying':p.name+' said not now');mpRaceEnd()}
+  else if(a==='cp')race.theirI=mpFin(q.n,20)|0;
+  else if(a==='done'&&race.theirs===null&&['count','run','wait'].includes(race.phase)){race.theirs=Math.max(1,mpFin(q.ms,6e5));if(race.mine===null)toast(p.name+' finished. Keep going!');mpResult()}
+  else if(a==='quit'){if(race.phase==='over')return;toast(p.name+' stopped the race');mpRaceEnd()}
+}
+function mpAnswer(yes){
+  if(!race||race.phase!=='invited')return;const p=mp&&mp.peers.get(race.who);
+  const why=!yes?'no':!mpCanRace(race.kind)?'plane':mpBusy()?'busy':null;
+  if(why){mpTell({t:'race',a:'no',id:race.id,why},p);if(why==='plane')toast('You need a plane of your own for an air race');return mpRaceEnd()}
+  mpTell({t:'race',a:'yes',id:race.id},p);closeMenu();mpBegin();
+}
+function mpQuitRace(){if(!race)return;if(race.phase!=='over')mpTell({t:'race',a:'quit',id:race.id},mp&&mp.peers.get(race.who));mpRaceEnd()}
+
+/* ---------- messages ---------- */
+function mpFunHear(p,q){
+  const now=performance.now();mpInbox=mpInbox.filter(t=>now-t<1000);if(mpInbox.length>=12)return;mpInbox.push(now);
+  if(q.t==='say'&&Number.isInteger(q.i)&&MP_SAY[q.i]){p.say={i:q.i,until:now+4200};toast(p.name+': '+(MP_SAY[q.i][2]?MP_SAY[q.i][0]:MP_SAY[q.i][1]))}
+  else if(q.t==='chat'){const s=mpText(q.s);if(s){p.say={text:s,until:now+5000};toast(p.name+': '+s)}}
+  else if(q.t==='horn'){const w=mpWhere(p),o=mpMe();if(w&&Math.hypot(w.x-o.x,w.z-o.z)<200&&now-(p.honked||0)>600){p.honked=now;sfx('horn')}}
+  else if(q.t==='race')mpRaceHear(p,q);
+}
+
+/* ---------- buttons ---------- */
+const mpBar=(id,label,fn)=>{const b=el('button',label,mpUI,'on');b.id=id;b.onclick=fn;return b};
+const bGo=mpBar('bGo','',()=>mpGoTo()),bSay=mpBar('bSay','💬',()=>mpOpenTray('say')),bRace=mpBar('bRace','🏁',()=>mpOpenTray('race')),bHonk=mpBar('bHonk','📣',()=>mpHonk());
+bSay.setAttribute('aria-label','Wave and messages');bRace.setAttribute('aria-label','Race');bHonk.setAttribute('aria-label','Horn');
+const trayBox=el('div',undefined,document.body,'hide');trayBox.id='mpTray';
+const raceBox=el('div',undefined,document.body,'hide');raceBox.id='mpRace';
+function mpCloseTray(){mpTray=null;trayBox.classList.add('hide')}
+function mpOpenTray(kind){
+  if(mpTray===kind)return mpCloseTray();mpTray=kind;trayBox.textContent='';trayBox.classList.remove('hide');
+  if(kind==='say'){MP_SAY.forEach((s,i)=>{btn(s[0],trayBox,()=>mpSay(i)).dataset.say=i});
+    const i=el('input',undefined,trayBox);i.id='mpText';i.type='text';i.maxLength=80;i.placeholder='Type a message';i.autocomplete='off';i.setAttribute('aria-label','Message');
+    i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')mpSend(i.value);else if(e.key==='Escape')mpCloseTray()};btn('Send',trayBox,()=>mpSend(i.value)).id='mpSendText'}
+  else for(const[k,v]of Object.entries(MP_RACE)){const b=btn(v[0]+' '+v[1],trayBox,()=>mpChallenge(k));b.dataset.race=k;b.disabled=!mpCanRace(k)}
+  btn('✕',trayBox,mpCloseTray).setAttribute('aria-label','Close');
+}
+let raceSig='';
+function mpRaceDraw(){
+  const now=performance.now();let text='',keys=[],big='';
+  if(race){const v=MP_RACE[race.kind];
+    if(race.phase==='asked')text='Waiting for '+race.name+' to accept the '+v[1].toLowerCase()+'…',keys=['quit'];
+    else if(race.phase==='invited')text=v[0]+' '+race.name+' challenges you to a '+v[1].toLowerCase()+(race.kind==='air'?'. Take off and fly through the rings.':race.kind==='car'?'. You both get the same sports car.':'.'),keys=['yes','no'];
+    else if(race.phase==='count')big=String(clamp(Math.ceil((race.goAt-now)/1000),1,3)),text='Get ready…',keys=['quit'];
+    else if(race.phase==='run'){const t=race.pts[race.i],o=mpMe(),d=Math.hypot(t[0]-o.x,t[2]-o.z),turn=Math.atan2(t[0]-o.x,t[2]-o.z)-look.yaw;
+      const arrow=['⬆️','↖️','⬅️','↙️','⬇️','↘️','➡️','↗️'][((Math.round(turn/(Math.PI/4))%8)+8)%8];
+      if(now-race.goAt<900)big='GO!';
+      text=arrow+' '+Math.round(d)+' m'+(race.kind==='air'?' · height '+Math.round(t[1])+' m':'')+' · '+race.i+'/'+(race.pts.length-1)+' · '+mpClock(now-race.goAt)+' · '+race.name+' '+(race.theirs!==null?'finished':(race.theirI)+'/'+(race.pts.length-1));keys=['quit']}
+    else if(race.phase==='wait')text='Finished in '+mpClock(race.mine)+'. Waiting for '+race.name+'…',keys=['quit'];
+    else text=race.text,keys=['again','done'];
+  }
+  const show=!!race&&!paused&&!title;document.body.classList.toggle('racing',show);raceBox.classList.toggle('hide',!show);if(!show){raceSig='';return}
+  const sig=race.phase+keys.join();
+  if(sig!==raceSig){raceSig=sig;raceBox.textContent='';el('div','',raceBox,'big');el('div','',raceBox,'say');const r=el('div',undefined,raceBox,'keys');
+    for(const k of keys){const b=btn({quit:'✕ End race',yes:'✓ Race!',no:'Not now',again:'🔁 Again',done:'✓ Done'}[k],r,
+      {quit:mpQuitRace,yes:()=>mpAnswer(true),no:()=>mpAnswer(false),again:()=>{const k=race.kind;mpRaceEnd();mpChallenge(k)},done:mpRaceEnd}[k],k==='yes'||k==='again');b.dataset.race=k}}
+  const[a,b]=raceBox.children;if(a.textContent!==big)a.textContent=big;if(b.textContent!==text)b.textContent=text;
+}
+
+/* ---------- called by the rest of the game ---------- */
+function mpFunUI(){
+  const p=mpFriend(),q=mpWhere(p),on=!!p&&!paused&&!title&&mode!=='home'&&mode!=='build';
+  bSay.classList.toggle('hide',!on);bRace.classList.toggle('hide',!on||!!race);bHonk.classList.toggle('hide',!on||mode!=='drive');
+  const d=q?Math.hypot(q.x-me.x,q.z-me.z):0,far=on&&mode==='walk'&&!mpRide&&!race&&d>40;bGo.classList.toggle('hide',!far);
+  if(far){const t='📍 Go to '+p.name;if(bGo.textContent!==t)bGo.textContent=t}
+  if(!on&&mpTray)mpCloseTray();
+  document.body.classList.toggle('mpdrive',!!mp&&mode==='drive');
+}
+function mpFunTick(now){mpFunUI();mpRaceTick(now)}
+function mpFunStop(){mpRaceEnd();mpCloseTray();mpEmo=null;mpWins={me:0,them:0};mpInbox=[];raceBox.classList.add('hide');document.body.classList.remove('mpdrive','racecar','racing')}
+/* the gate or ring to go through next (gold) and the one after it (white) */
+function mpGateMesh(air,col){
+  const m=new Model();
+  if(air){const n=20,r=17;for(let i=0;i<n;i++){const p=k=>{const a=k/n*6.283;return[Math.cos(a)*r,Math.sin(a)*r,0]};m.tube(p(i),p(i+1),.9,.9,6,col,2)}}
+  else{for(const s of[-1,1])m.cyl(s*5,0,0,.22,.18,5,8,col,2);m.box(0,4.4,0,10.2,.9,.16,col,2)}
+  return makeMesh(m.d);
+}
+function mpFunEmit(near){
+  if(!race||!race.pts)return;
+  if(race.phase==='count'&&race.at){if(race.kind==='car'&&mode==='drive'){car.x=race.at.x;car.z=race.at.z;car.h=race.at.h;car.vf=car.vl=0}else if(race.kind==='foot'&&mode==='walk'){me.x=race.at.x;me.z=race.at.z}}
+  if(race.phase!=='count'&&race.phase!=='run')return;
+  if(!mpGates)mpGates={g:[mpGateMesh(false,0xffc21a),mpGateMesh(true,0xffc21a)],w:[mpGateMesh(false,0xf4f2ec),mpGateMesh(true,0xf4f2ec)]};
+  const air=race.kind==='air'?1:0;
+  [[race.i,'g'],[race.i+1,'w']].forEach(([i,k])=>{const t=race.pts[i],a=race.pts[i-1];if(!t)return;
+    emit(mpGates[k][air],t[0],air?t[1]+1:.1,t[2],Math.atan2(t[0]-a[0],t[2]-a[2]),1,null,0)});
+}
+function mpFunMini(c,k){if(!race||(race.phase!=='run'&&race.phase!=='count'))return;const t=race.pts[race.i];if(!t)return;c.fillStyle='#ffc21a';c.strokeStyle='#222';c.lineWidth=3;c.beginPath();c.arc(t[0]*k,t[2]*k,9,0,7);c.fill();c.stroke()}
+
+/* ===================== developer mode =====================
+   Locked unless the passcode is accepted by the server (supabase/dev-mode.sql). The passcode is not in this file, in the
+   page, in any save or in any log. The unlock lives only in memory. Every developer action goes through Dev.run, which
+   checks the lock and the player's role, so a new command added to CMDS is protected without further work.
+   Nothing about developer mode is sent between players, and the host accepts no developer messages from visitors.
+   Limit of a browser game: the game itself runs on the player's device, so someone who rewrites its code can change
+   their own copy. The server check keeps the passcode secret; it cannot make the player's device trustworthy. */
+const DEV_LOCKED='Developer access required. Unlock Developer Mode in Settings.';
+const Dev=(()=>{
+  let unlocked=false,unlimited=false,debug=false,fails=0,waitUntil=0,timer=0,seen=[0,0];
+  const guest=()=>!!mp&&!mp.host,on=()=>unlocked&&!guest();
+  const overlay=el('div',undefined,document.body,'hide');overlay.id='devInfo';
+  function lock(){unlocked=unlimited=debug=false;clearInterval(timer);timer=0;overlay.classList.add('hide')}
+  /* returns '' when unlocked, otherwise what to tell the player. The code itself is never repeated back. */
+  async function unlock(code){
+    if(guest())return'Only the host can use Developer Mode.';
+    const left=Math.ceil((waitUntil-Date.now())/1000);if(left>0)return'Too many wrong tries. Wait '+left+' s.';
+    if(!/^\d{6}$/.test(code))return'Enter all six digits.';
+    const cfg=mpServer();if(!cfg)return'Developer Mode needs the online game.';
+    let r;
+    try{const res=await fetch(cfg.url+'/rest/v1/rpc/dev_unlock',{method:'POST',headers:{apikey:cfg.key,'content-type':'application/json'},body:JSON.stringify({p_code:code})});
+      if(res.status===404)return'Developer Mode has not been set up on the server yet.';
+      if(!res.ok)return'The server could not check the passcode. Try again later.';
+      r=await res.json()}catch(e){return'Could not reach the server. Check your internet.'}
+    if(guest())return'Only the host can use Developer Mode.';
+    if(r&&r.ok===true){unlocked=true;fails=0;waitUntil=0;clearInterval(timer);timer=setInterval(tick,400);return''}
+    if(r&&r.setup)return'Developer Mode has not been set up on the server yet.';
+    fails++;const wait=Number(r&&r.wait)||0;
+    if(wait>0||fails>=5){fails=0;waitUntil=Date.now()+(wait||60)*1000;return'Incorrect passcode. Too many wrong tries: wait '+Math.ceil(wait||60)+' s.'}
+    return'Incorrect passcode. '+Math.min(5-fails,Number(r&&r.left)||5)+' tries left.';
+  }
+  function tick(){
+    if(!on())return lock();
+    if(unlimited&&session&&!title){money=Math.max(money,1e7);wallet=Math.max(wallet,1e7);for(const g in CFG.goods)city.inv[g]=Math.max(city.inv[g]||0,30);
+      if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of city.av?.planes||[])p.fuel=tankMax(p);hud()}
+    overlay.classList.toggle('hide',!debug||title);
+    if(debug){const o=mpMe(),t=performance.now(),fps=seen[1]?Math.round((stat.frames-seen[0])*1000/(t-seen[1])):0;seen=[stat.frames,t];overlay.textContent=[fps+' fps',mode,'x '+o.x.toFixed(0)+' z '+o.z.toFixed(0)+(o.y?' y '+o.y.toFixed(0):''),'tile '+tileOf(o.x)+','+tileOf(o.z),(stat.tris/1000|0)+'k tris',mp?'players '+(mp.peers.size+1)+(mp.host?' (host)':''):'solo'].filter(Boolean).join(' · ')}
+  }
+  const changed=()=>{hud();saveNow()};
+  const num=(v,d)=>{const n=Math.round(Number(v===undefined?d:v));return Number.isFinite(n)?clamp(n,0,1e9):0};
+  /* where you can go: the city, the airport, the islands and a connected friend */
+  const spots=()=>places().map(q=>({key:q.id.startsWith('mp:')?'friend':q.id==='home'?(q.rw?'airport':'city'):q.id,name:q.id.startsWith('mp:')?q.name:q.id==='home'&&!q.rw?'🏙 Your city':q.name.replace('🔒 ',''),x:q.x,z:q.z}))
+    .concat(portOpen()?[{key:'city',name:'🏙 City centre',x:wx(OFF+4),z:wx(MID)}]:[]);
+  function teleport(key){
+    const q=spots().find(s=>s.key===key||s.name.toLowerCase().includes(key));if(!q)return'No such place';
+    if(mode==='fly'&&flying&&(!planeAt(flying)||flying.v>2))return'Land first';
+    if(mode!=='walk'){if(mode==='home')exitEditor();if(mode==='drive')car.vf=car.vl=0;if(mode==='fly')exitPlane();setMode('walk')}
+    if(mode!=='walk')return'Stop and get out first';
+    for(let r=0;r<200;r+=3)for(let k=0;k<12;k++){const a=k*.524,x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r;
+      if(onLandAt(x,z)&&!solid(x,z,.4)&&!hitsVehicle(x,z,.4)){me.pose=0;Object.assign(me,{x,z,y:0,vy:0,base:0});camSm.on=false;fadeNow();return''}}
+    return'No clear ground there';
+  }
+  function spawnCar(type){
+    if(!Object.prototype.hasOwnProperty.call(CFG.cars,type))return'Cars: '+Object.keys(CFG.cars).join(', ');
+    if(devCars.length>=8)return'Eight spawned cars is the limit';if(mode!=='walk')return'Get out and stand where you want it';
+    ensureMyCar();const c={type,color:CARPAINT[devCars.length%CARPAINT.length].slice(),rim:0,x:0,z:0,h:0,fuel:CFG.cars[type].tank,dev:true};
+    if(!mpParkBeside(c,me.x,me.z,me.h))return'No room for it here';devCars.push(c);return'';
+  }
+  function spawnPlane(type){
+    if(!Object.prototype.hasOwnProperty.call(AV.planes,type))return'Planes: '+Object.keys(AV.planes).join(', ');
+    if(!portOpen())return'Build an airport first';if(ownPlane(type))return'You already have that one';
+    const s=standSpot(type==='duo'?1:0);av().planes.push({type,up:{tank:0,engine:0,eff:0,cargo:0,avio:0},paint:type==='duo'?1:0,x:s.x,z:s.z,h:s.h,y:0,v:0,g:0,th:0,ph:0,fuel:AV.planes[type].fuel,cond:100,cause:'',cargo:{}});
+    changed();return'';
+  }
+  /* name: [help, action]. An action returns '' when done, or why not. */
+  const CMDS={
+    money:['city money',a=>{money+=num(a,10000);changed();return''}],
+    cash:['your own money',a=>{wallet+=num(a,10000);changed();return''}],
+    xp:['city XP',a=>{if(sandbox)return'Sandbox cities have no XP';addXp(num(a,1000));changed();return''}],
+    maxlevel:['highest level',()=>CMDS.xp[1](Math.max(0,CFG.levels[CFG.levels.length-1]-city.xp)||1)],
+    unlimited:['on / off',a=>{unlimited=a!=='off';return''}],
+    finish:['finish building work',()=>{const now=Date.now();for(const r of Object.values(city.b)){if(r.site?.end)r.site.end=now;for(const j of r.q||[])j.end=now}if(city.av?.port?.end>now)city.av.port.end=now;cityChanged();changed();return''}],
+    tp:['city, airport, friend or an island',a=>teleport(String(a||'city').toLowerCase())],
+    car:['spawn a car',a=>spawnCar(a)],
+    plane:['spawn an aircraft',a=>spawnPlane(a)],
+    time:['day / night / cycle',a=>{if(!['day','night','cycle'].includes(a))return'day, night or cycle';settings.time=a;return''}],
+    debug:['on / off',a=>{debug=a!=='off';if(!debug)overlay.classList.add('hide');return''}],
+    help:['list commands',()=>Object.entries(CMDS).map(([k,v])=>'/'+k+' ('+v[0]+')').join('  ')],
+    lock:['turn developer mode off',()=>{lock();return''}]};
+  /* true if the text was a command (whether or not it was allowed to run) */
+  function run(text){
+    const s=String(text||'').trim();if(!s.startsWith('/'))return false;
+    if(!on()){toast(DEV_LOCKED);return true}
+    const[name,arg]=s.slice(1).split(/\s+/),c=Object.prototype.hasOwnProperty.call(CMDS,name.toLowerCase())&&CMDS[name.toLowerCase()];
+    if(!c){toast('Unknown command. Try /help');return true}
+    if(!session||title){toast('Open a city first');return true}
+    let out;try{out=c[1](arg)}catch(e){out='That did not work'}toast(out||'Done');return true;
+  }
+  return{on,lock,unlock,run,spots:()=>on()?spots():[],flags:()=>({unlimited,debug})};
+})();
+
+/* ---------- screens ---------- */
+function advancedScreen(back){
+  const p=screenBase('Advanced settings',back),r=el('div',undefined,p,'line');
+  if(mpGuest())el('div','Developer Mode is for the host only.',p,'note');
+  else if(title||!session)el('div','Open a city first, then come back here to use Developer Mode.',p,'note');
+  else btn(Dev.on()?'🔓 Developer Mode (on)':'🔒 Developer Mode',r,()=>Dev.on()?devTools(back):devAsk(back)).id='devOpen';
+}
+function devAsk(back){
+  const p=screenBase('Developer Access');el('div','Enter the developer passcode to unlock developer tools.',p,'note');
+  const i=el('input',undefined,el('div',undefined,p,'line'));i.id='devCode';i.type='password';i.inputMode='numeric';i.pattern='[0-9]*';i.maxLength=6;i.autocomplete='off';i.setAttribute('aria-label','Developer passcode');
+  const why=el('div','',p,'note');why.id='devWhy';why.setAttribute('role','alert');
+  let busy=false;
+  const go=async()=>{if(busy)return;busy=true;const code=i.value;i.value='';why.textContent='Checking…';const out=await Dev.unlock(code);busy=false;
+    if(!i.isConnected){if(!out)Dev.lock();return} /* the window was closed while we were asking */
+    if(out){why.textContent=out;i.focus()}else devTools(back)};
+  i.oninput=()=>{i.value=i.value.replace(/\D/g,'').slice(0,6)};
+  i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go();else if(e.key==='Escape')advancedScreen(back)};
+  const r=el('div',undefined,p,'line');btn('Cancel',r,()=>advancedScreen(back)).id='devCancel';btn('Unlock',r,go,true).id='devGo';i.focus();
+}
+function devTools(back){
+  if(!Dev.on())return advancedScreen(back);
+  const p=screenBase('🛠 Developer tools',()=>advancedScreen(back)),again=()=>{const y=p.scrollTop;devTools(back);p.scrollTop=y};
+  const row=label=>{const r=el('div',undefined,p,'line');r.style.flexWrap='wrap';if(label)el('span',label,r);return r};
+  const cmd=(r,label,text,close,lit)=>{const b=btn(label,r,()=>{if(close)closeMenu();Dev.run(text);if(!close)again()},lit);b.dataset.cmd=text;return b};
+  let r=row('City money');cmd(r,'+$10k','/money 10000');cmd(r,'+$1M','/money 1000000');
+  r=row('Your money');cmd(r,'+$10k','/cash 10000');cmd(r,'+$1M','/cash 1000000');
+  r=row('XP');cmd(r,'+1000','/xp 1000');cmd(r,'Max level','/maxlevel');
+  const f=Dev.flags();cmd(row('Unlimited money, materials and fuel'),f.unlimited?'On':'Off','/unlimited '+(f.unlimited?'off':'on'),false,f.unlimited);
+  cmd(row('Building work'),'Finish now','/finish');
+  el('b','Teleport',p);r=row();for(const s of Dev.spots())cmd(r,s.name,'/tp '+s.key,true);
+  el('b','Spawn a car beside you',p);r=row();for(const[k,v]of Object.entries(CFG.cars))cmd(r,v.name,'/car '+k,true);
+  el('b','Spawn an aircraft at the airport',p);r=row();for(const[k,v]of Object.entries(AV.planes))cmd(r,v.short,'/plane '+k,true);
+  r=row('Time');for(const k of['day','night','cycle'])cmd(r,k,'/time '+k);
+  cmd(row('Debug information'),f.debug?'On':'Off','/debug '+(f.debug?'off':'on'),false,f.debug);
+  el('b','Command line',p);const i=el('input',undefined,row());i.id='devLine';i.type='text';i.placeholder='/help';i.autocomplete='off';i.spellcheck=false;i.setAttribute('aria-label','Developer command');
+  i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&i.value.trim()){const t=i.value.trim();i.value='';Dev.run(t.startsWith('/')?t:'/'+t)}};
+  el('div','Changes to money, XP and aircraft are saved with this city. Back it up first if it matters. Spawned cars are not saved.',p,'note');
+  btn('Disable Developer Mode',row(),()=>{Dev.lock();advancedScreen(back)}).id='devOff';
+}
+/* on a computer, the ` key opens a one-line command box ("/" already lists the controls) */
+addEventListener('keydown',e=>{
+  if(e.code!=='Backquote'||title||typing()||modalOpen()||$('devCmd'))return;e.preventDefault();e.stopImmediatePropagation();releaseAll();
+  const i=el('input',undefined,document.body);i.id='devCmd';i.value='/';i.maxLength=60;i.autocomplete='off';i.setAttribute('aria-label','Command');
+  i.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter'){const t=i.value;i.remove();Dev.run(t)}else if(ev.key==='Escape')i.remove()};i.onblur=()=>setTimeout(()=>i.remove());i.focus();
+},true);
 
 
 </script>
