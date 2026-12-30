@@ -2241,15 +2241,16 @@ function camera(dt){
   }
   let o=mode==='drive'?car:me,y=mode==='drive'?1.4:1.55+me.y+(me.base||0)-(me.pose?.5:0),s=Math.sin(look.yaw),c=Math.cos(look.yaw),cp=Math.cos(look.pitch),sp=Math.sin(look.pitch);
   if(mode==='walk'&&first)return{eye:[o.x,y+.15,o.z],at:[o.x+s*cp,y+.15-sp,o.z+c*cp],fov:1.05,focus:[o.x,o.z],radius:55};
-  let d=mode==='drive'?(carView?14:8)+camSm.kick:hooks.indoors()?4.5:4.6;
+  let d=mode==='drive'?(carView?14:8)+camSm.kick:4.6;
   /* follow softly; jump straight there after a teleport */
   if(!camSm.on||Math.hypot(o.x-camSm.x,o.z-camSm.z)>6){camSm.on=true;camSm.x=o.x;camSm.y=y;camSm.z=o.z;camSm.d=d}
   else{const k=ease(mode==='drive'?22:18,dt),ky=ease(10,dt);camSm.x+=(o.x-camSm.x)*k;camSm.z+=(o.z-camSm.z)*k;camSm.y+=(y-camSm.y)*ky}
   o={x:camSm.x,z:camSm.z};y=camSm.y;
-  if(mode==='walk'&&fieldRoomAt(me.x,me.z))return fieldCam(y,o,s,c);
-  if(mode==='walk'&&intIn)return intCam(y,o,s,c);
-  if(mode==='walk'&&hooks.indoors()){const p2=Math.max(look.pitch,.85),c2=Math.cos(p2);return{eye:[o.x-s*c2*d,y+Math.sin(p2)*d,o.z-c*c2*d],at:[o.x,y-.5,o.z],fov:1,focus:[o.x,o.z],radius:30}}
-  while(d>2&&solid(o.x-s*cp*d,o.z-c*cp*d,.2,y+sp*d))d-=.25;
+  /* indoors the camera is the same as outside: it only slides closer so a wall never sits in front of you */
+  if(mode==='walk'&&(intIn||fieldRoomAt(me.x,me.z)||hooks.indoors())){let k=0;const f=!intIn&&portFrame(),r=f&&fieldRoomAt(me.x,me.z),out=(x,z)=>{ /* never back out through a doorway and end up looking at the front of the building */
+      const[a,b]=intIn?intIn.F.local(x,z):r?f.local(x,z):[0,0],B=intIn?INTERIORS[intIn.k]:r;return!!B&&(a<B.x0+.35||a>B.x1-.35||b<B.z0+.35||b>B.z1-.35)};
+    while(k<d){const t=Math.min(d,k+.2),x=o.x-s*cp*t,z=o.z-c*cp*t;if(out(x,z)||solid(x,z,.2,Math.min(y+sp*t+.3,2.7)))break;k=t}d=Math.max(.7,k)}
+  else while(d>2&&solid(o.x-s*cp*d,o.z-c*cp*d,.2,y+sp*d))d-=.25;
   /* come in quickly when something is in the way, drift back out gently */
   camSm.d+=(d-camSm.d)*ease(d<camSm.d?28:4,dt);d=camSm.d;
   if(mode==='drive'&&hooks.roofAt?.(o.x-s*cp*d,o.z-c*cp*d))return{eye:[o.x-s*cp*d,10.5,o.z-c*cp*d],at:[o.x,y,o.z],fov:1,focus:[o.x,o.z],radius:55}; /* rise over your own roof instead of passing through it */
@@ -3837,13 +3838,14 @@ let probe=0; /* storey being tested */
 function homeHit(px,pz,r,above){
   if(!home||!H)return false;const X=ox(),Z=oz(),n=cells(),x=px-X,z=pz-Z;
   if(x<-r-1||z<-r-1||x>n+r+1||z>n+r+1)return false;
-  if(above&&(above>WH||inside()))return false;
+  if(above&&above>WH)return false;
   const L=probe;
   /* an open doorway is comfortably wide enough to walk through */
   const clearway=r<.5&&H.doors.some(d=>d.L===L&&isOpen(d.k)&&Math.abs(d.d?x-d.x:z-d.z)<.6&&Math.abs(d.d?z-d.z-.5:x-d.x-.5)<.32);
   for(let i=Math.floor(x-r-1);i<=Math.floor(x+r+1);i++)for(let j=Math.floor(z-r-1);j<=Math.floor(z+r+1);j++)for(const d of[0,1]){
     const k=wkey(L,i,j,d),w=home.walls[k];if(clearway||!w)continue;if((w.t===1||w.t===3||w.t===5)&&(otherHome||isOpen(k)))continue;
     const dx=x-clamp(x,i,i+(d?0:1)),dz=z-clamp(z,j,j+(d?1:0));if(dx*dx+dz*dz<(r+.08)**2)return true}
+  if(above&&inside())return false; /* only walls move the camera, not furniture */
   for(const it of home.items){if(it.L!==L||extra(it.k).flat||extra(it.k).stairs)continue;const[w,d]=size(it),m=.08;
     const dx=x-clamp(x,it.x+m,it.x+w-m),dz=z-clamp(z,it.z+m,it.z+d-m);if(dx*dx+dz*dz<r*r)return true}
   if(L===0)for(const it of home.items)if(it.k==='lift'){const[w,d]=size(it);for(const s of[-1.3,1.3]){const lx=it.x+w/2+(it.r%2?0:s),lz=it.z+d/2+(it.r%2?s:0);if(Math.hypot(x-lx,z-lz)<r+.14)return true}}
@@ -4204,8 +4206,8 @@ function homeEmit(cam,near){
   if(!home||!H)return;const other=otherHome;const X=ox(),Z=oz(),n=cells(),mid=[X+n/2,Z+n/2],dist=near(mid[0],mid[1]);
   if(dist>Math.max(Q.draw,view.dist*3)&&(mode!=='home'||other))return;
   const editing=!other&&mode==='home',within=!other&&(!!inside()||carIndoors()),first_=first&&mode==='walk';
-  const myL=within?Math.round((me.base||0)/LH):1,top=editing?ed.level:within?myL:1;
-  const cutaway=editing?ed.cut:within&&!first_,roofOn=editing?ed.roof&&ed.level>=0:!within||first_;
+  const myL=within?Math.round((me.base||0)/LH):1,open_=within&&!first_&&myL>=0&&cam.eye[1]<(myL+1)*LH-.15,top=editing?ed.level:within&&!open_?myL:1;
+  const cutaway=editing&&ed.cut,roofOn=editing?ed.roof&&ed.level>=0:!within||first_||open_;
   for(const L of[-1,0,1]){const M_=H.levels[L];if(L>top&&!(first_&&within))continue;if(L<0&&top>=0)continue;if(top<0&&L>=0)continue;
     const cut=cutaway&&L===top;emit(M_.floor,0,0,0,0,1);emit(cut?M_.cut:M_.full,0,0,0,0,1);if(!cut&&M_.glass.count){put(M_.glass,0,0,0,0,1);glassUsed.add(M_.glass)}
     for(const d of other?[]:H.doors){if(d.L!==L)continue;const along=d.d===0,x=X+d.x,z=Z+d.z,o=open.get(d.k)?.amount||0,y=L*LH;
@@ -4217,7 +4219,7 @@ function homeEmit(cam,near){
   if(editing||dist<n+Math.max(30,Q.detail*.7)||(mode==='build'&&view.dist<70)){
     for(const it of home.items){if(it.L>top&&!(first_&&within))continue;if((it.L<0)!==(top<0))continue;
       if(editing&&ed.pend?.from!==undefined&&home.items[ed.pend.from]===it)continue;
-      const[w,d]=size(it);if(it.k==='ceiling'&&cutaway)continue;
+      const[w,d]=size(it);if(it.k==='ceiling'&&(cutaway||within&&!first_&&!open_))continue;
       if(extra(it.k).ward)emitWardrobe(it,X+it.x+w/2,it.L*LH+.07,Z+it.z+d/2);else emit(itemMesh(it.k,home.style.counter,!!(extra(it.k).power&&it.on)),X+it.x+w/2,it.L*LH+.07,Z+it.z+d/2,it.r*1.5708,1,tint(it.c))}}
   if(top>=0&&!other)for(const c of ownedCars()){const up=lifts.get(c)?.amount||0;if(up){emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim,{},.1+up*1.5)}else emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim)}
   if(!other&&me.pose===10&&mode==='walk')emit(avatarMesh('lie'),me.x,(me.base||0)+.55,me.z,me.h,1,null);
@@ -5842,7 +5844,7 @@ const paved=p=>{if(inPort(p))return true;if(onRunway(p))return true;const c=isla
 
 /* ---------- solids ---------- */
 /* airport, local metres: [x, z, width, depth, height]. The hangar is open at the front so aircraft can taxi in. */
-const ISLE_SOLIDS=[[-55,58,30,16,7],[34,56,8,6,4],[46,52,4,4,5],[-96,-58,.6,.6,6],[-16,60,6,6,11],[120,66,6,6,14],[56,11,6,2.5,5],[63,11,6,2.5,2.5],[69,22,2.5,6,2.5],[-84,58,11,8,5],[-84,73,9,8,5],[49,13,1.4,2.4,2.5]];
+const ISLE_SOLIDS=[[-55,58,30,16,7],[15,55,16.3,8.3,6],[27,45,.4,.4,4],[37,45,.4,.4,4],[27,52,.4,.4,4],[37,52,.4,.4,4],[66,40,16,10,2.5],[-10.6,46,.3,.3,2.4],[-5.4,46,.3,.3,2.4],[-12,72,4,4,2],[34,70,3,3,1.5],[66,62,3.5,3.5,2],[48,70,5,4.5,2.5],[46,52,4,4,5],[-96,-58,.6,.6,6],[-16,60,6,6,11],[120,66,6,6,14],[56,11,6,2.5,5],[63,11,6,2.5,2.5],[69,22,2.5,6,2.5],[-84,58,11,8,5],[-84,73,9,8,5],[49,13,1.4,2.4,2.5]];
 const isleTreesC={};
 function isleTrees(d){if(isleTreesC[d.id])return isleTreesC[d.id];const m=new Model();m.seed=401+AV.islands.indexOf(d)*57;const T_=isleTreesC[d.id]=[];
   for(let i=0;i<900&&T_.length<150;i++){const a=m.rnd()*6.283,r=Math.sqrt(m.rnd()),x=Math.cos(a)*r*(d.rx-16),z=Math.sin(a)*r*(d.rz-14);
@@ -5866,7 +5868,7 @@ function offMapSolid(px,pz,r,above=0){
 function windsock(m,x,z){m.cyl(x,0,z,.14,.1,5.5,8,0x9aa0a8,9);for(let i=0;i<5;i++)m.tube([x+i*.55,5.45-i*i*.03,z],[x+(i+1)*.55,5.45-(i+1)*(i+1)*.03,z],.42-i*.055,.36-i*.055,10,i%2?0xf4f1ea:0xf2772f)}
 function hangarShell(m,x,z,w,d,h,col){for(const s of[-1,1])m.box(x+s*(w/2-.3),0,z,.6,h*.65,d,col,0,TX.siding);m.box(x,0,z+d/2-.3,w,h*.65,.6,col,0,TX.siding);
   const n=10;for(let i=0;i<n;i++){const a=i/n*3.14159,b=(i+1)/n*3.14159,p=(t,zz)=>[x-Math.cos(t)*w/2,h*.65+Math.sin(t)*h*.35,zz];
-    m.quad(p(a,z+d/2),p(b,z+d/2),p(b,z-d/2),p(a,z-d/2),0xb9c4cc,9);m.quad(p(a,z-d/2),p(b,z-d/2),p(b,z+d/2),p(a,z+d/2),0x8a949c);m.tri(p(a,z+d/2-.3),[x,h*.65,z+d/2-.3],p(b,z+d/2-.3),col);m.tri(p(a,z-d/2+.02),p(b,z-d/2+.02),[x,h*.65,z-d/2+.02],col)}
+    m.quad(p(a,z+d/2),p(b,z+d/2),p(b,z-d/2),p(a,z-d/2),0xb9c4cc,9);{const q=(t,zz)=>{const v=p(t,zz);v[1]-=.18;return v};m.quad(q(a,z-d/2),q(b,z-d/2),q(b,z+d/2),q(a,z+d/2),0x8a949c)}m.tri(p(a,z+d/2-.3),[x,h*.65,z+d/2-.3],p(b,z+d/2-.3),col);m.tri(p(a,z-d/2+.02),p(b,z-d/2+.02),[x,h*.65,z-d/2+.02],col)}
   m.box(x,.09,z,w-1,.03,d-1,0x9da2a8,0,TX.concrete)}
 function glazed(m,x,z,w,d,h,col,trim){m.box(x,0,z,w,h,d,col,0,TX.stucco);m.box(x,h,z,w+1,.4,d+1,trim);for(let i=-Math.floor(w/5);i<=Math.floor(w/5);i++){const X=x+i*2.4;if(Math.abs(X-x)<w/2-1){m.box(X,.7,z-d/2-.04,1.9,h-1.6,.08,0x6fa7cf,1)}}m.box(x,0,z-d/2-.08,2.4,2.7,.1,0x2a3440,1)}
 /* ---------- airfield furniture, shared by the city airport and the islands ---------- */
@@ -5991,7 +5993,7 @@ function isleModel(d){
   for(const x of[-20,22]){flat(x,28,.3,12,YE,.095);flat(x,34,6,.35,YE,.095);for(const s of[-1,1])cone(m,x+s*8,35)}
   hangar(m,-55,58,30,16,7,0xc9a27a,roof);for(let i=0;i<10;i++)m.rbox(-68+(i%5)*2.3,.1+(i>4?1.4:0),69,1.8,1.4,1.8,.1,[0xb98a52,0x8a5f3c,0x3f7fb5,0xc8342c][i%4],0,TX.wood);
   for(let i=0;i<6;i++)m.rbox(-38+(i%3)*1.7,.08+(i>2?1.2:0),47,1.4,1.2,1.4,.08,i%2?0xb98a52:0x8a5f3c,0,TX.wood);
-  frontage(m,34,56,8,6,3.4,0xf4f1ea,0xc8342c);
+  isleAirfield(m,d);
   for(const x of[31,33]){m.rbox(x,0,48,.8,1.6,.7,.15,0xc8342c,7);m.box(x,1.05,47.6,.5,.35,.04,0x223,10)}m.tube([44,1.6,52],[49,1.6,52],1.3,1.3,12,0xeef1f4,7);for(const x of[44,49])m.ball(x,1.6,52,1.3,0xeef1f4,12,1,.3,7);for(const x of[45,48])m.box(x,0,52,.4,.7,2.1,0x555a61);
   tower(m,-16,60,11);
   windsock(m,-96,-58);m.torus([-96,.1,-58],1,2.4,.18,20,5,0xf4f1ea,0);
@@ -6006,7 +6008,7 @@ function isleModel(d){
   m.cyl(120,11.8,66,1.9,1.9,.3,14,0x3a3f46);m.cyl(120,12.1,66,1,1,1.5,10,0xfff1b0,2);m.cyl(120,13.6,66,1.5,.15,1.1,14,0xc8342c);
   /* a bit of beach life */
   for(let i=0;i<6;i++){const a=1.9+i*.22,x=Math.cos(a)*d.rx*1.03,z=Math.sin(a)*d.rz*1.03;m.cyl(x,-.3,z,.06,.06,2.4,6,0xd9dde0,9);m.cyl(x,2,z,1.5,.05,.55,10,[0xc8342c,0x1f5fa8,0xf2c230][i%3]);m.box(x+1,-.12,z,.8,.08,1.8,[0xf4f1ea,0x2f8f6a][i%2])}
-  for(const[x,z,s,k]of isleTrees(d))setOnGround(m,d,x,z,()=>m.tree(x,z,s,k,false,false));
+  for(const[x,z,s,k]of isleTrees(d))setOnGround(m,d,x,z,()=>{const t=ISLE_LOOK[d.id].tree;if(t===9)islePalm(m,x,z,s*.85);else m.tree(x,z,s*(t===1?1.3:1),t===1?1:k,false,false)});
   for(let i=0;i<90;i++){const a=m.rnd()*6.283,r=.84+m.rnd()*.14,x=Math.cos(a)*d.rx*r,z=Math.sin(a)*d.rz*r;if(Math.abs(z+20)<34)continue;const bs=.5+m.rnd()*.6;setOnGround(m,d,x,z,()=>m.bush(x,z,bs,0,false))}
   for(let i=0;i<30;i++){const a=m.rnd()*6.283,r=1.02+m.rnd()*.09;m.ball(Math.cos(a)*d.rx*r,-.25,Math.sin(a)*d.rz*r,.5+m.rnd()*1.2,0x8d8a82,7,.6)}
   return m;
@@ -6700,7 +6702,7 @@ function emitPapi(at,turn,zc,half,wid){
 }
 function avEmit(cam,near){
   if(city.av?.port){const f=portFrame();
-    if(portOpen()){if(near(f.x,f.z)<(topView()?1e9:3200)){const pm=portMesh(city.av.port.rot%4);emit(pm,f.x,0,f.z,f.r,1);emit(pm.lamps,f.x,0,f.z,f.r,1);fieldEmit(f,city.av.port.rot%4)}
+    if(portOpen()){if(near(f.x,f.z)<(topView()?1e9:3200)){const pm=portMesh(city.av.port.rot%4);emit(pm,f.x,0,f.z,f.r,1);emit(pm.lamps,f.x,0,f.z,f.r,1);fieldEmit(f,city.av.port.rot%4,cam)}
       if(mode!=='build'&&near(f.x,f.z)<3200){emitPapi((x,z)=>f.at(x,z),f.r,-36,206,22);
         if(sky().night>.3){const b=f.at(104,54);emit(beaconMesh(),b.x,20.6,b.z,time*2.6%6.283,1)}}}
     else{for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]])emit(scaffold(),f.at(a*170,b*40).x,0,f.at(a*170,b*40).z,f.r,1)}}
@@ -8275,7 +8277,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='40aca7578a',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='7902683166',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -9343,11 +9345,6 @@ const FIELD_SOLIDS=(()=>{const s=[],hx=(a,b,z,h=5)=>s.push([(a+b)/2,z,b-a,.4,h])
 const fieldRoomAt=(px,pz)=>{const f=portFrame();if(!f||!portOpen()||Math.abs(px-f.x)>260||Math.abs(pz-f.z)>260)return null;const[a,b]=f.local(px,pz);return FIELD_ROOMS.find(r=>a>r.x0&&a<r.x1&&b>r.z0&&b<r.z1)||null};
 
 /* looking down into an open-roofed room, from a camera that stays inside its walls so none of them is in the way */
-function fieldCam(y,o,s,c){
-  const f=portFrame(),r=fieldRoomAt(me.x,me.z),p=Math.max(look.pitch,.75),d=10,h=Math.cos(p)*d,[a,b]=f.local(o.x-s*h,o.z-c*h),e=f.at(clamp(a,r.x0+.5,r.x1-.5),clamp(b,r.z0+.5,r.z1-.5));
-  if(Math.hypot(e.x-o.x,e.z-o.z)<.7){e.x=o.x-s*.7;e.z=o.z-c*.7}
-  return{eye:[e.x,y+Math.max(7.6,Math.sin(p)*d),e.z],at:[o.x,y-.3,o.z],fov:1,focus:[o.x,o.z],radius:30}}
-
 /* ---------- block lettering ---------- */
 const AIRFONT={K:'10001 10010 11100 10010 10001',V:'10001 10001 10001 01010 00100',X:'10001 01010 00100 01010 10001',K:'10001 10010 11100 10010 10001',V:'10001 10001 10001 01010 00100',X:'10001 01010 00100 01010 10001',A:'01110 10001 11111 10001 10001',B:'11110 10001 11110 10001 11110',C:'01111 10000 10000 10000 01111',D:'11110 10001 10001 10001 11110',E:'11111 10000 11110 10000 11111',F:'11111 10000 11110 10000 10000',
   G:'01111 10000 10011 10001 01111',H:'10001 10001 11111 10001 10001',I:'11111 00100 00100 00100 11111',L:'10000 10000 10000 10000 11111',M:'10001 11011 10101 10001 10001',N:'10001 11001 10101 10011 10001',
@@ -9585,10 +9582,10 @@ function buildField(m,turn){
   av().planes.forEach(p=>{if(p.y<1&&airSolids(p.x,p.z,1.5)){const s=standSpot(p.type);Object.assign(p,{x:s.x,z:s.z,h:s.h,v:0})}}); /* a plane saved where a building now stands goes back to its stand */
   const g=makeMesh(glass.d);g.noShadow=true;fieldCache[turn]={glass:g,roofs:Object.entries(roofs).map(([id,r])=>({id,mesh:withLamps(r)}))};
 }
-function fieldEmit(f,turn){
+function fieldEmit(f,turn,cam){
   const x=fieldExtras(turn);if(!x)return;put(x.glass,f.x,0,f.z,f.r,1);glassUsed.add(x.glass);
   const inside=mode==='walk'&&!first?fieldRoomAt(me.x,me.z):null;
-  for(const r of x.roofs){if(inside&&inside.id===r.id)continue;emit(r.mesh,f.x,0,f.z,f.r,1);if(r.mesh.lamps)emit(r.mesh.lamps,f.x,0,f.z,f.r,1)}
+  for(const r of x.roofs){if(inside&&inside.id===r.id&&cam.eye[1]>3.8)continue;emit(r.mesh,f.x,0,f.z,f.r,1);if(r.mesh.lamps)emit(r.mesh.lamps,f.x,0,f.z,f.r,1)}
 }
 /* light where it is needed: inside the room you are in, and after dark along the buildings and apron */
 function fieldLights(list,night,fx,fz){
@@ -9797,7 +9794,7 @@ function intEmit(cam){
     const M_=intMeshes(s.k),I=INTERIORS[s.k],F=s.F,d=Math.hypot(F.X-cam.eye[0],F.Z-cam.eye[2]);
     if(I.swap&&(intIn!==s||first))continue;
     emit(M_.body,F.X,0,F.Z,F.r,1);if(intIn===s||d<30)emit(M_.fit,F.X,0,F.Z,F.r,1);put(M_.glass,F.X,0,F.Z,F.r,1);glassUsed.add(M_.glass);
-    if(!(intIn===s&&!first)){emit(M_.roof,F.X,0,F.Z,F.r,1);if(M_.roof.lamps)emit(M_.roof.lamps,F.X,0,F.Z,F.r,1)}
+    if(!(intIn===s&&!first&&cam.eye[1]>I.h-.15)){emit(M_.roof,F.X,0,F.Z,F.r,1);if(M_.roof.lamps)emit(M_.roof.lamps,F.X,0,F.Z,F.r,1)}
     const e=s.open*s.open*(3-2*s.open);
     if(!I.swap)for(const side of[-1,1]){const[x,z]=F.at(I.door+side*(I.dw/4+e*I.dw*.46),I.z1-(side>0?.06:0));emit(M_.leaf,x,0,z,F.r,1);put(M_.pane,x,0,z,F.r,1);glassUsed.add(M_.pane)}
     if(s.k==='dealer'){for(const[t,x,z,h,c]of INT_CARS){const[a,b]=F.at(x,z);emitCar(t,a,b,h+F.r,CARPAINT[c],d,0,{},.16)}
@@ -9812,13 +9809,6 @@ function intLights(list,night,fx,fz){
   for(const s of intLive.values()){if(Math.hypot(s.F.X-fx,s.F.Z-fz)>30)continue;const I=INTERIORS[s.k],k=.12+.65*night;
     for(const[x,z]of I.lights){const[a,b]=s.F.at(x,z);list.push({p:[a,I.h-.5,b],r:11,c:[k,k*.9,k*.7],d:Math.hypot(a-fx,b-fz)-(intIn===s?20:0)})}}
 }
-/* looking down into the open-topped room from a camera that stays inside its walls */
-function intCam(y,o,s,c){
-  const F=intIn.F,I=INTERIORS[intIn.k],p=Math.max(look.pitch,.8),d=9,h=Math.cos(p)*d,[a,b]=F.local(o.x-s*h,o.z-c*h),e=F.at(clamp(a,I.x0+.45,I.x1-.45),clamp(b,I.z0+.45,I.z1-.45));
-  if(Math.hypot(e[0]-o.x,e[1]-o.z)<.7)e[0]=o.x-s*.7,e[1]=o.z-c*.7;
-  return{eye:[e[0],y+Math.max(I.h+1.6,Math.sin(p)*d),e[1]],at:[o.x,y-.4,o.z],fov:1,focus:[o.x,o.z],radius:30};
-}
-
 /* ---------- what you can do there ---------- */
 const INT_SEATS={dealer:[[-6.5,-6.9,0],[-5.6,-6.9,0],[-6.85,-5.5,1.5708]]};
 function intAct(){
@@ -10054,6 +10044,54 @@ Object.assign(INT_SEATS,{coffee:[[1.85,-4.3,1.57],[3.35,-4.3,-1.57],[3.05,-1.7,1
   cityhall:[[-5.6,-.9,0],[-4,-.9,0]],furnish:[[-4.8,-6.4,0]]});
 /* apartment and skyscraper tiles count too */
 const intTiles=()=>{const out=[];for(let i=0;i<grid.length;i++){const r=city.b[i];if(r&&!r.fresh&&!r.site&&!r.mine&&grid[i]&&grid[i]!=='road'&&grid[i]!=='lot'&&INTERIORS[r.k])out.push([i,r.k])}return out};
+
+/* ===================== what makes each island airfield its own place ===================== */
+function islePalm(m,x,z,s){m.solid(x,z,.6*s,.6*s,4);const lean=(m.rnd()-.5)*1.4*s;let p=[x,0,z];
+  for(let i=1;i<=4;i++){const q=[x+lean*(i/4)**2,i*1.35*s,z];m.tube(p,q,(.27-i*.028)*s,(.25-i*.03)*s,7,i%2?0x8a6a48:0x7a5c3e);p=q}
+  for(let i=0;i<7;i++){const a=i*.898+m.rnd()*.3,c=Math.cos(a),n=Math.sin(a),a1=[p[0]+c*1.5*s,p[1]+.45*s,p[2]+n*1.5*s],a2=[p[0]+c*2.9*s,p[1]-.7*s,p[2]+n*2.9*s],w=.42*s,col=i%2?0x3f8a3a:0x52a046,
+      L=[a1[0]-n*w,a1[1],a1[2]+c*w],R=[a1[0]+n*w,a1[1],a1[2]-c*w];
+    m.tri(p,L,R,col);m.tri(p,R,L,col);m.tri(L,a2,R,col);m.tri(R,a2,L,col)}
+  for(let i=0;i<3;i++)m.ball(p[0]+(i-1)*.22*s,p[1]-.2*s,p[2]+.18*s,.17*s,0x6b4a2a,7)}
+const ISLE_LOOK={
+  cay:{wall:0xf6f0e2,tex:TX.stucco,trim:0x2f9a8f,roof:0x4fc0b3,tree:9},
+  atoll:{wall:0xa8774a,tex:TX.wood,trim:0x2f5a3c,roof:0x8a5a3c,tree:1},
+  slate:{wall:0x9aa0a6,tex:TX.stone,trim:0x4d4a6a,roof:0x8b90a8,tree:0}};
+function isleAirfield(m,d){
+  const L=ISLE_LOOK[d.id]||ISLE_LOOK.cay,name=d.name.toUpperCase(),flat=flatOn(m),GLASS=0x6fa7cf,PALE=0xf4f1ea,DARK=0x39434f;
+  /* ----- terminal: glazed hall, porch and the island's name ----- */
+  const x=15,z=55,w=16,dp=8,f=z-dp/2,h=4.4;
+  flat(x,48,w+4,8,0xc9c2b4,.085,TX.paver);
+  m.box(x,0,z,w,h,dp,L.wall,0,L.tex);m.box(x,0,z,w+.3,.5,dp+.3,0x8d8578,0,TX.stone);
+  for(let X=x-6;X<=x+6;X+=3){if(X===x)continue;m.box(X,.9,f-.06,2.3,2.2,.1,GLASS,1);m.box(X,.9,f-.13,.08,2.2,.06,PALE,9);m.box(X,3.1,f-.1,2.5,.14,.2,L.trim)}
+  m.box(x,.1,f-.08,2.6,3,.1,0x1d2a38,1);m.box(x,.1,f-.15,.1,3,.06,PALE,9);
+  for(const s of[-1,1])for(const zz of[z-2,z+1.6])m.box(x+s*(w/2+.04),1,zz,.08,1.8,2,GLASS,1);
+  m.box(x,3.5,f-1.5,w+.6,.22,3,L.trim);for(const X of[x-7.6,x-2.6,x+2.6,x+7.6])m.cyl(X,0,f-2.8,.1,.1,3.5,8,PALE,9);
+  /* pitched roof */
+  const e=h,r=h+2.1,a=w/2+.7,b=dp/2+.8;
+  for(const s of[-1,1]){const q=[[x-a,e,z+s*b],[x+a,e,z+s*b],[x+a-1.2,r,z],[x-a+1.2,r,z]];m.quad(q[0],q[1],q[2],q[3],L.roof,0,TX.shingle);const u=q.map(v=>[v[0],v[1]-.15,v[2]]);m.quad(u[3],u[2],u[1],u[0],L.roof)}
+  for(const s of[-1,1]){const g=[[x+s*a,e,z-b],[x+s*a,e,z+b],[x+s*(a-1.2),r,z]];m.tri(g[0],g[1],g[2],L.wall);m.tri(g[2],g[1],g[0],L.wall)}
+  plate(m,name,x,4.35,f-3.05,.42,L.trim,PALE,-1);
+  for(const s of[-1,1]){bench(m,x+s*4.8,f-1.4);fld_planter(m,x+s*9.6,f-1,1.6)}
+  /* ----- roofed fuel stand over the pumps ----- */
+  for(const X of[27,37])for(const Z of[45,52])m.cyl(X,0,Z,.14,.14,4.2,8,PALE,9);
+  m.box(32,4.2,48.5,11,.4,8.4,PALE);m.box(32,4.25,44.25,11.1,.32,.12,0xc8342c);plate(m,'FUEL',32,4.55,44.1,.3,0xc8342c,PALE,-1);
+  flat(32,48.5,11,8.4,0x7d838b,.09,TX.concrete);
+  /* ----- yard stacked with what only this island sells ----- */
+  flat(66,40,18,13,0x8f8676,.08,TX.gravel);
+  if(d.id==='atoll'){for(let r=0;r<3;r++)for(let i=0;i<5-r;i++){const X=59+i*.95+r*.47;m.tube([X,.5+r*.8,35],[X,.5+r*.8,42],.46,.46,10,r%2?0x6d4327:0x7d4f2e,0,TX.wood);m.ball(X,.5+r*.8,35,.44,0xd9a86a,10,1,.12)}
+    for(let i=0;i<5;i++)m.rbox(72,.1+i*.34,38,3.4,.3,1.6,.02,0xc9955a,0,TX.wood)}
+  else if(d.id==='slate'){for(const[X,Z,s,c]of[[60,37,2.2,0x8d8a86],[63,37,1.8,0xe9e6df],[61,42,1.7,0xb7aeb4],[66,41,2.4,0xe9e6df],[70,37,1.6,0x6f6c70]]){m.rbox(X,.08,Z,s,s*.7,s,.06,c,0,TX.marble);if(s>1.9)m.rbox(X+.2,.08+s*.7,Z,s*.7,s*.45,s*.7,.05,c,0,TX.marble)}
+    for(let i=0;i<9;i++)m.rbox(71+(i%3)*.65,.1+(i/3|0)*.3,42,.55,.28,2.4,.04,0xc7d0da,9)}
+  else{for(let i=0;i<8;i++)m.rbox(59+(i%4)*2,.08+(i>3?1.3:0),37,1.7,1.25,1.7,.06,[0xb98a52,0x2f9a8f,0xf2c230,0xc8342c][i%4],0,TX.wood);
+    for(let i=0;i<4;i++){m.cyl(60+i*2.4,.08,43,.6,.45,.8,10,0xb0664f,0,TX.brick);m.bush(60+i*2.4,43,.8,.8,false)}}
+  /* ----- signpost, lamps and planting along the walk ----- */
+  for(const s of[-1,1])m.cyl(-8+s*2.6,0,46,.12,.12,2.4,8,DARK,9);plate(m,name,-8,2.2,46,.36,L.trim,PALE,-1);plate(m,name,-8,2.2,46.14,.36,L.trim,PALE,1);
+  for(const X of[-30,-4,4,30]){m.cyl(X,0,42.5,.08,.06,3.6,7,DARK,9);m.ball(X,3.75,42.5,.24,0xffe7a0,8,1,1,10)}
+  /* themed trees round the buildings */
+  for(const[X,Z,s]of[[1,58,1.1],[-5,66,1.3],[25,64,1],[4,73,1.2],[-22,66,1],[-30,74,1.2],[40,66,1.1],[56,58,1.25],[72,54,1],[76,68,1.3],[-36,58,1],[26,76,1.1]])
+    if(L.tree===9)islePalm(m,X,Z,s);else m.tree(X,Z,s*(L.tree===1?1.35:1.1),L.tree,false);
+  if(d.id==='slate')for(const[X,Z,s]of[[-12,72,2.6],[34,70,1.8],[66,62,2.2],[2,66,1.3],[48,70,3]]){m.ball(X,.3,Z,s,0x7d776b,8,.7);m.ball(X+s*.7,.1,Z+.6,s*.55,0x8f897c,7,.7);m.solid(X,Z,s*1.7,s*1.5,s)}
+}
 
 
 </script>
