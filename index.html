@@ -574,10 +574,11 @@ function drawMesh(m){if(!m.n||!m.count)return;gl.bindVertexArray(m.vao);gl.drawA
 const CFG={
   startMoney:4000,startCap:50,capStep:25,capPrices:[600,1500,3000,6000,10000],
   /* XP needed to reach level 1, 2, 3 ... */
-  levels:[0,100,275,525,875,1375,2025,2875,3975,5375,7075,9075,11375,13975,16875,20075,23575,27375,31475,35875],
+  levels:[0,100,275,525,875,1375,2025,2875,3975,5375,7075,9075,11375,13975,16875,20075,23575,27375,31475,35875,
+    39475,43175,46975,50875,54875,58975,63175,67475,71875,76375,80975,85675,90475,95375,100375,105475,110675,115975,121375,126875,132475,138175,143975,149875,155875,161975,168175,174475,180875,187375],
   oldLevels:[0,40,110,220,380,600,900,1300,1800,2500], /* used only to carry older saves across at the same level */
   /* extra rewards on levels that have no new building */
-  perks:{11:{storage:25},13:{storage:25},14:{grant:15},16:{storage:25},17:{grant:20},18:{storage:50},19:{grant:30}},
+  perks:{11:{storage:25},13:{storage:25},14:{grant:15},16:{storage:25},17:{grant:20},18:{storage:50},19:{grant:30},23:{storage:50},24:{grant:40},26:{storage:50},30:{grant:50},33:{storage:100},38:{grant:75},40:{storage:100},45:{grant:100},50:{storage:200}},
   levelReward:150, /* municipal money per level reached */
   xp:{maker:15,civic:20,park:8,land:80,tutorial:5,road:60},
   /* [kind, target, xp] */
@@ -5792,7 +5793,7 @@ Object.assign(CFG.goods,{electronics:['Advanced electronics',0,15,'import',{},12
   luxstone:['Luxury stone',0,15,'import',{},90],rareplant:['Rare plants',0,15,'import',{},70]});
 NAMES.air='Airport';
 const KT=.51444,FT=3.28084;
-const newAv=()=>({port:null,planes:[],active:0,runs:0,units:0,debt:0,xpPort:false,projects:{},bought:{t:0,q:{}},ms:0,tut:{step:0,done:false,offered:false},dest:'cay',orders:[],log:[]});
+const newAv=()=>({port:null,planes:[],active:0,runs:0,units:0,debt:0,xpPort:false,projects:{},bought:{t:0,q:{}},ms:0,tut:{step:0,done:false,offered:false},dest:'cay',orders:[],log:[],tier:1,hangar:false});
 const av=()=>city.av||(city.av=newAv());
 function fixAv(a){
   const o=newAv();if(!a||typeof a!=='object')return o;
@@ -5809,6 +5810,7 @@ function fixAv(a){
   for(const r of Array.isArray(a.orders)?a.orders.slice(0,20):[])if(r&&AV.islands.some(d=>d.id===r.isle)&&CHARTER[r.type])o.orders.push({id:String(r.id).slice(0,20),isle:r.isle,type:r.type,items:goodsOf(r.items,999),start:num(r.start),end:num(r.end),cost:num(r.cost),depot:num(r.depot),flights:num(r.flights)});
   for(const e of Array.isArray(a.log)?a.log.slice(0,12):[])if(e&&['charter','job','flight'].includes(e.kind)&&place(e.isle))o.log.push({t:num(e.t),kind:e.kind,isle:e.isle,n:num(e.n),cost:num(e.cost),depot:num(e.depot),pay:num(e.pay)});
   if(a.taken&&Array.isArray(a.taken.q))o.taken={t:num(a.taken.t),q:a.taken.q.slice(0,40).map(String)};
+  o.tier=n(a.tier,1,1,4)|0;o.hangar=!!a.hangar;
   o.active=n(a.active,0,0,Math.max(0,o.planes.length-1))|0;o.runs=n(a.runs,0);o.units=n(a.units,0);o.debt=n(a.debt,0);o.xpPort=!!a.xpPort;o.ms=n(a.ms,0,0,10)|0;
   for(const k of Object.keys(AV.projects))if(a.projects?.[k])o.projects[k]=true;
   if(AV.islands.some(d=>d.id===a.dest))o.dest=a.dest;
@@ -5856,7 +5858,7 @@ function isleTrees(d){if(isleTreesC[d.id])return isleTreesC[d.id];const m=new Mo
   return T_}
 function airSolids(px,pz,r,above=0){
   const f=portFrame();if(f&&portOpen()&&Math.abs(px-f.x)<250&&Math.abs(pz-f.z)<250){const[a,b]=f.local(px,pz);
-    for(const[x,z,w,d,h]of FIELD_SOLIDS)if(h>above&&Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)return true}
+    for(const[x,z,w,d,h]of[...FIELD_SOLIDS,...tierSolids()])if(h>above&&Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)return true}
   return false;
 }
 /* everything beyond the city square: the island, and water */
@@ -6114,7 +6116,7 @@ function doProject(k){const[name,g,n]=AV.projects[k];if(av().projects[k]||(!sand
 /* ---------- condition, repairs, fuel and upgrades ---------- */
 const condText=c=>c>=AV.dmg.minor?'Fully operational':c>=AV.dmg.grounded?'Minor damage: a little less power':c>=AV.dmg.severe?'Significant damage: repair before flying':'Severe damage: major repairs needed';
 function hurt(p,amount,cause){if(!(amount>0))return 0;const a=Math.round(Math.min(amount,p.cond));p.cond-=a;p.cause=cause;return a}
-const repairCost=(p,to=100)=>Math.round(Math.max(0,to-p.cond)*specA(p).price*AV.dmg.repairRate*(p.cond<AV.dmg.severe?1.5:1));
+const repairCost=(p,to=100)=>Math.round(Math.max(0,to-p.cond)*specA(p).price*AV.dmg.repairRate*(p.cond<AV.dmg.severe?1.5:1)*tierRepair());
 function repair(p,to){const c=repairCost(p,to);if(p.cond>=to)return false;payOwn(c,'Aircraft repairs',true);p.cond=to;if(to>=100)p.cause='';saveNow();hud();toast('🔧 Repaired to '+Math.round(to)+'%');return true}
 function buyFuel(p,gal,price){
   const asked=gal;gal=Math.min(gal,tankMax(p)-p.fuel,Math.max(0,fuelRoom(p)-p.fuel));if(gal<.05){if(asked>=.05&&tankMax(p)-p.fuel>=.05)toast('Too heavy for more fuel: unload some cargo first');return false}
@@ -6341,7 +6343,7 @@ function charterPlan(isle,items,t){
   /* fill one flight after another, heaviest first */
   let flights=0,u=0,w=0;if(ok)for(const[k,n]of Object.entries(items).sort((a,b)=>unitLb(b[0])-unitLb(a[0])))for(let i=0;i<n;i++){if(!flights||u+1>spec.cargo||w+unitLb(k)>maxLb){flights++;u=0;w=0}u++;w+=unitLb(k)}
   const goods=freeCity()?0:Object.entries(items).reduce((a,[k,n])=>a+n*priceOf(k,d),0),C=CHARTER[t];
-  const fees=freeCity()?0:flights*(C.fee+Math.round(C.km*2*dist/1000)),pilot=freeCity()?0:flights*PILOT_FEE,fuel=freeCity()?0:Math.round(flights*2*fuelPriceOf(spec,d.fuelPrice)*need);
+  const fees=freeCity()?0:Math.round(flights*(C.fee+Math.round(C.km*2*dist/1000))*tierFee()),pilot=freeCity()?0:flights*PILOT_FEE,fuel=freeCity()?0:Math.round(flights*2*fuelPriceOf(spec,d.fuelPrice)*need);
   const sec=freeOpt('instantCharter')?0:Math.round(45+flights*(2*L.sec+60));
   return{t,d,ok,flights,units,goods,fees,pilot,fuel,total:goods+fees+pilot+fuel,sec,perFlight:spec.cargo,maxLb:Math.round(maxLb),depot:Object.entries(items).reduce((a,[k,n])=>a+depotWorth(k,n),0)};
 }
@@ -6386,7 +6388,7 @@ function jobOffers(p){
   const offer=(type,i,a,b,collect)=>{
     const km=Math.hypot(b.x-a.x,b.z-a.z)/1000,[name,,mul,lbEach,what]=JOB_TYPES[type],units=Math.max(2,Math.round(cargoMax(p)*[.5,.7,.9][(t+i*2)%3]*(lbEach>12?.7:1)));
     const id=t+':'+a.id+':'+b.id+(collect?':c':'');
-    if(!A.taken.q.includes(id))out.push({id,type,from:a.id,to:b.id,name,what,units,lb:units*lbEach,km,pay:Math.round(units*(2.6*km+10)*mul),collect:!!collect});
+    if(!A.taken.q.includes(id))out.push({id,type,from:a.id,to:b.id,name,what,units,lb:units*lbEach,km,pay:Math.round(units*(2.6*km+10)*mul*tierPay()),collect:!!collect});
   };
   others.forEach((to,i)=>offer(to.id==='home'&&(t+i)%2===0?'back':open[(t+i+here.length*2)%open.length],i,from,to));
   /* from home you can also be sent out to fetch something and bring it back */
@@ -6801,6 +6803,7 @@ function avEmit(cam,near){
   if(topView()||city.av?.port||city.av?.planes.length)for(const d of AV.islands){const c=islandCentre(d);if(topView()&&near(c.x,c.z)>=3500)emit(isleMapMesh(d),c.x,0,c.z,0,clamp(view.dist/14000,1,2.2)); /* a little larger from very high up, so the shape still reads */else if(near(c.x,c.z)<7000){emit(isleMesh(d),c.x,0,c.z,0,1);emit(isleMesh(d).lamps,c.x,0,c.z,0,1);if(mode!=='build'&&near(c.x,c.z)<3000)emitPapi((x,z)=>({x:c.x+x,z:c.z+z}),0,-20,d.rw/2,18)}}
   if(mode!=='build'){const f=portFrame();if(f&&portOpen()&&near(f.x,f.z)<600){const q=f.at(-150,8);emitSock(q.x,5.45,q.z)}
     if(city.av?.port||city.av?.planes.length){const d=islandNear(cam.eye[0],cam.eye[2]),c=islandCentre(d);if(near(c.x,c.z)<900)emitSock(c.x-96,5.45,c.z-58)}}
+  tierEmit(cam,near);
   for(const p of city.av?.planes||[]){const d=near(p.x,p.z),mine=mode==='fly'&&p===flying;if(d>(topView()?4000:1500))continue;
     /* cabin doors open when you come up to a parked aircraft, and close when the engine is to be started */
     const parked_=p.y<=.01&&p.v<.3,open=parked_&&(mine?!fc.on:mode==='walk'&&Math.hypot(me.x-p.x,me.z-p.z)<6)?1:0;
@@ -6944,6 +6947,146 @@ const apEl=el('div',undefined,flyUI,'abs chip hide');apEl.id='fAp';apEl.style.cs
 setInterval(()=>{const A=fc.ap;if(A&&(mode!=='fly'||!flying||planeAt(flying)))apOff(mode==='fly'?'on the ground':'');
   apEl.classList.toggle('hide',!fc.ap||mode!=='fly');if(fc.ap)apEl.textContent=`🤖 AP · ${fc.ap.mode==='nav'?'to '+destination(flying).name:'HDG '+apDeg(fc.ap.hdg)} · ALT ${fc.ap.alt} m`},300);
 
+/* ===================== airport levels, your own hangar, and other people's aircraft =====================
+   Levels add to the field that is already there; nothing is ever taken away or built outside the airport's land. */
+const TIERS=[null,
+  {name:'Airfield',level:15,cost:0,need:{},adds:'Runway, apron, pumps, terminal, dealership and cargo pad'},
+  {name:'Regional airport',level:20,cost:40000,need:{concrete:20,paving:10,steel:10},adds:'Approach lights, visitor parking, other pilots flying in and out, a fuel truck and 15% cheaper repairs'},
+  {name:'Commercial airport',level:25,cost:90000,need:{concrete:40,paving:20,steel:25,sbeam:5},adds:'A second cargo shed and fuel tanks, cargo contracts pay 10% more, charter aircraft cost 10% less'},
+  {name:'Major airport',level:35,cost:200000,need:{concrete:60,paving:30,steel:40,sbeam:15,window:20},adds:'Radar, a second visiting aircraft and cargo contracts pay 20% more'}];
+const tier=()=>city&&city.av?city.av.tier||1:1;
+const tierPay=()=>tier()>=4?1.2:tier()>=3?1.1:1,tierFee=()=>tier()>=3?.9:1,tierRepair=()=>tier()>=2?.85:1;
+const HANGAR={cost:30000,level:20,x0:-132,x1:-112,z0:42,z1:60};
+const ownHangar=()=>!!city?.av?.hangar;
+function tierMissing(n){const t=TIERS[n];return Object.entries(t.need).filter(([g,c])=>(city.inv[g]||0)<c)}
+function tierProblem(n){
+  if(mpv)return'Only the host can upgrade the airport';
+  if(!portOpen())return'Finish building the airport first';
+  if(!TIERS[n]||n!==tier()+1)return'Upgrade one level at a time';
+  if(freeOpt('build'))return'';
+  if(level()<TIERS[n].level)return'Unlocks at city level '+TIERS[n].level;
+  if(!freeCity()){if(money<TIERS[n].cost)return'Needs '+avCash(TIERS[n].cost)+' of city money';const m=tierMissing(n);if(m.length)return'Needs more '+m.map(([g])=>CFG.goods[g][0].toLowerCase()).join(', ')}
+  return'';
+}
+/* a parked aircraft where the new paving goes is moved back to its stand */
+function clearStands(){for(const p of av().planes)if(p.y<1&&airSolids(p.x,p.z,3)){const s=standSpot(p.type);Object.assign(p,{x:s.x,z:s.z,h:s.h,v:0})}}
+function upgradePort(){
+  const n=tier()+1,why=tierProblem(n);if(why){toast(why);return false}
+  if(!freeCity()){spend(TIERS[n].cost,'Airport upgrade');for(const[g,c]of Object.entries(TIERS[n].need))city.inv[g]-=c}
+  av().tier=n;clearStands();addXp(150);fxEvent('complete');saveNow();hud();toast('✈️ Now a '+TIERS[n].name.toLowerCase());return true;
+}
+function buyHangar(){
+  if(mpv){toast('Only the host can buy the hangar');return false}
+  if(ownHangar()||!portOpen())return false;
+  if(!freeOpt('build')&&level()<HANGAR.level){toast('Unlocks at city level '+HANGAR.level);return false}
+  if(!payOwn(freeSelf()?0:HANGAR.cost,'Private hangar')){toast('Needs '+avCash(HANGAR.cost)+' of your own money');return false}
+  av().hangar=true;fxEvent('complete');saveNow();hud();toast('🏠 The private hangar is yours: taxi in');return true;
+}
+const inHangar=p=>ownHangar()&&localIn(p,HANGAR.x0,HANGAR.x1,HANGAR.z0-2,HANGAR.z1);
+/* ---------- what each level adds to the field ---------- */
+const TIER_SOLIDS=[[],[],[[130,17,9,8,3],[148,17,9,8,3]],[[144,29,20,5,4],[121,29,6,4,3]],[[161,29,4,4,8]]];
+const tierSolids=()=>TIER_SOLIDS.slice(0,tier()+1).flat();
+const tierCache={};
+function tierMesh(n){
+  if(tierCache[n])return tierCache[n];
+  const m=new Model(),glass=new Model(),flat=flatOn(m),YE=0xf2c230;m.seed=40+n;
+  if(n>=2){
+    flat(140,16,48,36,0x9aa0a7,.071,TX.concrete);for(let x=118;x<=164;x+=10.6)flat(x,16,.09,36,0x80858c,.079);
+    for(const[x,t,paint,turn]of[[130,'solo',2,Math.PI],[148,'sparrow',3,Math.PI]]){showPlane(m,glass,t,paint,x,17,turn);chocks(m,x+2.6,18);chocks(m,x-2.6,18);flat(x,17,.3,14,YE,.096)}
+    for(const s of[-1,1])for(let i=0;i<4;i++){const x=s*(209+i*4.5);m.box(x,0,-36,.14,.7,.14,0x454e57,9);for(let k=-2;k<=2;k++)m.box(x,.7,-36+k*(.9+i*.35),.28,.18,.28,0xfff1b0,2)}
+  }
+  if(n>=3){
+    m.box(144,0,29,20,3.6,5,0xc9b896,0,TX.siding);m.box(144,3.6,29,20.6,.4,5.6,0x6d767e,9);for(const x of[138,144,150])m.box(x,0,26.45,3.6,2.9,.1,0x454e57,9,TX.siding);
+    plate(m,'CARGO 2',144,3.1,26.4,.34,0x2f3f52,0xf1efe6);
+    for(const z of[28,30.2]){m.tube([118,1.2,z],[124,1.2,z],.9,.9,14,0xeef1f4,7);for(const x of[118,124])m.ball(x,1.2,z,.9,0xeef1f4,14,1,.3,7)}
+    for(let i=0;i<5;i++)m.rbox(156+(i%3)*1.7,.08+(i>2?1.2:0),29,1.4,1.2,1.4,.08,i%2?0xb98a52:0x3f7fb5,0,TX.wood);
+  }
+  if(n>=4){m.box(161,0,29,4,3,4,0xe4e0d5,0,TX.stucco);m.cyl(161,3,29,.3,.3,4,8,0x9aa0a8,9);m.ball(161,8,29,1.9,0xf4f6f7,18,1,1,11);
+    for(const x of[-96,116,164])for(const z of[-2,34])m.box(x,0,z,.35,.5,.35,0xfff1b0,2)}
+  const g=makeMesh(glass.d);g.noShadow=true;
+  return tierCache[n]={mesh:withLamps(m),glass:g};
+}
+/* sliding doors on your hangar: they open for you and for a moving aircraft */
+const hangarDoor=lazy(()=>{const m=new Model();m.box(0,0,0,7,4.9,.12,0x8d5f3c,0,TX.wood);for(let x=-3;x<=3;x+=1.5)m.box(x,0,-.08,.12,4.9,.05,0x2f3943,9);m.box(0,3.1,-.09,6.6,.9,.04,0x7fb4d4,1);m.box(0,4.9,0,7.1,.16,.22,0x2f3943,9);return makeMesh(m.d)});
+let doorOpen=0,doorT=0;
+function emitHangar(f){
+  if(!ownHangar())return;
+  const near_=(x,z,r)=>{const q=f.at(-122,42);return Math.hypot(x-q.x,z-q.z)<r};
+  const want=(mode!=='build'&&near_(me.x,me.z,16))||av().planes.some(p=>near_(p.x,p.z,22)&&(p.v>.05||p===flying&&fc.on))?1:0,dt=clamp(time-doorT,0,.1);doorT=time;
+  doorOpen=clamp(doorOpen+(want?1:-1)*dt*.6,0,1);
+  for(const s of[-1,1]){const q=f.at(-122+s*(3.5+doorOpen*5.6),41.3);emit(hangarDoor(),q.x,0,q.z,f.r,1)}
+}
+/* ---------- other aircraft: fixed routes, and they always wait for you ---------- */
+const npcPath=dir=>{const P=[],add=(x,z,y,v,tag)=>P.push({x,z,y,v,tag});
+  add(-70,8,0,5);add(-70,-8,0,6);add(dir*196,-8,0,9);add(dir*196,-20,0,4,'hold');add(dir*196,-36,0,3);add(dir*186,-36,0,4,'roll');
+  add(dir*40,-36,0,24);add(-dir*80,-36,8,32);add(-dir*380,-36,48,38);
+  add(-dir*520,-80,62,38);add(-dir*580,-150,75,40);add(-dir*520,-220,85,40);add(-dir*380,-260,90,42);add(dir*380,-260,90,42,'down');
+  add(dir*520,-220,78,38);add(dir*580,-150,66,36);add(dir*520,-80,52,34);add(dir*420,-36,38,31);
+  add(dir*330,-36,28,29,'final');add(dir*180,-36,2,25);add(dir*150,-36,0,24);add(-dir*20,-36,0,8);add(-dir*40,-36,0,6);add(-dir*40,-8,0,6);add(-70,-8,0,6);add(-70,8,0,4,'stop');
+  return P};
+const npcs=[];
+function newNpc(i){return{i,dir:1,path:null,k:0,u:0,wait:6+i*75,h:Math.PI,x:-70,z:8,y:0,pitch:0,roll:0,type:i?'sparrow':'solo',paint:i?4:1}}
+/* is anyone of yours on or about to use the runway? */
+function runwayBusy(){
+  if(localIn(me,-206,206,-50,-22)&&mode!=='fly')return true;
+  return av().planes.some(p=>{const f=portFrame(),[a,b]=f.local(p.x,p.z);return planeAt(p)?Math.abs(a)<206&&b>-50&&b<-22:p===flying&&p.y<80&&Math.abs(a)<700&&Math.abs(b+36)<90});
+}
+/* someone close ahead: stop and wait, never push past */
+function npcBlocked(x,z){
+  if(mode!=='build'&&mode!=='fly'&&Math.hypot(me.x-x,me.z-z)<14)return true;
+  return av().planes.some(p=>p.y<3&&Math.hypot(p.x-x,p.z-z)<17)||npcs.some(n=>n.hot&&Math.hypot(n.wx-x,n.wz-z)<12&&n.i===0&&false);
+}
+function npcStep(n,f,dt){
+  if(n.wait>0){n.wait-=dt;n.hot=false;return}
+  if(!n.path){const w=weather();n.dir=w.spd>1&&(w.x*f.c-w.z*f.s)<0?-1:1;n.path=npcPath(n.dir);n.k=0;n.u=0}
+  const P=n.path,a=P[n.k],b=P[n.k+1],len=Math.hypot(b.x-a.x,b.z-a.z,b.y-a.y)||1;
+  if(a.tag==='hold'&&n.u===0&&(runwayBusy()||npcs.some(o=>o!==n&&o.onRunway))){n.hot=true;return}
+  const v=a.v+(b.v-a.v)*n.u,nu=n.u+v*dt/len,q=Math.min(1,nu),lx=a.x+(b.x-a.x)*q,lz=a.z+(b.z-a.z)*q,y=a.y+(b.y-a.y)*q,at=f.at(lx,lz);
+  if(y<3&&npcBlocked(at.x,at.z)){n.hot=true;return}
+  const th=Math.atan2(b.x-a.x,b.z-a.z)+f.r,turn=Math.atan2(Math.sin(th-n.h),Math.cos(th-n.h));
+  n.h+=turn*Math.min(1,dt*(y>2?1.6:4));n.roll=y>12?clamp(turn*.8,-.45,.45):0;n.pitch=clamp(Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z))*1.4,-.09,.14);
+  n.x=lx;n.z=lz;n.y=y;n.wx=at.x;n.wz=at.z;n.hot=true;n.u=nu;
+  n.onRunway=y<40&&Math.abs(lz+36)<6;
+  if(nu>=1){n.k++;n.u=0;
+    if(b.tag==='final'&&runwayBusy()){n.k=P.findIndex(p=>p.tag==='down')-5;toast('📻 Visiting pilot: going around')} /* circle again */
+    if(n.k>=P.length-1){n.path=null;n.wait=45+n.i*30;n.onRunway=false}}
+}
+const rampTruck=lazy(()=>{const m=new Model();fuelBowser(m,0,0);return makeMesh(m.d)});
+let truckS=0,npcT=0,truckAt={x:-90,z:31,h:0};
+const TRUCK_LOOP=[[-92,29],[56,29],[56,33],[-92,33]];
+function truckStep(f,dt){
+  const lens=TRUCK_LOOP.map((a,i)=>Math.hypot(TRUCK_LOOP[(i+1)%4][0]-a[0],TRUCK_LOOP[(i+1)%4][1]-a[1])),all=lens.reduce((a,b)=>a+b);
+  let s=(truckS+dt*3.5)%all,i=0,d=s;while(d>lens[i])d-=lens[i++];
+  const a=TRUCK_LOOP[i],b=TRUCK_LOOP[(i+1)%4],x=a[0]+(b[0]-a[0])*d/lens[i],z=a[1]+(b[1]-a[1])*d/lens[i],at=f.at(x,z);
+  if(npcBlocked(at.x,at.z))return;
+  truckS=s;truckAt={x:at.x,z:at.z,h:f.r+Math.atan2(b[0]-a[0],b[1]-a[1])+Math.PI/2};
+}
+const airTraffic=()=>tier()>=2&&settings.airTraffic!==false?(tier()>=4&&settings.quality!=='low'?2:1):0;
+function tierEmit(cam,near){
+  const f=portFrame();if(!f||!portOpen()||near(f.x,f.z)>(topView()?1e9:2500))return;
+  const n=tier();if(n>=2){const t=tierMesh(n);emit(t.mesh,f.x,0,f.z,f.r,1);if(t.mesh.lamps)emit(t.mesh.lamps,f.x,0,f.z,f.r,1);put(t.glass,f.x,0,f.z,f.r,1);glassUsed.add(t.glass)}
+  if(mode!=='build')emitHangar(f);
+  const dt=paused?0:clamp(time-npcT,0,.1);npcT=time;
+  if(!airTraffic()||mode==='build'){return}
+  while(npcs.length<airTraffic())npcs.push(newNpc(npcs.length));npcs.length=airTraffic();
+  truckStep(f,dt);emit(rampTruck(),truckAt.x,0,truckAt.z,truckAt.h,1);
+  for(const p of npcs){npcStep(p,f,dt);const at=f.at(p.x,p.z),h=p.path?p.h:f.r+Math.PI;
+    emitPlane(p.type,p.paint,at.x,p.y,at.z,h,{gear:1,pitch:p.pitch,roll:p.roll,spin:p.path?time*40:0,on:!!p.path,rpm:p.path?1:0,pilot:!!p.path},near(at.x,at.z))}
+}
+/* ---------- the screen ---------- */
+function tierMenu(back){
+  const box=avPanel('🏗️ Airport level');
+  note(box,`Your airport: level ${tier()} of 4 · ${TIERS[tier()].name}\nUpgrades stay inside the airport's land. New buildings go on the grass east of the apron.`);
+  for(let n=2;n<=4;n++){const t=TIERS[n],c=el('div',undefined,box,'city');el('b',`${n}. ${t.name}${tier()>=n?' ✓':''}`,c);
+    note(c,`${t.adds}\nCity level ${t.level} · ${avCash(t.cost)} city money · ${Object.entries(t.need).map(([g,q])=>q+' '+CFG.goods[g][0].toLowerCase()+' ('+(city.inv[g]||0)+')').join(', ')}`);
+    if(n===tier()+1){const why=tierProblem(n);act(c,why||'Upgrade',()=>confirmBuy('Upgrade to a '+t.name.toLowerCase()+'?',()=>upgradePort(),()=>tierMenu(back)),true,'bTier',!!why)}}
+  {const c=el('div',undefined,box,'city');el('b','Private hangar'+(ownHangar()?' ✓':''),c);
+    note(c,ownHangar()?'Taxi in to park indoors. Maintenance, upgrades and paint are available while your aircraft is inside.':`Your own hangar with sliding doors, tool chests and lounge. City level ${HANGAR.level} · ${avCash(HANGAR.cost)} of your own money.`);
+    if(!ownHangar())act(c,'Buy · '+avCash(freeSelf()?0:HANGAR.cost),()=>confirmBuy('Buy the private hangar?',()=>buyHangar(),()=>tierMenu(back)),false,'bHangarBuy',!freeOpt('build')&&level()<HANGAR.level)}
+  act(box,'Other aircraft and fuel truck: '+(settings.airTraffic===false?'off':'on'),()=>{settings.airTraffic=settings.airTraffic===false;saveSettings();tierMenu(back)},false,'bAirTraffic');
+  if(back)act(box,'Back',back,false,'bTierBack');
+}
+
 /* ===================== cockpit instruments: six dials that show what the aircraft is really doing ===================== */
 const dashCv=el('canvas',undefined,flyUI,'abs hide');dashCv.id='fDash';dashCv.setAttribute('aria-label','Flight instruments');
 const dialAt={spd:0,alt:0,vs:0,turn:0,slip:0,pitch:0,bank:0,hdg:0,rpm:0,lastH:null};
@@ -7028,7 +7171,7 @@ const parked=p=>planeAt(p)&&(p!==flying||mode!=='fly'||!fc.on&&p.v<.5);
 const nearLocal=(p,lx,lz,r)=>{const f=portFrame();if(!f||!portOpen())return false;const q=f.at(lx,lz);return Math.hypot(p.x-q.x,p.z-q.z)<r};
 const isleLocal=(p,x,z,r)=>{const c=islandCentre(islandNear(p.x,p.z));return Math.hypot(p.x-c.x-x,p.z-c.z-z)<r};
 /* where an aircraft has to be for each service */
-const atHangar=p=>parked(p)&&portOpen()&&localIn(p,-95,-45,12,64);
+const atHangar=p=>parked(p)&&portOpen()&&(localIn(p,-95,-45,12,64)||inHangar(p));
 const atPumps=p=>parked(p)&&(nearLocal(p,-40,36,32)||isleLocal(p,34,50,36));
 const atHome=p=>parked(p)&&portOpen()&&inPort(p);
 const atIsle=p=>parked(p)&&onIsland(p.x,p.z);
@@ -7201,6 +7344,7 @@ function airportMenu(){
   note(box,'Drive in, park, and walk to the dealership, pumps, hangar, terminal or cargo pad.');
   act(box,'🗺️ Flight planner and island stock',planner,false,'bPlanner');
   act(box,'🌦️ Weather and wind',()=>weatherMenu(airportMenu),false,'bWeather');
+  act(box,'🏗️ Airport level and private hangar',()=>tierMenu(airportMenu),false,'bTiers');
   act(box,'📋 Contract board',()=>supplyMenu('jobs'),false,'bBoard');
   act(box,'📦 Supplies: depot, charters and contracts',()=>supplyMenu(),false,'bSupply');
   const p=planeHere(atHome);if(p&&cargoCount(p))act(box,'📦 Unload cargo',()=>unloadMenu(p),true,'bUnloadMenu');
@@ -7244,6 +7388,7 @@ function avNearest(){
     if(nearLocal(me,-6,44,5))return{label:'📦 Charter desk',run:()=>supplyMenu('charter')};
     if(nearLocal(me,-40,37,6)){const p=planeHere(atPumps);return{label:'⛽ Aviation fuel',run:()=>p?fuelMenu(p):toast('Taxi your aircraft to the pumps first')}}
     if(localIn(me,-87,-53,34,58)){const p=planeHere(atHangar);return{label:'🔧 Maintenance hangar',run:()=>p?hangarMenu(p):toast('Taxi your aircraft into the hangar first')}}
+    if(localIn(me,HANGAR.x0,HANGAR.x1,HANGAR.z0-6,HANGAR.z1)){const p=planeHere(q=>parked(q)&&inHangar(q));return ownHangar()?{label:'🏠 Your hangar',run:()=>p?hangarMenu(p):toast('Taxi an aircraft inside to work on it')}:{label:'🏠 Private hangar for sale',run:()=>tierMenu()}}
     if(localIn(me,68,104,14,46)){const p=planeHere(q=>atHome(q)&&Object.keys(q.cargo).length);if(p)return{label:'📦 Unload cargo',run:()=>unloadMenu(p)}}
   }
   const c=islandCentre(islandNear(me.x,me.z)),x=me.x-c.x,z=me.z-c.z;
@@ -8411,7 +8556,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='57e46bc3cd',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='6e1b48b713',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -9563,7 +9708,7 @@ function container(m,x,z,col){m.box(x,0,z,6,2.6,2.4,col,0,TX.siding);for(const s
 function showPlane(m,glass,type,paint,x,z,turn){
   const a=aircraftModel(type,paint,false),c=Math.cos(turn),s=Math.sin(turn),add=(to,d,o=[0,0,0])=>{for(let i=0;i<d.length;i+=13){const X=d[i]+o[0],Z=d[i+2]+o[2],nx=d[i+3],nz=d[i+5];
     to.d.push(x+c*X+s*Z,d[i+1]+o[1]+.12,z-s*X+c*Z,c*nx+s*nz,d[i+4],-s*nx+c*nz,d[i+6],d[i+7],d[i+8],d[i+9],d[i+10],d[i+11],d[i+12])}};
-  add(m,a.body.d);add(glass,a.glass.d);for(const[k,p]of Object.entries(a.parts))if(!/disc|blade/i.test(k))add(m,p.m.d,p.at);
+  add(m,a.body.d);add(m,a.airframe.d);add(m,a.nose.d);add(glass,a.glass.d);for(const[k,p]of Object.entries(a.parts))if(!/disc|blade/i.test(k))add(m,p.m.d,p.at);
 }
 
 /* ---------- the buildings ---------- */
