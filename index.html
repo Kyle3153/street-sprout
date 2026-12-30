@@ -349,6 +349,8 @@ button.on{background:linear-gradient(#ffd04a,#f0900c)}
 .fly+*{}
 #av{z-index:30}#av .note{white-space:pre-line}#av .warnText{color:#ffb4a8;font-weight:800}
 #av .city{display:flex;flex-direction:column;gap:6px;background:#ffffff14;border-radius:12px;padding:8px}
+#av .wbar div{display:flex;justify-content:space-between;gap:8px;font-size:13px}#av .wbar i{display:block;height:10px;border-radius:5px;background:#0006;overflow:hidden}#av .wbar u{display:block;height:100%}
+#av .wfig{display:flex;flex-direction:column;gap:6px}#av .wstate{border-radius:10px;padding:8px;font-weight:800;color:#10151c;text-align:center}#av .wslide{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px}#av .wslide span{width:9em}#av .wslide input{flex:1;width:auto}
 #av img.thumb{width:100%;max-width:300px;align-self:center;background:linear-gradient(#bfe6ff,#cdeeb4);border-radius:10px}
 #av img.thumb.planeshot{max-width:min(460px,88vh);height:auto;aspect-ratio:16/9;background:#dfe2e5}
 #av .swatch{width:48px;height:48px;border:2px solid #fff}#av .swatch.on{outline:3px solid #ffd23f}
@@ -2529,7 +2531,7 @@ window.__game={
 /* a new career holds the middle 4x4 blocks: 512 x 512 m */
 const HOMELAND=16,startLand=()=>Array.from({length:PN*PN},(_,i)=>{const a=i%PN-OFF/PS,b=(i/PN|0)-OFF/PS;return a>=0&&a<4&&b>=0&&b<4});
 /* sandbox freedoms: each can be switched off on its own to play that part by the normal rules */
-const FREE_DEFAULTS=()=>({money:true,wallet:true,build:true,cars:true,planes:true,islands:true,noDmg:false,econ:false,peds:'normal'});
+const FREE_DEFAULTS=()=>({money:true,wallet:true,build:true,cars:true,planes:true,islands:true,noDmg:false,noWeight:false,econ:false,peds:'normal'});
 const freeOpt=k=>sandbox&&(city.free?.[k]??FREE_DEFAULTS()[k]),freeCity=()=>freeOpt('money'),freeSelf=()=>freeOpt('wallet');
 const newCityState=(legacy)=>({v:1,curve:2,best:null,kept:[],lvlPaid:0,xp:legacy?CFG.levels[3]:0,inv:legacy?{lumber:6,concrete:4,fasteners:4}:{},capLv:0,b:{},land:startLand(),
   tut:{step:0,done:!!legacy,skipped:false,replay:false},fuelMode:'normal',trend:0,claimed:[],ledger:{in:{},out:{}},roadHigh:legacy?1024:0,legacy:!!legacy,instant:true,mats:false,made:0,upgrades:0,named:!!legacy,houseBuilt:0,collected:0,taxes:0});
@@ -5773,6 +5775,7 @@ function fixAv(a){
       trim:n(p.trim,0,-1,1),park:!!p.park,fuel:n(p.fuel,0,0,999),cond:n(p.cond,100,0,100),cause:typeof p.cause==='string'?p.cause.slice(0,60):'',cargo:{}};
     let room=cargoMax(q);for(const[k,v]of Object.entries(p.cargo||{}))if(CFG.goods[k]){const c=Math.min(room,n(v,0,0,999)|0);if(c){q.cargo[k]=c;room-=c;if(Number.isFinite(p.rate?.[k]))(q.rate=q.rate||{})[k]=clamp(p.rate[k],0,500)}}
     q.fuel=Math.min(q.fuel,tankMax(q));{const l=fixLook(p.look);if(l)q.look=l}o.planes.push(q)}
+  if(['casual','standard','advanced'].includes(a.real))o.real=a.real;
   o.active=n(a.active,0,0,Math.max(0,o.planes.length-1))|0;o.runs=n(a.runs,0);o.units=n(a.units,0);o.debt=n(a.debt,0);o.xpPort=!!a.xpPort;o.ms=n(a.ms,0,0,10)|0;
   for(const k of Object.keys(AV.projects))if(a.projects?.[k])o.projects[k]=true;
   if(AV.islands.some(d=>d.id===a.dest))o.dest=a.dest;
@@ -5784,13 +5787,14 @@ function fixAv(a){
 const specA=p=>AV.planes[p.type];
 const fuelPriceOf=(spec,avgas)=>spec.jet?Math.max(1,Math.round(avgas*.8*10)/10):avgas;
 const tankMax=p=>specA(p).fuel*[1,1.25,1.6][p.up.tank||0];
-/* every 8 gallons of extra tank aboard takes one unit of cargo space */
-const cargoMax=(p,fuel=p.fuel||0)=>Math.max(1,Math.round(specA(p).cargo*(p.up.cargo?1.2:1))-Math.floor(Math.max(0,fuel-specA(p).fuel)/8));
+/* the hold has a number of units; weight is a separate limit (loadplan.js) */
+const cargoMax=p=>Math.max(1,Math.round(specA(p).cargo*(p.up.cargo?1.2:1)));
 const cargoCount=p=>Object.values(p.cargo).reduce((a,b)=>a+b,0);
 const cruiseMs=p=>specA(p).kt*KT*(p.up.engine?1.08:1);
 /* gallons per second at full cruise throttle */
 const burnRate=p=>specA(p).gph*AV.burn/3600*(p.up.engine?1.08:1)*(p.up.eff?.85:1);
-const loadFactor=p=>1+(specA(p).loadK||.12)*cargoCount(p)/Math.max(1,specA(p).cargo*1.2)+.06*Math.max(0,p.fuel/specA(p).fuel-.5);
+/* cargo slows it most; a tank more than half full adds a little */
+const loadFactor=p=>{const d=specA(p),k=(d.loadK||REALISM.standard.k)*REALISM[realism()].k/REALISM.standard.k;return 1+k*(cargoLb(p)/(d.cargo*12)+.35*Math.max(0,p.fuel/d.fuel-.5))};
 const islandById=id=>AV.islands.find(d=>d.id===id)||AV.islands[0];
 function islandNear(x,z){let best=AV.islands[0],bd=1e18;for(const d of AV.islands){const c=islandCentre(d),q=(x-c.x)**2+(z-c.z)**2;if(q<bd){bd=q;best=d}}return best}
 /* the island you are at, or closest to */
@@ -6050,8 +6054,8 @@ const minutesLeft=()=>Math.ceil((AV.stockEvery-Date.now()%AV.stockEvery)/60000);
 function buyCargo(p,k,n){
   const d=islandNear(p.x,p.z);if(islandLocked(d)){toast(d.name+' trades from city level '+d.level);return 0}
   const s=stock(d).find(x=>x.k===k);if(!s)return 0;
-  n=Math.min(n,s.qty,cargoMax(p)-cargoCount(p),freeCity()?1e9:Math.floor(money/s.price));
-  if(n<1){toast(cargoCount(p)>=cargoMax(p)?'The hold is full':s.qty<1?'Sold out until the next delivery':'The city cannot afford it');return 0}
+  n=Math.min(n,s.qty,unitsFit(p,k),freeCity()?1e9:Math.floor(money/s.price));
+  if(n<1){toast(cargoCount(p)>=cargoMax(p)?'The hold is full':unitsFit(p,k)<1?'Too heavy: any more and it could not take off':s.qty<1?'Sold out until the next delivery':'The city cannot afford it');return 0}
   spend(n*s.price,'Imported materials');const had=p.cargo[k]||0;p.rate=p.rate||{};p.rate[k]=((had?had*payRateOf(p,k):0)+n*payFor(k,d))/(had+n);p.cargo[k]=had+n;av().bought.q[d.id+':'+k]=(av().bought.q[d.id+':'+k]||0)+n;fxEvent('deliver');saveNow();hud();return n;
 }
 function unloadCargo(p){
@@ -6072,25 +6076,142 @@ function hurt(p,amount,cause){if(!(amount>0))return 0;const a=Math.round(Math.mi
 const repairCost=(p,to=100)=>Math.round(Math.max(0,to-p.cond)*specA(p).price*AV.dmg.repairRate*(p.cond<AV.dmg.severe?1.5:1));
 function repair(p,to){const c=repairCost(p,to);if(p.cond>=to)return false;payOwn(c,'Aircraft repairs',true);p.cond=to;if(to>=100)p.cause='';saveNow();hud();toast('🔧 Repaired to '+Math.round(to)+'%');return true}
 function buyFuel(p,gal,price){
-  gal=Math.min(gal,tankMax(p)-p.fuel);if(gal<.05)return false;
+  const asked=gal;gal=Math.min(gal,tankMax(p)-p.fuel,Math.max(0,fuelRoom(p)-p.fuel));if(gal<.05){if(asked>=.05&&tankMax(p)-p.fuel>=.05)toast('Too heavy for more fuel: unload some cargo first');return false}
   if(!payOwn(gal*price,'Aviation fuel')){
     /* never stranded: a little fuel on account when there is no money at all */
     if(p.fuel<5&&wallet<5*price){av().debt+=5*price;p.fuel=Math.min(tankMax(p),p.fuel+5);toast('5 gal added on your aircraft account');saveNow();return true}
     toast('Not enough personal money');return false}
-  p.fuel+=gal;shedCargo(p);saveNow();hud();return true;
+  p.fuel+=gal;saveNow();hud();return true;
 }
-/* extra fuel takes cargo room; anything that no longer fits is refused at the pump, so warn and keep it */
-function shedCargo(p){const over=cargoCount(p)-cargoMax(p);if(over>0){let left=over;for(const k of Object.keys(p.cargo)){const n=Math.min(left,p.cargo[k]);p.cargo[k]-=n;left-=n;if(!p.cargo[k])delete p.cargo[k];city.inv[k]=(city.inv[k]||0)+n}toast(over+' cargo sent home by boat: the extra fuel needs the room')}}
 const upgradePrice=(p,k)=>{const l=AV.upgrades[k][p.up[k]];return l?Math.round(specA(p).price*l[1]):null};
 function buyUpgrade(p,k){const c=upgradePrice(p,k);if(c===null)return false;if(!payOwn(c,'Aircraft upgrades')){toast('Not enough personal money');return false}p.up[k]++;fxEvent('money');saveNow();hud();return true}
 
 /* ---------- flight planning ---------- */
 function planTrip(p,d=islandById(av().dest)){
-  const km=d.dist/1000,sec=d.dist/cruiseMs(p)*loadFactor(p)**.3,leg=burnRate(p)*sec*1.06+burnRate(p)*40,need=leg,reserve=AV.reserve*specA(p).gph/8,cargo=cargoMax(p,Math.max(p.fuel,need+reserve));
-  const s=stock(d).filter(x=>x.qty>0).sort((a,b)=>payFor(b.k,d)-payFor(a.k,d));let room=cargo,pay=0,cost=0;
-  for(const x of s){const n=Math.min(room,x.qty);room-=n;pay+=n*payFor(x.k,d);cost+=n*x.price}
-  const fuelCost=Math.round(fuelPriceOf(specA(p),leg*d.homeFuel+leg*(tankMax(p)>=need*2+reserve?d.homeFuel:d.fuelPrice)));
-  return{km,sec,need,reserve,cargo,pay,cost,fuelCost,profit:pay-fuelCost,enough:p.fuel>=need+reserve,possible:tankMax(p)>=need+reserve,roundTrip:p.fuel>=need*2+reserve};
+  const km=d.dist/1000,L=legFigures(p,d.dist,Math.min(tankMax(p),p.fuel),cargoLb(p)),need=L.need,reserve=L.reserve;
+  const cargo=Math.min(cargoMax(p),weightLimits()?Math.max(0,Math.floor((specA(p).mtow-grossLb(p,need+reserve,0))/10)):1e9);
+  const st=stock(d).filter(x=>x.qty>0).sort((a,b)=>payFor(b.k,d)-payFor(a.k,d));let room=cargo,pay=0,cost=0;
+  for(const x of st){const n=Math.min(room,x.qty);room-=n;pay+=n*payFor(x.k,d);cost+=n*x.price}
+  const fuelCost=Math.round(fuelPriceOf(specA(p),need*d.homeFuel+need*d.fuelPrice));
+  return{km,sec:L.sec,need,reserve,cargo,pay,cost,fuelCost,profit:pay-fuelCost,enough:p.fuel>=need+reserve,possible:tankMax(p)>=need,roundTrip:p.fuel>=need*2+reserve};
+}
+
+/* ===================== weight, fuel, cargo and range: figures, limits and the loading planner ===================== */
+/* game pounds. Full fuel leaves room for roughly 40, 50, 60 and 55% of the cargo, smallest aircraft first */
+Object.assign(AV.planes.solo,{empty:1500,mtow:1980});Object.assign(AV.planes.sparrow,{empty:1650,mtow:2210});
+Object.assign(AV.planes.duo,{empty:3200,mtow:4090});Object.assign(AV.planes.atlas,{empty:4600,mtow:7574});
+const CREW_LB=200,FUEL_LB={avgas:6,jet:6.7};
+const HEAVY=['steel','sbeam','rebar','concrete','cement','block','paving','beam','machinery','luxstone'],LIGHT=['fasteners','window','electronics','rareplant','insulation','decor'];
+const unitLb=k=>HEAVY.includes(k)?14:LIGHT.includes(k)?6:10;
+const weightClass=k=>HEAVY.includes(k)?'heavy':LIGHT.includes(k)?'light':'medium';
+const REALISM={casual:{name:'Casual',k:.07},standard:{name:'Standard',k:.15},advanced:{name:'Advanced',k:.27}};
+const realism=()=>REALISM[city.av?.real]?city.av.real:'standard';
+const weightLimits=()=>!freeOpt('noWeight');
+const fuelLb=p=>specA(p).jet?FUEL_LB.jet:FUEL_LB.avgas;
+const cargoLb=p=>Object.entries(p.cargo||{}).reduce((a,[k,n])=>a+n*unitLb(k),0);
+const grossLb=(p,fuel=p.fuel,load=cargoLb(p))=>specA(p).empty+CREW_LB+fuel*fuelLb(p)+load;
+const sparePayload=p=>specA(p).mtow-grossLb(p);
+const overweight=p=>weightLimits()&&sparePayload(p)<-.5;
+/* how full of weight it is: 0 empty and dry, 1 at the maximum */
+const weightShare=(p,fuel,load)=>clamp((grossLb(p,fuel,load)-specA(p).empty-CREW_LB)/(specA(p).mtow-specA(p).empty-CREW_LB),0,1.4);
+/* how many gallons the tank and the weight allow */
+const fuelRoom=(p,load=cargoLb(p))=>weightLimits()?clamp((specA(p).mtow-specA(p).empty-CREW_LB-load)/fuelLb(p),0,tankMax(p)):tankMax(p);
+/* units of one kind that still fit, by space and by weight */
+const unitsFit=(p,k)=>Math.max(0,Math.min(cargoMax(p)-cargoCount(p),weightLimits()?Math.floor((sparePayload(p)+.01)/unitLb(k)):1e9));
+/* ---------- what a leg costs in time and fuel ---------- */
+const burnFactor=share=>.93+.16*Math.min(1.2,share);
+function legFigures(p,dist,fuel,load){
+  const d=specA(p),share=weightShare(p,fuel,load),lf=1+(d.loadK||REALISM.standard.k)*REALISM[realism()].k/REALISM.standard.k*share,sec=dist/cruiseMs(p)*lf**.3;
+  const need=burnRate(p)*burnFactor(share)*(sec*1.06+40);return{sec,need,reserve:need*.2,share};
+}
+/* the places a flight can end: home and every island */
+function planDests(){const f=portFrame();return[...(f?[{id:'home',name:'Your city',x:f.x,z:f.z,price:AV.islands[0].homeFuel}]:[]),...AV.islands.map(d=>{const c=islandCentre(d);return{id:d.id,name:d.name,x:c.x,z:c.z,price:d.fuelPrice,isle:d}})]}
+const hereId=p=>{if(onIsland(p.x,p.z))return islandNear(p.x,p.z).id;return inPort(p)?'home':null};
+const UNIT_MIX=10; /* a typical unit, for planning cargo that is not bought yet */
+/* a whole plan: out to the destination, and back again for a round trip (refuelling there) */
+function planFor(p,S){
+  const dests=planDests(),to=dests.find(d=>d.id===S.dest)||dests[0],here=hereId(p),from=dests.find(d=>d.id===here)||{x:p.x,z:p.z,price:AV.islands[0].homeFuel,id:null,name:'Here'};
+  const dist=Math.hypot(to.x-p.x,to.z-p.z),round=S.trip==='round';
+  const load=round?cargoLb(p):Math.max(0,S.cargo*UNIT_MIX),out=legFigures(p,dist,S.fuel,load);
+  let back=null;
+  if(round){const dist2=Math.hypot(from.x-to.x,from.z-to.z),blo=S.cargo*UNIT_MIX,fuel=Math.min(tankMax(p),fuelRoom(p,blo)),b=legFigures(p,dist2,fuel,blo);
+    back={...b,load:blo,fuel,ok:fuel>=b.need,reserveOk:fuel>=b.need+b.reserve}}
+  const gross=grossLb(p,S.fuel,load),arrive=S.fuel-out.need,over=weightLimits()&&gross>specA(p).mtow+.5||back&&weightLimits()&&grossLb(p,back.fuel,back.load)>specA(p).mtow+.5;
+  const short=arrive<0||back&&!back.ok||out.need>fuelRoom(p,load),thin=!short&&(arrive<out.reserve-.05||back&&!back.reserveOk||weightShare(p,S.fuel,load)>.92);
+  const cost=fuelPriceOf(specA(p),out.need*from.price+(back?back.need*to.price:0));
+  /* what the trip could earn: the goods come home from an island */
+  const isle=to.isle||from.isle,pay=isle&&(round||to.id==='home')?Math.round((round?S.cargo:cargoCount(p))*(isle.payBase+Math.round(100*isle.priceMul)*isle.payRate)):0;
+  return{to,from,dist,round,out,back,load,gross,arrive,over:!!over,short:!!short,thin:!!thin,state:over||short?'red':thin?'amber':'green',cost,pay};
+}
+/* one-button loads for this destination. Nothing is bought until it is applied */
+function proposeLoad(p,S,kind){
+  const max=cargoMax(p),fuelFor=units=>{let f=tankMax(p)*.5;for(let i=0;i<4;i++){const P=planFor(p,{...S,fuel:f,cargo:units});f=S.trip==='round'?P.out.need+P.out.reserve:P.out.need*1.2;}return Math.min(tankMax(p),Math.ceil(f))};
+  const fits=units=>{const f=fuelFor(units),P=planFor(p,{...S,fuel:f,cargo:units});return!P.over&&!P.short&&f<=fuelRoom(p,P.load)+1e-6};
+  let most=0;for(let u=max;u>0;u--)if(fits(u)){most=u;break}
+  if(kind==='cargo')return{cargo:most,fuel:fuelFor(most)};
+  if(kind==='range'){const fuel=Math.floor(tankMax(p)*10)/10,room=Math.max(0,Math.floor((specA(p).mtow-grossLb(p,fuel,0))/UNIT_MIX));return{fuel,cargo:weightLimits()?Math.min(max,room):max}}
+  if(kind==='balanced'){const u=Math.floor(most*.75),base=fuelFor(u);return{cargo:u,fuel:Math.min(Math.floor(fuelRoom(p,u*UNIT_MIX)),Math.ceil(base*1.2),tankMax(p))}}
+  return{cargo:Math.floor(most*.9),fuel:Math.min(fuelFor(Math.floor(most*.9)),Math.floor(fuelRoom(p,Math.floor(most*.9)*UNIT_MIX)))};
+}
+/* ---------- the screen ---------- */
+let loadState=null;
+const bar=(box,label,value,frac,col)=>{const w=el('div',undefined,box,'wbar'),t=el('div',undefined,w);el('span',label,t);el('b',value,t);const b=el('i',undefined,w),f=el('u',undefined,b);f.style.width=clamp(frac,0,1)*100+'%';f.style.background=col};
+const lb=v=>Math.round(v).toLocaleString()+' lb';
+const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function loadPlanner(p,dest){
+  if(!p){toast('Buy an aircraft first');return}
+  const here=hereId(p);
+  if(!loadState||loadState.p!==p)loadState={p,dest:av().dest||'cay',trip:'round',fuel:Math.round(p.fuel*10)/10,cargo:cargoCount(p),pick:null};
+  const S=loadState;if(dest)S.dest=dest;
+  if(S.dest===here){S.dest=here==='home'?(av().dest||'cay'):'home'}
+  if(S.dest!=='home'&&here===null&&!planDests().some(d=>d.id===S.dest))S.dest='home';
+  if(S.dest==='home'||here===null)S.trip='one';
+  const prior=avUI.querySelector('.panel')?.scrollTop||0,box=avPanel('⚖️ Load and plan'),d=specA(p),mode_=realism(),again=()=>loadPlanner(p);
+  const img=el('img',undefined,box,'thumb planeshot');img.src=planeShot(p.type,lookOf(p));img.alt=d.short;
+  el('b',d.name,box);
+  const chips=(opts,cur,set,prefix)=>{const row=el('div',undefined,box,'line');row.style.flexWrap='wrap';for(const[v,n,off]of opts)act(row,n,()=>{set(v);again()},cur===v,prefix+v,off)};
+  chips(planDests().map(q=>[q.id,q.name,q.id===here]),S.dest,v=>{S.dest=v;S.pick=null},'ld_');
+  chips([['one','One way'],['round','There and back',S.dest==='home'||here===null]],S.trip,v=>{S.trip=v;S.pick=null},'lt_');
+  const slide=(label,id,val,max,step,set)=>{const w=el('label',undefined,box,'wslide'),t=el('span',label,w),i=el('input',undefined,w);i.type='range';i.id=id;i.min=0;i.max=max;i.step=step;i.value=val;i.oninput=()=>{set(+i.value);S.pick=null;figures()}};
+  slide('Planned fuel','ldFuel',S.fuel,Math.floor(tankMax(p)*10)/10,d.jet?1:.5,v=>S.fuel=v);
+  slide(S.trip==='round'?'Cargo to bring back':'Cargo aboard','ldCargo',Math.min(S.cargo,cargoMax(p)),cargoMax(p),1,v=>S.cargo=v);
+  const out=el('div',undefined,box,'wfig');
+  function figures(){
+    out.textContent='';const P=planFor(p,S),C={green:'#38c172',amber:'#f2b230',red:'#e2463b'},units=S.cargo,load=units*UNIT_MIX;
+    const status=el('div',P.over?'⛔ Too heavy to take off':P.short?'⛔ Not enough fuel to get there':P.thin?'⚠️ Flyable, with a thin fuel reserve or a heavy load':'✅ Good to go',out,'wstate');status.style.background=C[P.state];status.id='ldState';status.dataset.state=P.state;
+    bar(out,'Fuel',`${S.fuel.toFixed(S.fuel<100?1:0)} of ${tankMax(p).toFixed(0)} gal · ${lb(S.fuel*fuelLb(p))}`,S.fuel/tankMax(p),C[P.short?'red':'green']);
+    bar(out,'Cargo space',`${units} of ${cargoMax(p)} units · about ${lb(load)}`,units/cargoMax(p),'#4aa3ff');
+    if(weightLimits()){const g=grossLb(p,S.fuel,load),spare=d.mtow-g;bar(out,'Weight',`${lb(g)} of ${lb(d.mtow)}`,g/d.mtow,C[spare<0?'red':weightShare(p,S.fuel,load)>.92?'amber':'green']);
+      el('div',spare<0?`${lb(-spare)} over the limit: take off fuel or cargo`:`${lb(spare)} payload still free`,out,'note')}
+    else el('div','Weight limits are switched off (sandbox).',out,'note');
+    const range=Math.max(0,S.fuel-burnRate(p)*40)/(burnRate(p)*burnFactor(P.out.share)*1.06)*cruiseMs(p)/1000;
+    let t=`${(P.dist/1000).toFixed(1)} km to ${P.to.name} · about ${mmss(P.out.sec)} · range with this fuel ${range.toFixed(0)} km
+To get there ${P.out.need.toFixed(1)} gal + reserve ${P.out.reserve.toFixed(1)} = ${(P.out.need+P.out.reserve).toFixed(1)} gal
+Left on arrival ${P.arrive<0?'none: '+(-P.arrive).toFixed(1)+' gal short':P.arrive.toFixed(1)+' gal'}`;
+    if(P.back)t+=`\nRefuel at ${P.to.name}, then ${P.back.need.toFixed(1)} + ${P.back.reserve.toFixed(1)} gal home with the cargo`+(P.back.ok?'':' (more than it can carry)');
+    t+=`\nFuel cost about ${avCash(P.cost)}`+(P.pay?` · delivery pay about ${avCash(P.pay)} · profit about ${P.pay<P.cost?'-':''}${avCash(Math.abs(P.pay-P.cost))}`:'');
+    if(mode_==='advanced')t+=`\nWeight ${Math.round(P.out.share*100)}% of useful load · burn ${(burnRate(p)*burnFactor(P.out.share)*60).toFixed(1)} gal/min · stall ${Math.round(d.vs/KT*Math.sqrt(1+(d.loadK||REALISM.standard.k)*REALISM[mode_].k/REALISM.standard.k*P.out.share))} kt`;
+    el('div',t,out,'note');
+    /* actual refuelling is separate from planning, and always says what it costs */
+    const at=atPumps(p),want=Math.min(S.fuel,fuelRoom(p)),diff=want-p.fuel,price=fuelPriceOf(d,!inPort(p)?islandNear(p.x,p.z).fuelPrice:islandNear(p.x,p.z).homeFuel);
+    el('div',`In the tank now: ${p.fuel.toFixed(1)} gal · cargo aboard: ${cargoCount(p)} units, ${lb(cargoLb(p))}`,out,'note');
+    if(diff>.05)act(out,at?`⛽ Buy ${diff.toFixed(1)} gal · ${avCash(diff*price)}`:'Taxi to the fuel pumps to buy fuel',()=>{buyFuel(p,diff,price);S.fuel=Math.round(p.fuel*10)/10;again()},at,'ldBuy',!at);
+    else if(S.fuel<p.fuel-.5)act(out,at?`Drain ${(p.fuel-S.fuel).toFixed(1)} gal (no money back)`:'Drain fuel at the pumps',()=>confirmBuy(`Drain ${(p.fuel-S.fuel).toFixed(1)} gallons? They are thrown away, with no refund.`,()=>{p.fuel=Math.min(p.fuel,S.fuel);saveNow();hud()},again),false,'ldDrain',!at);
+    if(S.fuel>fuelRoom(p)+.05)el('div',`The cargo aboard only leaves room for ${fuelRoom(p).toFixed(1)} gal.`,out,'note warnText');
+  }
+  figures();
+  if(mode_!=='advanced'){el('b','One-button loads',box);
+    const row=el('div',undefined,box,'line');row.style.flexWrap='wrap';
+    for(const[k,n]of[['best','Recommended'],['cargo','Most cargo'],['range','Most range'],['balanced','Balanced']])act(row,n,()=>{S.pick=k;again()},S.pick===k,'lp_'+k);
+    if(S.pick){const q=proposeLoad(p,S,S.pick);el('div',`Suggestion: ${q.fuel.toFixed(0)} gal of fuel and ${q.cargo} units of cargo`,box,'note').id='ldOffer';
+      act(box,'Use this plan',()=>{S.fuel=Math.min(q.fuel,Math.floor(tankMax(p)*10)/10);S.cargo=q.cargo;S.pick=null;again()},true,'ldUse')}}
+  if(!mpv&&weightLimits()&&sparePayload(p)<0&&atHome(p)===false&&planeAt(p)&&cargoCount(p))act(box,'Send the extra cargo home by boat',()=>{let n=0;for(const k of Object.keys(p.cargo))while(p.cargo[k]&&sparePayload(p)<0){p.cargo[k]--;city.inv[k]=(city.inv[k]||0)+1;n++;if(!p.cargo[k])delete p.cargo[k]}saveNow();toast(n+' units sent home by boat');again()},false,'ldBoat');
+  if(onIsland(p.x,p.z))act(box,'📦 Buy cargo here',()=>warehouse(p),false,'ldWarehouse');
+  act(box,'🧭 Set the marker on '+planDests().find(q=>q.id===S.dest).name,()=>{setMarker(S.dest);closeAv()},false,'ldMark');
+  el('b','How realistic',box);
+  chips(Object.entries(REALISM).map(([k,v])=>[k,v.name]),mode_,v=>{av().real=v;saveNow()},'lr_');
+  el('div',{casual:'Weight matters only a little in flight.',standard:'Fuel and cargo have weight, with a sensible reserve.',advanced:'Weight matters a lot, more figures, and you load by hand.'}[mode_],box,'note');
+  avUI.firstChild.scrollTop=prior;
 }
 
 /* ===================== flight model: attitude as a quaternion, motion as forces on a velocity vector ===================== */
@@ -6254,9 +6375,10 @@ function step(p,dt){
   if(fc.on&&p.fuel<=0){fc.on=false;toast(ground?'⛽ Out of fuel':'⛽ Engine out: glide to a landing')}
   fc.rpm+=((fc.on?.35+.65*fc.thr:0)-fc.rpm)*Math.min(1,dt*(!s.jet?2.5:fc.rpm<.3?.45:1.4));
   let thr=fc.on?fc.thr:0;if(s.jet&&ground&&fc.rpm<.3)thr=0;
+  if(ground&&overweight(p))thr=Math.min(thr,.22); /* it can taxi, but not take off */
   if(p.cond<AV.dmg.grounded)thr=Math.min(thr,.32);
   const power=p.cond>=AV.dmg.minor?1:p.cond>=AV.dmg.grounded?.9:.8;
-  if(fc.on){const was=p.fuel/tankMax(p);p.fuel=Math.max(0,p.fuel-burnRate(p)*(.12+1.17*thr)*dt*(sandbox&&city.fuelMode==='unlimited'?0:1));const now=p.fuel/tankMax(p);
+  if(fc.on){const was=p.fuel/tankMax(p);p.fuel=Math.max(0,p.fuel-burnRate(p)*burnFactor(weightShare(p))*(.12+1.17*thr)*dt*(sandbox&&city.fuelMode==='unlimited'?0:1));const now=p.fuel/tankMax(p);
     if(was>.2&&now<=.2)toast('⛽ Low fuel');if(was>.08&&now<=.08)toast('⛽ Fuel critically low: land soon')}
   const F=s.thrust*(p.up.engine?1.08:1)*power/lf,vtop=cruiseMs(p)/Math.sqrt(.75),thrustTop=s.thrust*(p.up.engine?1.08:1),k=thrustTop/(vtop*vtop),
     drag=1+.35*fc.flapPos+(s.gear?.3*fc.gear:0),vs=stallSpeed(p);
@@ -6427,7 +6549,7 @@ const fq=s=>flyUI.querySelector(s);
 }
 function tapBtn(id,fn){const b=fq('#'+id);let pid=null;b.addEventListener('pointerdown',e=>{e.preventDefault();if(pid!==null)return;pid=e.pointerId;b.classList.add('held');fn();paintFly()});
   const up=()=>{pid=null;b.classList.remove('held')};for(const t of['pointerup','pointercancel','pointerleave'])b.addEventListener(t,up);releasers.push(up)}
-tapBtn('fEng',()=>{const p=flying;if(fc.on){if(!planeAt(p)){toast('Leave the engine running until you land');return}fc.on=false;fc.thr=0}else{if(p.fuel<=0){toast('No fuel. Use the menu to refuel.');return}fc.on=true;sfx('door');
+tapBtn('fEng',()=>{const p=flying;if(!fc.on&&overweight(p))toast('⚖️ Too heavy to take off: open Menu, then Load and plan');if(fc.on){if(!planeAt(p)){toast('Leave the engine running until you land');return}fc.on=false;fc.thr=0}else{if(p.fuel<=0){toast('No fuel. Use the menu to refuel.');return}fc.on=true;sfx('door');
   if(p.cond<AV.dmg.grounded)toast('Too damaged to fly. You can taxi to the hangar.')}});
 tapBtn('fCam',()=>{fc.cockpit=!fc.cockpit;look.yaw=0;look.pitch=fc.cockpit?.17:.18;camF=null;toast(fc.cockpit?'Cockpit view':'Chase camera')});
 tapBtn('fMenu',()=>planeMenu());
@@ -6661,6 +6783,8 @@ function offerLesson(){av().tut.offered=true;const box=avPanel('🎓 Flight less
 function fuelMenu(p){
   const d=islandNear(p.x,p.z),price=fuelPriceOf(specA(p),!inPort(p)?d.fuelPrice:d.homeFuel),box=avPanel(specA(p).jet?'⛽ Jet A fuel':'⛽ Avgas fuel');
   note(box,`${specA(p).short}: ${p.fuel.toFixed(1)} of ${tankMax(p).toFixed(0)} gal · ${avCash(price)} a gallon · your money ${myMoney()}`);
+  if(weightLimits()&&cargoCount(p))note(box,`With ${lb(cargoLb(p))} of cargo aboard it can take ${fuelRoom(p).toFixed(1)} gal.`);
+  act(box,'⚖️ Load and plan',()=>loadPlanner(p),false,'bFuelPlan');
   const full=tankMax(p)-p.fuel,row=el('div',undefined,box,'line');
   for(const g of[5,10,20])act(row,`+${g} gal · ${avCash(g*price)}`,()=>{buyFuel(p,g,price);fuelMenu(p)},false,'fuel'+g,full<.1);
   act(box,full<.1?'Tank is full':`Fill up · ${avCash(full*price)}`,()=>{buyFuel(p,full,price);fuelMenu(p)},true,'fuelFull',full<.1);
@@ -6705,8 +6829,9 @@ function confirmBuy(text,yes,back){const box=avPanel('Confirm');note(box,text);a
 function warehouse(p){
   const d=islandNear(p.x,p.z),box=avPanel('📦 '+d.name+' warehouse');
   if(islandLocked(d))note(box,'🔒 '+d.name+' starts trading with you at city level '+d.level+'. You can still land and buy fuel.','note warnText');
-  note(box,`Hold ${cargoCount(p)}/${cargoMax(p)} · city funds ${freeCity()?'∞':avCash(money)} · city storage free ${Math.max(0,cap()-stored())}\nNew shipment in ${minutesLeft()} min`);
-  for(const s of stock(d)){const row=el('div',undefined,box,'line');el('span',`${CFG.goods[s.k][0]} · ${avCash(s.price)} · ${s.qty} left${p.cargo[s.k]?' · aboard '+p.cargo[s.k]:''}`,row);
+  act(box,'⚖️ Load and plan',()=>loadPlanner(p,'home'),false,'bIsleLoad');
+  note(box,`Weight ${lb(grossLb(p))} of ${lb(specA(p).mtow)} · ${lb(Math.max(0,sparePayload(p)))} free\nHold ${cargoCount(p)}/${cargoMax(p)} · city funds ${freeCity()?'∞':avCash(money)} · city storage free ${Math.max(0,cap()-stored())}\nNew shipment in ${minutesLeft()} min`);
+  for(const s of stock(d)){const row=el('div',undefined,box,'line');el('span',`${CFG.goods[s.k][0]} (${weightClass(s.k)}, ${unitLb(s.k)} lb) · ${avCash(s.price)} · ${s.qty} left${p.cargo[s.k]?' · aboard '+p.cargo[s.k]:''}`,row);
     for(const n of[1,5])act(row,'Load '+n,()=>{buyCargo(p,s.k,n);warehouse(p)},false,null,islandLocked(d)||!s.qty||cargoCount(p)>=cargoMax(p)).dataset.load=s.k+n}
   act(box,'Fill the hold with the best paying',()=>{for(const s of stock(d).sort((a,b)=>payFor(b.k,d)-payFor(a.k,d)))if(cargoCount(p)<cargoMax(p)&&s.qty)buyCargo(p,s.k,99);warehouse(p)},true,'bFill',islandLocked(d)||cargoCount(p)>=cargoMax(p));
   note(box,'The city pays for the goods. You are paid for delivering them: about '+avCash(Object.entries(p.cargo).reduce((a,[k,n])=>a+n*payRateOf(p,k),0))+' for what is aboard.');
@@ -6726,6 +6851,7 @@ function planner(){
     if(islandLocked(d))note(c,'Trading opens at city level '+d.level+'.','note warnText');
     act(c,fc.dest===d.id||av().dest===d.id?'✓ Marker set':'Set marker',()=>{setMarker(d.id);planner()},av().dest===d.id,'go_'+d.id);
     if(!p){note(c,'Buy an aircraft at the dealership first.');continue}
+    act(c,'⚖️ Load and plan this trip',()=>loadPlanner(p,d.id),false,'lp_'+d.id+'_open');
     const t=planTrip(p,d),m=s=>Math.floor(s/60)+':'+String(Math.round(s%60)%60).padStart(2,'0');
     note(c,`About ${m(t.sec)} each way · fuel each way ${t.need.toFixed(1)} gal + ${t.reserve.toFixed(1)} gal reserve · round trip ${(t.need*2+t.reserve).toFixed(1)} gal\nFuel at ${d.name}: ${avCash(d.fuelPrice)} a gallon (home ${avCash(d.homeFuel)})\nCargo room ${t.cargo} units`);
     note(c,`Delivery pay up to ${avCash(t.pay)} · your fuel about ${avCash(t.fuelCost)} · profit about ${t.profit<0?'-':''}${avCash(Math.abs(t.profit))}\nThe goods also cost ${avCash(t.cost)} of city funds.`);
@@ -6749,6 +6875,7 @@ function airportMenu(){
 /* the aircraft's own menu, from the cockpit */
 function planeMenu(){
   const p=flying,box=avPanel('🧭 '+specA(p).short);
+  act(box,'⚖️ Load and plan',()=>loadPlanner(p),false,'bAirLoad');
   note(box,`Condition ${Math.round(p.cond)}% · fuel ${p.fuel.toFixed(1)} gal · cargo ${cargoCount(p)}/${cargoMax(p)}`+(planeAt(p)?'':'\nThe flight is paused while this is open.'));
   if(planeAt(p)&&p.v<1&&p.cond<AV.dmg.grounded&&!inPort(p)){const c=repairCost(p,AV.dmg.grounded);
     act(box,'🔧 Emergency patch to 70% · '+avCash(c),()=>confirmBuy('Patch to 70% for '+avCash(c)+'? Anything you cannot pay goes on account.',()=>{fc.on=false;fc.thr=0;repair(p,AV.dmg.grounded);paintFly()},planeMenu),true,'bMPatch')}
@@ -6914,7 +7041,7 @@ function destInfo(){
   const o=mapSubject()||{x:portFrame()?.x||0,z:portFrame()?.z||0},dist=Math.hypot(q.x-o.x,q.z-o.z),brg=bearingTo(o,q);
   const p=mode==='fly'&&flying?flying:city.av?.planes[city.av.active||0];
   const lines=[(dist/1000).toFixed(1)+' km · heading '+String(brg).padStart(3,'0')+'°'];
-  if(p){const s=Math.max(dist/cruiseMs(p),0);lines.push('About '+Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+' flying at cruise speed')}
+  if(p){const L=legFigures(p,dist,p.fuel,cargoLb(p));lines.push('Fuel needed '+L.need.toFixed(0)+' gal + '+L.reserve.toFixed(0)+' reserve · aboard '+p.fuel.toFixed(0));const s=Math.max(dist/cruiseMs(p),0);lines.push('About '+Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+' flying at cruise speed')}
   if(q.rw)lines.push('Runway 09/27 (east–west), '+q.rw+' m '+q.surface);
   return{q,dist,brg,lines};
 }
@@ -6922,7 +7049,7 @@ function destInfo(){
 /* ---------- what is drawn over the map ---------- */
 const mapUI=el('div',undefined,document.body,'hide');mapUI.id='mapUI';
 mapUI.innerHTML=`<svg id="mapLine" aria-hidden="true"><line/></svg><div id="mapLabels"></div><div id="mapMe" class="hide"><svg viewBox="-12 -14 24 28"><path/></svg></div>
-<button id="mapNorth" aria-label="North up"><i>▲</i>N</button><div id="mapScale"><span></span><i></i></div><div id="mapCard" class="hide"><b></b><div></div><button id="mapClear">✕ Clear</button></div>
+<button id="mapNorth" aria-label="North up"><i>▲</i>N</button><div id="mapScale"><span></span><i></i></div><div id="mapCard" class="hide"><b></b><div></div><button id="mapPlan" class="hide">⚖️ Load and plan</button><button id="mapClear">✕ Clear</button></div>
 <div id="mapBar"><button id="mapFit">🌍 Whole map</button><button id="mapCentre">◎ Recentre</button><button id="mapCity">🏙 City view</button><button id="mapResume" class="on">▶ Resume</button></div>`;
 const mq=s=>mapUI.querySelector(s),mapTags=new Map(),mapLine=mq('#mapLine line');
 const PLANE_D='M0-13 2-5 11 2 11 5 2 2 1.500 8 5 11 5 13 0 11.5-5 13-5 11-1.500 8-2 2-11 5-11 2-2-5Z',ARROW_D='M0-13 9 10 0 5-9 10Z';
@@ -6931,6 +7058,7 @@ mq('#mapCentre').onclick=()=>recentre();
 mq('#mapFit').onclick=()=>fitWorld();
 mq('#mapCity').onclick=()=>{closeMap();backToCity()};
 mq('#mapNorth').onclick=()=>{view.yaw=Math.PI};
+mq('#mapPlan').onclick=()=>{const d=mapDest,p=mode==='fly'&&flying?flying:actPlane();if(wmap)closeMap();loadPlanner(p,d)};
 mq('#mapClear').onclick=()=>{mapDest=null;mapSig='';paintMap()};
 let mapSig='';
 function paintMap(){
@@ -6958,7 +7086,7 @@ function paintMap(){
   const mpp=view.dist*2*Math.tan(.31)/innerHeight,len=[100,200,500,1000,2000,5000,10000,20000].filter(v=>v/mpp<=120).pop()||100;
   mq('#mapScale span').textContent=len<1000?len+' m':len/1000+' km';mq('#mapScale i').style.width=len/mpp+'px';
   /* the chosen destination and a straight line to it */
-  const d=destInfo(),card=mq('#mapCard');card.classList.toggle('hide',!d);let line=false;
+  const d=destInfo(),card=mq('#mapCard');mq('#mapPlan').classList.toggle('hide',!d||!city.av?.planes?.length||d.q.id!=='home'&&!AV.islands.some(i=>i.id===d.q.id));card.classList.toggle('hide',!d);let line=false;
   if(d){const sig=d.q.id+d.lines.join('|');if(sig!==mapSig){mapSig=sig;card.querySelector('b').textContent=d.q.name;card.querySelector('div').textContent=d.lines.join('\n')}
     const a=o&&screenOf(cam,o.x,6,o.z),b=screenOf(cam,d.q.x,6,d.q.z);if(a&&b){line=true;for(const[k,v]of[['x1',a[0]],['y1',a[1]],['x2',b[0]],['y2',b[1]]])mapLine.setAttribute(k,v.toFixed(1))}}
   mapLine.style.display=line?'':'none';
@@ -7641,7 +7769,7 @@ function showSettings(back){
   if(!title&&sandbox){el('div','Sandbox',p,'head');const sw=(label,k)=>btn(city[k]?'On':'Off',row(label),()=>{city[k]=!city[k];saveNow();again()},city[k]);sw('Instant construction and production','instant');sw('Require materials','mats');
     const F=city.free||(city.free=FREE_DEFAULTS()),set=(k,v)=>{F[k]=v;saveNow();hud();again()},fs=(label,k,on=F[k])=>{const x=btn(on?'On':'Off',row(label),()=>set(k,!F[k]),on);x.id='free_'+k};
     fs('Unlimited city funds','money');fs('Unlimited personal money','wallet');fs('All buildings and items unlocked','build');fs('All cars unlocked','cars');fs('All aircraft unlocked','planes');fs('All islands unlocked','islands');
-    fs('No aircraft damage','noDmg');fs('Economy running (taxes and upkeep)','econ');
+    fs('No aircraft damage','noDmg');fs('Ignore aircraft weight limits','noWeight');fs('Economy running (taxes and upkeep)','econ');
     {const c=row('Fuel');for(const[v,n]of[['normal','Normal'],['reduced','Reduced'],['unlimited','Unlimited']])btn(n,c,()=>{city.fuelMode=v;saveNow();again()},city.fuelMode===v)}
     {const c=row('People on the pavements');for(const[v,n]of[['off','Off'],['low','Low'],['normal','Normal'],['high','High']])btn(n,c,()=>{set('peds',v);if(typeof peds!=='undefined')peds.length=0},F.peds===v)}
     el('div','Cars never take damage. There is no weather yet; time of day is set under Time.',p,'note')}
@@ -7945,7 +8073,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='d83e3b5157',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='b2bda6001e',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
