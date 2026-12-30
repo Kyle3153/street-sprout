@@ -2398,9 +2398,12 @@ function sky(){
   const t=settings.time==='day'?.43:settings.time==='night'?.97:clock,a=(t-.25)*6.2832,h=Math.sin(a),
     day=smooth(clamp(h*2+.4,0,1)),dusk=smooth(clamp(1-Math.abs(h-.08)*2.8,0,1));
   const k=smooth(clamp(h*4+.5,0,1)),sunDir=norm(mix([-.4,.75,.35],[Math.cos(a)*.75,Math.max(.22,h*.95),.48],k));
-  return{night:1-day,sunDir,sunCol:mix(mix([.2,.27,.46],[.9,.8,.64],day),[1.05,.55,.25],dusk*.75),
+  const o={night:1-day,sunDir,sunCol:mix(mix([.2,.27,.46],[.9,.8,.64],day),[1.05,.55,.25],dusk*.75),
     amb:mix([.24,.3,.48],[.48,.56,.7],day),ground:mix([.17,.17,.24],[.46,.4,.32],day),
     skyCol:mix(mix([.09,.13,.25],[.78,.87,.94],day),[.99,.66,.45],dusk*.65),zenith:mix(mix([.015,.025,.09],[.3,.53,.86],day),[.32,.34,.62],dusk*.5),t};
+  /* cloud greys the sky and softens the sun */
+  const c=weather().cover;if(c){const grey=mix([.1,.12,.17],[.66,.7,.74],day);o.skyCol=mix(o.skyCol,grey,c*.7);o.zenith=mix(o.zenith,grey,c*.75);o.sunCol=o.sunCol.map(v=>v*(1-c*.45))}
+  return o;
 }
 function put(mesh,x,y,z,rot,s,c,pitch=0,roll=0,sx=0,sz=0){mesh.list.push(x,y,z,rot,s,c?c[0]:1,c?c[1]:1,c?c[2]:1,pitch,roll,sx,sz)}
 const used=new Set(),glassUsed=new Set();
@@ -2545,7 +2548,7 @@ window.__game={
 /* a new career holds the middle 4x4 blocks: 512 x 512 m */
 const HOMELAND=16,startLand=()=>Array.from({length:PN*PN},(_,i)=>{const a=i%PN-OFF/PS,b=(i/PN|0)-OFF/PS;return a>=0&&a<4&&b>=0&&b<4});
 /* sandbox freedoms: each can be switched off on its own to play that part by the normal rules */
-const FREE_DEFAULTS=()=>({money:true,wallet:true,build:true,cars:true,planes:true,islands:true,noDmg:false,noWeight:false,instantCharter:false,econ:false,peds:'normal'});
+const FREE_DEFAULTS=()=>({money:true,wallet:true,build:true,cars:true,planes:true,islands:true,noDmg:false,noWeight:false,instantCharter:false,calm:false,econ:false,peds:'normal'});
 const freeOpt=k=>sandbox&&(city.free?.[k]??FREE_DEFAULTS()[k]),freeCity=()=>freeOpt('money'),freeSelf=()=>freeOpt('wallet');
 const newCityState=(legacy)=>({v:1,curve:2,best:null,kept:[],lvlPaid:0,xp:legacy?CFG.levels[3]:0,inv:legacy?{lumber:6,concrete:4,fasteners:4}:{},capLv:0,b:{},land:startLand(),
   tut:{step:0,done:!!legacy,skipped:false,replay:false},fuelMode:'normal',trend:0,claimed:[],ledger:{in:{},out:{}},roadHigh:legacy?1024:0,legacy:!!legacy,instant:true,mats:false,made:0,upgrades:0,named:!!legacy,houseBuilt:0,collected:0,taxes:0});
@@ -5772,7 +5775,8 @@ const AV={
     engine:[['Tuned engine',.12,'+8% cruise speed and pull, +8% fuel burn']],
     eff:[['Lean-burn kit',.09,'-15% fuel burn']],
     cargo:[['Cargo pod',.1,'+20% cargo units']],
-    avio:[['Glide-path avionics',.05,'Landing guide with glide path and runway alignment']]},
+    avio:[['Glide-path avionics',.05,'Landing guide with glide path and runway alignment']],
+    ap:[['Autopilot',.08,'Holds heading and height, or flies to your map marker. You still take off and land.']]},
   /* destinations: add more here; everything else reads this table */
   islands:[{id:'cay',name:'Gull Bay',dist:10500,bearing:Math.PI,level:15,rx:300,rz:155,rw:460,surface:'paved',fuelPrice:9,homeFuel:6,repair:true,priceMul:1.15,payBase:30,payRate:.2,
     goods:['lumber','steel','sbeam','window','electronics','machinery','luxstone','rareplant','fasteners','beam']},
@@ -5865,7 +5869,7 @@ function offMapSolid(px,pz,r,above=0){
 }
 
 /* ---------- meshes ---------- */
-function windsock(m,x,z){m.cyl(x,0,z,.14,.1,5.5,8,0x9aa0a8,9);for(let i=0;i<5;i++)m.tube([x+i*.55,5.45-i*i*.03,z],[x+(i+1)*.55,5.45-(i+1)*(i+1)*.03,z],.42-i*.055,.36-i*.055,10,i%2?0xf4f1ea:0xf2772f)}
+function windsock(m,x,z){m.cyl(x,0,z,.14,.1,5.5,8,0x9aa0a8,9)} /* the sock itself turns with the wind: emitSock */
 function hangarShell(m,x,z,w,d,h,col){for(const s of[-1,1])m.box(x+s*(w/2-.3),0,z,.6,h*.65,d,col,0,TX.siding);m.box(x,0,z+d/2-.3,w,h*.65,.6,col,0,TX.siding);
   const n=10;for(let i=0;i<n;i++){const a=i/n*3.14159,b=(i+1)/n*3.14159,p=(t,zz)=>[x-Math.cos(t)*w/2,h*.65+Math.sin(t)*h*.35,zz];
     m.quad(p(a,z+d/2),p(b,z+d/2),p(b,z-d/2),p(a,z-d/2),0xb9c4cc,9);{const q=(t,zz)=>{const v=p(t,zz);v[1]-=.18;return v};m.quad(q(a,z-d/2),q(b,z-d/2),q(b,z+d/2),q(a,z+d/2),0x8a949c)}m.tri(p(a,z+d/2-.3),[x,h*.65,z+d/2-.3],p(b,z+d/2-.3),col);m.tri(p(a,z-d/2+.02),p(b,z-d/2+.02),[x,h*.65,z-d/2+.02],col)}
@@ -6064,7 +6068,7 @@ function standSpot(type){const f=portFrame();return f.at(AV.planes[type].stand,1
 function buyPlane(type){
   const d=AV.planes[type];if(!portOpen()||!planeOpen(type)||ownPlane(type))return false;
   if(!payOwn(d.price,'Aircraft')){toast('Not enough personal money');return false}
-  const s=standSpot(type),p={type,up:{tank:0,engine:0,eff:0,cargo:0,avio:0},paint:d.paint,x:s.x,z:s.z,h:s.h,y:0,v:0,g:0,th:0,ph:0,fuel:d.fuel,cond:100,cause:'',cargo:{}};
+  const s=standSpot(type),p={type,up:{tank:0,engine:0,eff:0,cargo:0,avio:0,ap:0},paint:d.paint,x:s.x,z:s.z,h:s.h,y:0,v:0,g:0,th:0,ph:0,fuel:d.fuel,cond:100,cause:'',cargo:{}};
   av().planes.push(p);av().active=av().planes.length-1;fxEvent('money');saveNow();hud();toast(d.short+' is waiting on the apron, fuelled');return true;
 }
 
@@ -6125,13 +6129,63 @@ function buyUpgrade(p,k){const c=upgradePrice(p,k);if(c===null)return false;if(!
 
 /* ---------- flight planning ---------- */
 function planTrip(p,d=islandById(av().dest)){
-  const km=d.dist/1000,L=legFigures(p,d.dist,Math.min(tankMax(p),p.fuel),cargoLb(p)),need=L.need,reserve=L.reserve;
+  const km=d.dist/1000,L=legFigures(p,d.dist,Math.min(tankMax(p),p.fuel),cargoLb(p)),reserve=L.reserve;let need=L.need;
   const cargo=Math.min(cargoMax(p),weightLimits()?Math.max(0,Math.floor((specA(p).mtow-grossLb(p,need+reserve,0))/10)):1e9);
   let room=cargo,worth=0,cost=0;
   for(const x of stock(d).filter(x=>x.qty>0&&!exclusive(x.k)).sort((a,b)=>b.price-a.price)){const n=Math.min(room,x.qty);room-=n;worth+=n*depotPrice(x.k);cost+=n*x.price}
   const fuelCost=Math.round(fuelPriceOf(specA(p),need*d.homeFuel+need*d.fuelPrice));
-  return{km,sec:L.sec,need,reserve,cargo,worth,cost,fuelCost,saving:worth-cost-fuelCost,enough:p.fuel>=need+reserve,possible:tankMax(p)>=need,roundTrip:p.fuel>=need*2+reserve};
+  const c=islandCentre(d),o=portFrame()||{x:0,z:0},tw=tailwind(c.x-o.x,c.z-o.z),v=cruiseMs(p),out=v/Math.max(15,v+tw),back=v/Math.max(15,v-tw);need*=Math.max(out,back);
+  return{km,sec:L.sec*out,tail:Math.round(tw/KT),need,reserve,cargo,worth,cost,fuelCost,saving:worth-cost-fuelCost,enough:p.fuel>=need+reserve,possible:tankMax(p)>=need,roundTrip:p.fuel>=need*2+reserve};
 }
+
+/* ===================== shared weather: the same for everyone, worked out from the clock so it can be forecast ===================== */
+const WX_SLOT=480000; /* eight minutes each */
+const WX_SKIES=[['Clear skies',0,0,20],['Scattered clouds',.25,0,20],['Overcast',.75,0,12],['Light rain',.9,1,6]];
+let WX_FORCE=null; /* tests set {sky, spd, dir} */
+const wxSeed=(n,k)=>{const v=Math.sin(n*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
+const weatherOff=()=>settings.weather===false||city&&freeOpt('calm');
+function wxSlot(n){
+  const a=wxSeed(n,1),sky=a<.42?0:a<.7?1:a<.88?2:3,b=wxSeed(n,2),spd=b<.45?wxSeed(n,3)*2:b<.85?3+wxSeed(n,3)*2.5:6+wxSeed(n,3)*2,
+    /* the wind swings slowly round, so runway directions stay useful for a while */
+    dir=((Math.sin(n*.37)*1.6+Math.sin(n*.11+2)*1.4+wxSeed(n,4)*.4+4)%6.2832);
+  return{sky,spd,dir};
+}
+function weatherAt(ms){
+  let w;if(WX_FORCE)w=WX_FORCE;else if(weatherOff())w={sky:0,spd:0,dir:0};
+  else{const n=Math.floor(ms/WX_SLOT),f=(ms%WX_SLOT)/WX_SLOT,a=wxSlot(n),b=wxSlot(n+1),k=clamp((f-.85)/.15,0,1);
+    let d=b.dir-a.dir;d=Math.atan2(Math.sin(d),Math.cos(d));w={sky:k>.5?b.sky:a.sky,spd:a.spd+(b.spd-a.spd)*k,dir:a.dir+d*k}}
+  const[name,cover,rain,vis]=WX_SKIES[w.sky],kt=Math.round(w.spd/KT);
+  /* dir is where the wind blows towards, as an angle like a heading */
+  return{name,cover,rain,vis,spd:w.spd,kt,dir:w.dir,x:Math.sin(w.dir)*w.spd,z:Math.cos(w.dir)*w.spd,strength:w.spd<2.5?'calm':w.spd<5.6?'moderate':'strong'};
+}
+const weather=()=>weatherAt(Date.now());
+/* compass bearing the wind comes FROM, matching the runway numbers */
+const windFrom=w=>{const d=Math.round(((-w.dir*57.2958)%360+360)%360/10)*10;return d||360};
+const windText=w=>w.spd<.6?'Calm':`${String(windFrom(w)).padStart(3,'0')}° at ${w.kt} kt (${w.strength})`;
+/* wind along a track towards (dx,dz): positive is a tailwind */
+const tailwind=(dx,dz,w=weather())=>{const l=Math.hypot(dx,dz)||1;return(w.x*dx+w.z*dz)/l};
+/* which way to use a runway that lies along x (turned by the airport): into the wind */
+function runwayInUse(turn=0,w=weather()){
+  const ax=Math.cos(turn*Math.PI/2),az=-Math.sin(turn*Math.PI/2),along=w.x*ax+w.z*az;
+  return{name:rwName(along>0?1:-1,turn),cross:Math.round(Math.abs(w.x*az-w.z*ax)/KT),head:Math.round(Math.abs(along)/KT)};
+}
+function forecast(){const out=[],now=Date.now();for(let i=0;i<3;i++){const t=i?(Math.floor(now/WX_SLOT)+i)*WX_SLOT:now;out.push({in:Math.ceil((t-now)/60000),...weatherAt(t)})}return out}
+function weatherMenu(back){
+  const box=avPanel('🌦️ Airport weather'),P=av().port,turn=P?P.rot:0;
+  if(weatherOff()&&!WX_FORCE)note(box,'Weather is turned off: skies stay clear and calm.');
+  for(const[i,w]of forecast().entries()){const c=el('div',undefined,box,'city');el('b',i?`In about ${w.in} min`:'Now',c);const r=runwayInUse(turn,w);
+    note(c,`${w.name} · visibility ${w.vis} km\nWind ${windText(w)}\nUse runway ${r.name} · headwind ${r.head} kt · crosswind ${r.cross} kt`)}
+  act(box,settings.weather===false?'Weather effects: off':'Weather effects: on',()=>{settings.weather=settings.weather===false;saveSettings();weatherMenu(back)},false,'bWxToggle');
+  if(back)act(box,'Back',back,false,'bWxBack');
+}
+/* ---------- what you see: windsocks and rain ---------- */
+const sockMesh=lazy(()=>{const m=new Model();for(let i=0;i<5;i++)m.tube([0,0,i*.55],[0,0,(i+1)*.55],.42-i*.055,.36-i*.055,10,i%2?0xf4f1ea:0xf2772f);return makeMesh(m.d)});
+function emitSock(x,y,z){const w=weather(),lift=clamp(w.spd/7,0,1),swing=w.spd>.5?Math.sin(time*3.1+x)*.06:0;
+  emit(sockMesh(),x,y,z,w.dir+swing,1,null,(1-lift)*1.25)}
+const rainEl=el('div',undefined,document.body);rainEl.id='rain';rainEl.className='hide';
+rainEl.style.cssText='position:fixed;inset:-80px 0 0 0;pointer-events:none;z-index:0;opacity:.35;background-image:repeating-linear-gradient(100deg,transparent 0 14px,rgba(210,225,240,.55) 14px 15px,transparent 15px 37px);animation:rainfall .35s linear infinite';
+{const s=el('style','@keyframes rainfall{from{transform:translate(0,0)}to{transform:translate(-14px,80px)}}#rain.hide{display:none}',document.head)}
+setInterval(()=>{const on=!title&&session&&mode!=='build'&&mode!=='home'&&weather().rain&&!(mode==='walk'&&(intIn||fieldRoomAt(me.x,me.z)||hooks.indoors()));rainEl.classList.toggle('hide',!on)},400);
 
 /* ===================== weight, fuel, cargo and range: figures, limits and the loading planner ===================== */
 /* game pounds. Full fuel leaves room for roughly 40, 50, 60 and 55% of the cargo, smallest aircraft first */
@@ -6475,6 +6529,7 @@ function airStep(p,c,env,dt){
     let g=(Math.abs(c.pitch)>.06?c.pitch*.22:clamp((env.thr-.6)*.22,-.085,0))+(env.trim||0)*.1;
     if(V<vs*1.18)g=Math.min(g,p.y<30&&env.thr>.6&&V>vs?.03:-.07); /* just after lift-off, keep climbing gently */
     if(p.y<12&&vel[1]<0&&c.pitch>-.3&&env.airborne>3)g=Math.max(g,-.016-p.y*.0042); /* a gentle flare */
+    if(env.gamma!==undefined)g=env.gamma; /* the autopilot asks for an exact climb */
     want=aoaFor((Math.cos(path)+(g-path)*Vr*1.1/G)/Math.max(.55,Math.cos(bank)));
   }else{
     /* neutral stick: trimmed for one g, so banking or rolling over loses height unless you hold it up */
@@ -6608,7 +6663,10 @@ function step(p,dt){
     return;
   }
   fc.air+=dt;fc.steer*=Math.exp(-dt*4);
-  const q=airStep(p,{pitch:fc.cp,roll:fc.cr,yaw:fc.cy},{type:p.type,vs,thr,thrust:F*thr,thrustTop,vtop,drag,flaps:fc.flapPos,level:settings.flyAssist,roll:s.roll,airborne:fc.air,mass:lf,trim:p.trim||0,adverse:!settings.autoRudder&&settings.flyAssist!=='full'},dt);
+  const ap=apControls(p,vs),wind=weather(),low=clamp(.35+p.y/30,.35,1),gust=wind.spd>5&&p.y>8?Math.sin(fc.air*2.7)*Math.sin(fc.air*1.3)*(wind.spd-5)*.05:0;
+  const q=airStep(p,ap?{pitch:0,roll:ap.roll,yaw:0}:{pitch:fc.cp,roll:clamp(fc.cr+gust,-1,1),yaw:fc.cy},{gamma:ap?.climb,type:p.type,vs,thr,thrust:F*thr,thrustTop,vtop,drag,flaps:fc.flapPos,level:ap?'full':settings.flyAssist,roll:s.roll,airborne:fc.air,mass:lf,trim:p.trim||0,adverse:!settings.autoRudder&&settings.flyAssist!=='full'},dt);
+  /* the air itself is moving: the wind carries the aircraft, less so close to the ground */
+  p.x+=wind.x*low*dt;p.z+=wind.z*low*dt;
   if(q.stalled&&!fc.stall&&fc.warned<=0){fc.warned=3;toast('⚠️ Stall: lower the nose and add power');sfx('land')}
   fc.warned-=dt;fc.stall=q.stalled;fc.load=q.n;
   const over=q.n-HANDLING[p.type].limit;
@@ -6707,6 +6765,8 @@ function avEmit(cam,near){
         if(sky().night>.3){const b=f.at(104,54);emit(beaconMesh(),b.x,20.6,b.z,time*2.6%6.283,1)}}}
     else{for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]])emit(scaffold(),f.at(a*170,b*40).x,0,f.at(a*170,b*40).z,f.r,1)}}
   if(topView()||city.av?.port||city.av?.planes.length)for(const d of AV.islands){const c=islandCentre(d);if(topView()&&near(c.x,c.z)>=3500)emit(isleMapMesh(d),c.x,0,c.z,0,clamp(view.dist/14000,1,2.2)); /* a little larger from very high up, so the shape still reads */else if(near(c.x,c.z)<7000){emit(isleMesh(d),c.x,0,c.z,0,1);emit(isleMesh(d).lamps,c.x,0,c.z,0,1);if(mode!=='build'&&near(c.x,c.z)<3000)emitPapi((x,z)=>({x:c.x+x,z:c.z+z}),0,-20,d.rw/2,18)}}
+  if(mode!=='build'){const f=portFrame();if(f&&portOpen()&&near(f.x,f.z)<600){const q=f.at(-150,8);emitSock(q.x,5.45,q.z)}
+    if(city.av?.port||city.av?.planes.length){const d=islandNear(cam.eye[0],cam.eye[2]),c=islandCentre(d);if(near(c.x,c.z)<900)emitSock(c.x-96,5.45,c.z-58)}}
   for(const p of city.av?.planes||[]){const d=near(p.x,p.z),mine=mode==='fly'&&p===flying;if(d>(topView()?4000:1500))continue;
     /* cabin doors open when you come up to a parked aircraft, and close when the engine is to be started */
     const parked_=p.y<=.01&&p.v<.3,open=parked_&&(mine?!fc.on:mode==='walk'&&Math.hypot(me.x-p.x,me.z-p.z)<6)?1:0;
@@ -6766,12 +6826,12 @@ for(const[id,k]of[['pNav','nav'],['pLand','land'],['pBeacon','beacon'],['pStrobe
 pBtn('pDials',()=>{settings.dialOverlay=settings.dialOverlay===false;saveSettings()});
 if(settings.autoRudder===undefined)settings.autoRudder=true;
 function paintPanel(){const p=flying;fPanelEl.classList.toggle('hide',!fc.panel||!p);fq('#fMore').classList.toggle('on',!!fc.panel);if(!p)return;
-  const t=Math.round((p.trim||0)*10),L=k=>fc.lights&&fc.lamps[k],sig=[t,!!p.park,settings.autoRudder,fc.lights,fc.cockpit,settings.dialOverlay,...Object.values(fc.lamps)].join();if(sig===fPanelSig)return;fPanelSig=sig;
+  const t=Math.round((p.trim||0)*10),L=k=>fc.lights&&fc.lamps[k],sig=[t,!!p.park,settings.autoRudder,fc.lights,fc.cockpit,settings.dialOverlay,...Object.values(fc.lamps),hasAp(p),fc.ap?.mode,fc.ap?.alt,fc.ap?.hdg].join();if(sig===fPanelSig)return;fPanelSig=sig;
   const set=(id,h,on)=>{const b=fq('#'+id);b.innerHTML=h;b.classList.toggle('on',!!on)};
   set('pTrimDn','▼<small>Trim down</small>');set('pTrim0',(t>0?'+':'')+t+'<small>Trim · reset</small>',t);set('pTrimUp','▲<small>Trim up</small>');
   set('pPark','🅿️<small>Park brake</small>',p.park);set('pRudder','🦶<small>Rudder help</small>',settings.autoRudder);
   set('pDials','🧭<small>Big dials</small>',settings.dialOverlay!==false);$('pDials').classList.toggle('hide',!fc.cockpit);
-  set('pNav','🔴<small>Nav lights</small>',L('nav'));set('pLand','🔦<small>Landing</small>',L('land'));set('pBeacon','🚨<small>Beacon</small>',L('beacon'));set('pStrobe','✨<small>Strobes</small>',L('strobe'))}
+  paintAp(p);set('pNav','🔴<small>Nav lights</small>',L('nav'));set('pLand','🔦<small>Landing</small>',L('land'));set('pBeacon','🚨<small>Beacon</small>',L('beacon'));set('pStrobe','✨<small>Strobes</small>',L('strobe'))}
 tapBtn('fExit',()=>exitPlane());
 tapBtn('fFlap',()=>{fc.flaps=(fc.flaps+1)%3});
 tapBtn('fGear',()=>{if(planeAt(flying)){toast('The gear stays down on the ground');return}fc.gearDown=!fc.gearDown});
@@ -6812,6 +6872,43 @@ function glideHint(p,dest){const f=portFrame(),home=dest.name==='Home'&&f;
   return`<div><small>GUIDE</small>${Math.abs(off)<12?'On path':off>0?'Too high ▼':'Too low ▲'} · ${Math.abs(side)<8?'lined up':Math.round(Math.abs(side))+' m off centre'}</div>`}
 let landT;
 function landNote(rating,fpm,dmg,why,p){const e=fq('#fLand');e.innerHTML=`<b>${rating}</b> · ${fpm} ft/min`+(dmg?`<br>-${dmg}% (${why.join(', ')}) · repair about $${repairCost(p)}`:'');e.classList.remove('hide');clearTimeout(landT);landT=setTimeout(()=>e.classList.add('hide'),5000)}
+
+/* ===================== basic autopilot: it flies the controls, you manage the fuel and do the landing ===================== */
+const hasAp=p=>!!p&&!!p.up.ap;
+function apOff(why){if(!fc.ap)return;fc.ap=null;fPanelSig='';if(why)toast('🛫 Autopilot off'+(why===true?'':': '+why));sfx('door')}
+function apOn(){
+  const p=flying;if(!p)return;if(!hasAp(p)){toast('Fit the autopilot in the maintenance hangar first');return}
+  if(planeAt(p)||p.y<30){toast('Autopilot works from 30 m up');return}
+  fc.ap={mode:'hdg',hdg:p.h,alt:Math.max(60,Math.round(p.y/10)*10)};fPanelSig='';toast('🛫 Autopilot on: holding heading and height');
+}
+const apDeg=h=>{const d=Math.round((((Math.PI-h)*57.2958)%360+360)%360);return String(d||360).padStart(3,'0')};
+/* the stick the autopilot would hold; called every physics step */
+function apControls(p,vs){
+  const A=fc.ap;if(!A)return null;
+  if(Math.max(Math.abs(fc.kp),Math.abs(fc.kr),Math.abs(fc.x),Math.abs(fc.y),Math.abs(mouseStick.x),Math.abs(mouseStick.y))>.35){apOff('you took the controls');return null}
+  let hdg=A.hdg;
+  if(A.mode==='nav'){const t=destination(p),dx=t.x-p.x,dz=t.z-p.z,track=Math.atan2(dx,dz),w=weather(),
+    cross=w.x*Math.cos(track)-w.z*Math.sin(track); /* point a little into the wind */
+    hdg=track-Math.asin(clamp(cross/Math.max(20,p.v),-.4,.4));
+    if(Math.hypot(dx,dz)<1500){A.mode='hdg';A.hdg=p.h;fPanelSig='';toast('🛬 Arriving at '+t.name+': switch off and land when ready');hdg=p.h}}
+  const err=Math.atan2(Math.sin(hdg-p.h),Math.cos(hdg-p.h));
+  let climb=clamp((A.alt-p.y)*.004,-.07,.075);if(p.v<vs*1.3)climb=Math.min(climb,-.02);
+  return{roll:clamp(-err*1.6,-.55,.55),pitch:0,climb};
+}
+pBtn('pAp',()=>fc.ap?apOff(true):apOn());
+pBtn('pApNav',()=>{if(!fc.ap)apOn();if(fc.ap){fc.ap.mode=fc.ap.mode==='nav'?'hdg':'nav';if(fc.ap.mode==='hdg')fc.ap.hdg=flying.h;fPanelSig='';toast(fc.ap.mode==='nav'?'Tracking to '+destination(flying).name:'Holding heading '+apDeg(fc.ap.hdg))}});
+for(const[id,d]of[['pHdgDn',1],['pHdgUp',-1]])pBtn(id,()=>{if(fc.ap){fc.ap.mode='hdg';fc.ap.hdg+=d*.1745;fPanelSig=''}});
+for(const[id,d]of[['pAltDn',-25],['pAltUp',25]])pBtn(id,()=>{if(fc.ap){fc.ap.alt=clamp(fc.ap.alt+d,30,900);fPanelSig=''}});
+function paintAp(p){
+  const A=fc.ap,set=(id,h,on,show=true)=>{const b=fq('#'+id);b.innerHTML=h;b.classList.toggle('on',!!on);b.classList.toggle('hide',!show)},has=hasAp(p);
+  set('pAp','🤖<small>Autopilot</small>',A,has);set('pApNav','🧭<small>'+(A?.mode==='nav'?'To marker':'Heading')+'</small>',A?.mode==='nav',has);
+  set('pHdgDn','↺<small>Hdg −10</small>',false,!!A);set('pHdgUp','↻<small>Hdg +10</small>',false,!!A);
+  set('pAltDn','⤓<small>'+(A?A.alt+' m':'')+' −</small>',false,!!A);set('pAltUp','⤒<small>'+(A?A.alt+' m':'')+' +</small>',false,!!A);
+}
+/* the status line across the top while it is flying */
+const apEl=el('div',undefined,flyUI,'abs chip hide');apEl.id='fAp';apEl.style.cssText='left:50%;top:92px;transform:translateX(-50%);white-space:nowrap';
+setInterval(()=>{const A=fc.ap;if(A&&(mode!=='fly'||!flying||planeAt(flying)))apOff(mode==='fly'?'on the ground':'');
+  apEl.classList.toggle('hide',!fc.ap||mode!=='fly');if(fc.ap)apEl.textContent=`🤖 AP · ${fc.ap.mode==='nav'?'to '+destination(flying).name:'HDG '+apDeg(fc.ap.hdg)} · ALT ${fc.ap.alt} m`},300);
 
 /* ===================== cockpit instruments: six dials that show what the aircraft is really doing ===================== */
 const dashCv=el('canvas',undefined,flyUI,'abs hide');dashCv.id='fDash';dashCv.setAttribute('aria-label','Flight instruments');
@@ -6996,12 +7093,12 @@ function hangarMenu(p){
   if(p.cond<100){act(box,'Repair to 100% · '+avCash(repairCost(p)),()=>confirmBuy('Repair to 100% for '+avCash(repairCost(p))+'?'+(!freeSelf()&&wallet<repairCost(p)?' What you cannot pay goes on account and comes out of delivery pay.':''),()=>repair(p,100),()=>hangarMenu(p)),true,'bRepair')
     if(p.cond<AV.dmg.minor)act(box,'Patch to 90% · '+avCash(repairCost(p,90)),()=>confirmBuy('Patch to 90% for '+avCash(repairCost(p,90))+'?',()=>repair(p,90),()=>hangarMenu(p)),false,'bPatch')}
   el('b','Upgrades',box);
-  const names={tank:'Fuel tanks',engine:'Engine',eff:'Fuel efficiency',cargo:'Cargo hold',avio:'Avionics'};
+  const names={ap:'Autopilot',tank:'Fuel tanks',engine:'Engine',eff:'Fuel efficiency',cargo:'Cargo hold',avio:'Avionics'};
   const figures=q=>`tank ${tankMax(q).toFixed(0)} gal · ${Math.round(cruiseMs(q)/KT)} kt · burn ${(burnRate(q)*60).toFixed(1)} gal/min · hold ${cargoMax(q)} · range ${(tankMax(q)/burnRate(q)*cruiseMs(q)/1000).toFixed(0)} km · full-tank weight ${Math.round(loadFactor({...q,fuel:tankMax(q)})*100)}%`;
   for(const k of Object.keys(AV.upgrades)){const c=el('div',undefined,box,'city'),next=AV.upgrades[k][p.up[k]];
     el('b',names[k]+': '+(next?next[0]:AV.upgrades[k][p.up[k]-1][0]+' ✓'),c);
     if(!next)continue;const q={...p,up:{...p.up,[k]:p.up[k]+1}},price=upgradePrice(p,k);
-    note(c,next[2]);if(k!=='avio')note(c,'Now: '+figures(p)+'\nAfter: '+figures(q));
+    note(c,next[2]);if(k!=='avio'&&k!=='ap')note(c,'Now: '+figures(p)+'\nAfter: '+figures(q));
     const b=act(c,'Fit for '+avCash(price),()=>confirmBuy('Fit '+next[0].toLowerCase()+' for '+avCash(price)+'?',()=>buyUpgrade(p,k),()=>hangarMenu(p)),false,null,!freeSelf()&&wallet<price);b.dataset.up=k}
   el('b','Paint',box);const row=el('div',undefined,box,'line');
   PAINTS.forEach(([a,c],i)=>{const b=act(row,'',()=>{if(i===p.paint&&!p.look)return;if(!payOwn(freeSelf()?0:400,'Paint')){toast('A repaint costs $400');return}p.paint=i;delete p.look;saveNow();hud();hangarMenu(p)},p.paint===i&&!p.look);b.className+=' swatch';b.dataset.paint=i;b.setAttribute('aria-label','Paint '+(i+1));
@@ -7047,6 +7144,7 @@ function unloadMenu(p){
 }
 function planner(){
   const box=avPanel('🗺️ Flight planner'),p=actPlane();
+  {const w=weather(),r=runwayInUse(av().port?.rot||0,w);note(box,`${w.name} · wind ${windText(w)} · runway ${r.name}`);act(box,'🌦️ Forecast',()=>weatherMenu(planner),false,'bPlanWx')}
   if(p){const kmLeft=p.fuel/burnRate(p)*cruiseMs(p)/1000/1.1;note(box,`${specA(p).short}: condition ${Math.round(p.cond)}% · fuel ${p.fuel.toFixed(1)} gal (about ${kmLeft.toFixed(0)} km) · hold ${cargoCount(p)}/${cargoMax(p)}`);
     if(p.cond<AV.dmg.grounded)note(box,'⚠️ Too damaged to take off. Repair it first.','note warnText');else if(p.cond<AV.dmg.minor)note(box,'Damaged: repair soon.','note warnText')}
   for(const d of AV.islands){const c=el('div',undefined,box,'city');el('b',`${islandLocked(d)?'🔒 ':''}${d.name} · ${(d.dist/1000).toFixed(1)} km · ${d.rw} m ${d.surface} runway`,c);
@@ -7055,7 +7153,7 @@ function planner(){
     if(!p){note(c,'Buy an aircraft at the dealership first.');continue}
     act(c,'⚖️ Load and plan this trip',()=>loadPlanner(p,d.id),false,'lp_'+d.id+'_open');
     const t=planTrip(p,d),m=s=>Math.floor(s/60)+':'+String(Math.round(s%60)%60).padStart(2,'0');
-    note(c,`About ${m(t.sec)} each way · fuel each way ${t.need.toFixed(1)} gal + ${t.reserve.toFixed(1)} gal reserve · round trip ${(t.need*2+t.reserve).toFixed(1)} gal\nFuel at ${d.name}: ${avCash(d.fuelPrice)} a gallon (home ${avCash(d.homeFuel)})\nCargo room ${t.cargo} units`);
+    note(c,`${t.tail?(t.tail>0?"Tailwind":"Headwind")+" "+Math.abs(t.tail)+" kt going out · ":""}About ${m(t.sec)} out · fuel each way ${t.need.toFixed(1)} gal + ${t.reserve.toFixed(1)} gal reserve · round trip ${(t.need*2+t.reserve).toFixed(1)} gal\nFuel at ${d.name}: ${avCash(d.fuelPrice)} a gallon (home ${avCash(d.homeFuel)})\nCargo room ${t.cargo} units`);
     note(c,`A full load costs ${avCash(t.cost)} there and ${avCash(t.worth)} at the Trade Depot · fuel about ${avCash(t.fuelCost)} · you save about ${t.saving<0?'-':''}${avCash(Math.abs(t.saving))}`);
     if(!t.possible)note(c,'⚠️ This aircraft does not have the range for this trip.','note warnText');
     else if(!t.enough)note(c,'⚠️ Not enough fuel aboard. Refuel before you leave.','note warnText');
@@ -7068,6 +7166,7 @@ function airportMenu(){
   if(!portOpen()){note(box,'Under construction: '+Math.ceil((P.end-Date.now())/1000)+' s left.');return}
   note(box,'Drive in, park, and walk to the dealership, pumps, hangar, terminal or cargo pad.');
   act(box,'🗺️ Flight planner and island stock',planner,false,'bPlanner');
+  act(box,'🌦️ Weather and wind',()=>weatherMenu(airportMenu),false,'bWeather');
   act(box,'📦 Supplies: depot, charters and contracts',()=>supplyMenu(),false,'bSupply');
   const p=planeHere(atHome);if(p&&cargoCount(p))act(box,'📦 Unload cargo',()=>unloadMenu(p),true,'bUnloadMenu');
   el('b','City projects using island goods (optional)',box);
@@ -8277,7 +8376,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='7902683166',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='b3c89bde80',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
