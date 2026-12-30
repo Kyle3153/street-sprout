@@ -75,6 +75,7 @@ body.wmap #mapScale,#mapScale{display:block}
 body:not(.wmap) #mapBar{bottom:auto;top:160px}body:not(.wmap) #mapScale{left:42%}body.wmap #savechip{display:none}body:not(.wmap) #mapCard{top:232px}
 body.wmap #play,body.wmap .fly,body.wmap #carPins,body.wmap #stats{display:none!important}
 .wbar{margin:4px 0}.wbar>div{display:flex;justify-content:space-between;gap:8px}.wbar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}.wbar u{display:block;height:100%;text-decoration:none}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:6px}.views>*{margin:0;min-width:0}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -644,6 +645,10 @@ const CFG={
     fire:{name:'Fire station',cat:'Services',level:5,price:1200,upkeep:8,radius:8,from:60,serves:900},
     police:{name:'Police station',cat:'Services',level:7,price:1500,upkeep:10,radius:9,from:100,serves:1100},
     clinic:{name:'Clinic',cat:'Services',level:9,price:2200,upkeep:14,radius:10,from:150,serves:800}},
+  /* road types: price per tile, how much traffic they carry, speed of traffic, upkeep per tile a minute */
+  roads:{dirtroad:{name:'Dirt road',level:1,price:0,cap:.5,speed:.6,upkeep:0},
+    avenue:{name:'Tree-lined avenue',level:6,price:60,cap:2,speed:1.2,upkeep:.2},
+    highway:{name:'Highway',level:12,price:180,cap:3.5,speed:1.7,upkeep:.5}},
   parks:{park:{name:'Park',level:2,price:150,radius:4,v:2},fountain:{name:'Fountain plaza',level:7,price:300,radius:4,v:0},gazebo:{name:'Gazebo garden',level:7,price:250,radius:4,v:1},
     clocktower:{name:'Town clock tower',level:12,price:2500,radius:6,v:0,landmark:true},spire:{name:'Skyline spire',level:20,price:9000,radius:8,v:0,landmark:true},
     playground:{name:'Playground',level:3,price:120,radius:3,v:0},cgarden:{name:'Community garden',level:4,price:160,radius:3,v:0},
@@ -926,7 +931,7 @@ function park(v,hi){const m=new Model();m.seed=701+v*5;
   if(hi){m.flowers(-4.6,1.8,3,.8,16,[0xf25f7a,0xffd23f,0xffffff]);m.flowers(4.6,-1.8,3,.8,16,[0x9d7ad8,0xff9a4d,0xffffff]);for(const x of[-7.3,7.3])for(const z of[-2.6,2.6])m.bush(x,z,.6,.15)}
   return m}
 /* ---------- roads ---------- mask: 1 +x, 2 -x, 4 +z, 8 -z */
-function road(mask,v,hi,bare){const m=new Model();m.seed=900+mask*3+v;
+function road(mask,v,hi,bare,kind){if(kind&&ROADS[kind])return ROADS[kind](mask,hi,bare);const m=new Model();m.seed=900+mask*3+v;
   const A=0x52575f,W=0xece9de,Y=0xeab83a,WALK=0xbfbab0,CURB=0xd5d1c8,G=0x6fa04a;
   const arm=[mask&1,mask&2,mask&4,mask&8].map(Boolean),DIR=[[1,0],[-1,0],[0,1],[0,-1]];
   m.box(0,0,0,7,.1,7,A,0,TX.asphalt);
@@ -1970,7 +1975,7 @@ const built=(f,asset)=>{const own=asset&&ASSETS[asset],hi=own?{d:own.d,solids:f(
 const lazy=make=>{const c={};return(...k)=>c[k]||(c[k]=make(...k))};
 const M={house:Array.from({length:12},(_,v)=>built(h=>house(v,h))),shop:[0,1,2,3,4,5].map(v=>built(h=>shop(v,h))),
   factory:[0,1,2,3].map(v=>built(h=>factory(v,h))),park:[0,1,2].map(v=>built(h=>park(v,h)))};
-const roadMesh=lazy((mask,v,bare)=>built(h=>road(mask,v,h,bare)));
+const roadMesh=lazy((mask,v,bare,kind)=>built(h=>road(mask,v,h,bare,kind)));
 const vehicle=lazy((type,rim,far)=>{const c=carModel(type,!far,rim);if(ASSETS['car_'+type]){c.body=ASSETS['car_'+type];c.glass=new Model()}return{body:makeMesh(c.body.d),glass:makeMesh(c.glass.d)}});
 const folk=lazy((look,pose,far)=>makeMesh(avatarData(npcLook(look),pose,far?-1:0)));
 const land=makeMesh(terrain(HALF).d);
@@ -2039,7 +2044,7 @@ function rebuild(){
     let mesh,rot=0;
     let mask;if(t==='road'){mask=DIRS.reduce((a,[p,q],k)=>a|(at(x+p,z+q)==='road')<<k,0);
       /* no kerbside trees across a forecourt or car park entrance */
-      mesh=roadMesh(mask,(x+z)%2,DIRS.some(([p,q])=>at(x+p,z+q)==='shop'&&['gas','dealer','parking'].includes(recAt((z+q)*N+x+p)?.k))?1:0)}
+      mesh=roadMesh(mask,(x+z)%2,DIRS.some(([p,q])=>at(x+p,z+q)==='shop'&&['gas','dealer','parking'].includes(recAt((z+q)*N+x+p)?.k))?1:0,CFG.roads[city.b[i]?.k]?city.b[i].k:'')}
     else{mesh=meshFor(i,v);const d=[[0,1],[1,0],[0,-1],[-1,0]].findIndex(([p,q])=>at(x+p,z+q)==='road');rot=(city.b[i]?.rot??Math.max(0,d))*Math.PI/2}
     const c=Math.round(Math.cos(rot)),n=Math.round(Math.sin(rot));
     blocks.set(i,mesh[0].solids.map(([a,b,d,e,h])=>{const X=[c*a+n*b,c*d+n*e],Z=[-n*a+c*b,-n*d+c*e];return[Math.min(...X)+wx(x),Math.min(...Z)+wx(z),Math.max(...X)+wx(x),Math.max(...Z)+wx(z),h]}));
@@ -2606,7 +2611,9 @@ function fixCity(c,legacy){
   out.av=fixAv(c.av);
   return out;
 }
-const defOf=k=>Object.prototype.hasOwnProperty.call(CFG.homes,k)?CFG.homes[k]:CFG.shops[k]||CFG.makers[k]||CFG.civic[k]||CFG.parks[k]||(k==='store'?{name:'Commercial building',jobs:4}:k==='plant'?{name:'Factory',jobs:10}:null);
+const isRoad=t=>t==='road'||Object.prototype.hasOwnProperty.call(CFG.roads,t);
+const roadKind=i=>CFG.roads[city.b[i]?.k]?city.b[i].k:'road';
+const defOf=k=>Object.prototype.hasOwnProperty.call(CFG.homes,k)?CFG.homes[k]:Object.prototype.hasOwnProperty.call(CFG.roads,k)?CFG.roads[k]:CFG.shops[k]||CFG.makers[k]||CFG.civic[k]||CFG.parks[k]||(k==='store'?{name:'Commercial building',jobs:4}:k==='plant'?{name:'Factory',jobs:10}:null);
 const catOf=k=>CFG.homes[k]?'house':CFG.shops[k]||k==='store'?'shop':CFG.makers[k]||k==='plant'?'factory':CFG.civic[k]?'civic':'park';
 /* buildings from before this update have no record: treat them as finished */
 const IMPLIED={house:'starter',shop:'store',factory:'plant',park:'park'};
@@ -2682,16 +2689,19 @@ function coverMap(parks,shopAt,svc,fac){
 /* running totals over the map, so any square can be added up in four lookups */
 let areaLoad=null,areaRoad=null;
 function areaSums(crowd){
-  const M1=N+1;if(!areaLoad||areaLoad.length!==M1*M1){areaLoad=new Float64Array(M1*M1);areaRoad=new Int32Array(M1*M1)}
-  for(let z=0;z<N;z++){let load=0,road=0;for(let x=0;x<N;x++){load+=crowd[z*N+x];road+=grid[z*N+x]==='road'?1:0;const k=(z+1)*M1+x+1;areaLoad[k]=areaLoad[k-M1]+load;areaRoad[k]=areaRoad[k-M1]+road}}
+  const M1=N+1;if(!areaLoad||areaLoad.length!==M1*M1){areaLoad=new Float64Array(M1*M1);areaRoad=new Float64Array(M1*M1)}
+  for(let z=0;z<N;z++){let load=0,road=0;for(let x=0;x<N;x++){load+=crowd[z*N+x];road+=grid[z*N+x]==='road'?CFG.roads[city.b[z*N+x]?.k]?.cap||1:0;const k=(z+1)*M1+x+1;areaLoad[k]=areaLoad[k-M1]+load;areaRoad[k]=areaRoad[k-M1]+road}}
 }
 const areaOf=(s,x,z,r)=>{const M1=N+1,a=Math.max(0,x-r),b=Math.max(0,z-r),c=Math.min(N,x+r+1),d=Math.min(N,z+r+1);return s[d*M1+c]-s[b*M1+c]-s[d*M1+a]+s[b*M1+a]};
+/* how full the streets round a tile are: 0 empty, 1 jammed (the same sum happiness uses) */
+const trafficAt=(x,z)=>{cityInfo();const load=areaOf(areaLoad,x,z,4);return load<=60?load/240:clamp(load/(Math.max(4,areaOf(areaRoad,x,z,4))*12)-.8,0,1)*.75+.25};
 const homeRec_=i=>city.b[i]||(city.b[i]={k:IMPLIED[grid[i]]});
 function cityInfo(){
   if(sum)return sum;
   const H=CFG.happy,homes=[],parks=[],fac=[],shopAt=[],svc={},roads=grid.reduce((a,t)=>a+(t==='road'),0);let jobs=0,shops=0,makers=0,stations=0,nParks=0,upkeep=0,capacity={power:0,water:0,sewage:0,garbage:0},use=0,shopJobs=0,trade=0,utilCost=0,parkCost=0;const serves={};
   linkRoads();
-  grid.forEach((t,i)=>{if(!t||t==='road'||t==='lot'||t==='air')return;const r=recAt(i);if(!r)return;const x=i%N,z=i/N|0,d=defOf(r.k),on=t==='park'||connected(x,z);
+  let roadCost=0;
+  grid.forEach((t,i)=>{if(t==='road'){roadCost+=CFG.roads[city.b[i]?.k]?.upkeep||0;return}if(!t||t==='road'||t==='lot'||t==='air')return;const r=recAt(i);if(!r)return;const x=i%N,z=i/N|0,d=defOf(r.k),on=t==='park'||connected(x,z);
     if(r.fresh)return;
     if(CFG.homes[r.k]){homes.push({i,x,z,d,r,on});return}
     if(!on)return;
@@ -2711,6 +2721,7 @@ function cityInfo(){
   let pop=0,weight=0,happySum=0,capSum=0,capHap=0;
   /* people and workplaces per tile, so crowding is quick to add up in big cities */
   const crowd=new Float32Array(N*N);for(const h of homes)crowd[h.i]+=h.res;for(const[a,b,j]of shopAt)crowd[b*N+a]+=j*2;
+  upkeep+=roadCost=Math.round(roadCost);
   const C=coverMap(parks,shopAt,svc,fac);areaSums(crowd);
   /* a service that covers more people than it can serve does less for each of them */
   const reach={};for(const k of['fire','police','clinic','school']){const covered=homes.reduce((a,h)=>a+(C[h.i]&COVER[k]?h.res:0),0);reach[k]=covered>(serves[k]||0)?Math.max(.3,(serves[k]||0)/covered):1}
@@ -2744,7 +2755,7 @@ function cityInfo(){
     /* what the city is asking for, from -1 (plenty) to 1 (badly wanted) */
     want={res:clamp((jobs-pop*.6)/Math.max(12,pop*.6)+(happy-60)/80,-1,1),com:clamp((pop*.35-shopJobs)/Math.max(8,pop*.35),-1,1),ind:clamp((pop*.6-jobs-4)/Math.max(12,pop*.6),-1,1)};
   const gross=(CFG.baseGrant+(sandbox?0:perk('grant')+airGrant()))+tax+commerce+industry,expenses=Math.min(upkeep,Math.max(0,gross-10)),net=gross-expenses;
-  return sum={homes,by:new Map(homes.map(h=>[h.i,h])),pop:pop+own_,potential,capPop,jobs,happy,shops,makers,parks:nParks,roads,capacity,demand,short,needs,upkeep,expenses,tax,commerce,gross,income:net,unemployment,svc,parkList:parks,fac,industry,fit,want,reach,costs:{util:utilCost,park:parkCost,service:upkeep-utilCost-parkCost}};
+  return sum={homes,by:new Map(homes.map(h=>[h.i,h])),pop:pop+own_,potential,capPop,jobs,happy,shops,makers,parks:nParks,roads,capacity,demand,short,needs,upkeep,expenses,tax,commerce,gross,income:net,unemployment,svc,parkList:parks,fac,industry,fit,want,reach,costs:{util:utilCost,park:parkCost,road:roadCost,service:upkeep-utilCost-parkCost-roadCost}};
 }
 const airGrant=()=>city.av?.projects?.tech?40:0;
 const rateFor=h=>CFG.migrate.find(([from])=>h>=from)[1];
@@ -2887,15 +2898,18 @@ function cellBlock(x,z){
   if(x<0||z<0||x>=N||z>=N)return'Outside the map';const i=z*N+x,t=grid[i];
   if(tool==='erase'){if(!t)return'Nothing here';if(t==='air')return'Remove the airport from its own menu';if(t==='lot')return'Your home is sold from the Home menu';if(entryRoad(i))return'The road into town stays';if(!owned(x,z))return'Not your land';
     const r=city.b[i];if(r?.q?.length)return'Collect its products first';return null}
-  if(!owned(x,z))return'Buy this land first';if(t)return'Something is already here';
+  if(!owned(x,z))return'Buy this land first';
+  if(t==='road'&&CFG.roads[tool])return roadKind(i)===tool?'Already this kind of road':unlocked(CFG.roads[tool])?null:'Unlocks at city level '+CFG.roads[tool].level;
+  if(t)return'Something is already here';
+  if(CFG.roads[tool]&&!unlocked(CFG.roads[tool]))return'Unlocks at city level '+CFG.roads[tool].level;
   const mine=reservedBy(x,z);if(mine&&+mine[0]!==i)return'Saved for your own house';
   if(tool==='starter'&&wantsOwn()&&!mineLot(x,z))return'Your house needs a 2×2 space beside a road';
-  const c=tool==='road'?null:catOf(tool);if(c&&c!=='park'&&!connected(x,z))return'Needs a connected road beside it';
+  const c=isRoad(tool)?null:catOf(tool);if(c&&c!=='park'&&!connected(x,z))return'Needs a connected road beside it';
   return null;
 }
 function plan(a,b){
-  const cells=[],info=toolInfo(tool),single=tool!=='road'&&tool!=='erase'&&!['starter','trees','flowers','park'].includes(tool)||tool==='starter'&&wantsOwn();
-  if(tool==='road'){const h=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]),corner=h?[b[0],a[1]]:[a[0],b[1]];
+  const cells=[],info=toolInfo(tool),single=!isRoad(tool)&&tool!=='erase'&&!['starter','trees','flowers','park'].includes(tool)||tool==='starter'&&wantsOwn();
+  if(isRoad(tool)){const h=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]),corner=h?[b[0],a[1]]:[a[0],b[1]];
     for(const[p,q]of[[a,corner],[corner,b]]){const n=Math.max(Math.abs(q[0]-p[0]),Math.abs(q[1]-p[1]));for(let i=0;i<=n;i++){const x=p[0]+Math.sign(q[0]-p[0])*i,z=p[1]+Math.sign(q[1]-p[1])*i;if(!cells.some(c=>c[0]===x&&c[1]===z))cells.push([x,z])}}}
   else if(single)cells.push(b);
   else for(let x=Math.min(a[0],b[0]);x<=Math.max(a[0],b[0]);x++)for(let z=Math.min(a[1],b[1]);z<=Math.max(a[1],b[1]);z++)cells.push([x,z]);
@@ -2914,13 +2928,13 @@ function cutOff(cells){
 function confirmBar(){
   const show=!!pending&&mode==='build';$('confirm').classList.toggle('hide',!show);if(!show)return;
   const p=pending,bad=p.list.length-p.good,d=p.info;
-  let t=!p.good?p.why||'Nothing to do here':!p.afford?'Not enough money: $'+p.cost:(p.cost?'$'+p.cost:'Free')+' · '+p.good+(p.good>1?' tiles':' tile')+(tool==='road'&&p.good>1?' · '+p.good*T+' m':'')+(bad?' · '+bad+' skipped':'');
+  let t=!p.good?p.why||'Nothing to do here':!p.afford?'Not enough money: $'+p.cost:(p.cost?'$'+p.cost:'Free')+' · '+p.good+(p.good>1?' tiles':' tile')+(isRoad(tool)&&p.good>1?' · '+p.good*T+' m':'')+(bad?' · '+bad+' skipped':'');
   if(p.good&&d.need&&needsMats())t+=' · then deliver '+Object.entries(d.need).map(([g,n])=>n+' '+CFG.goods[g][0].toLowerCase()).join(', ');
-  else if(p.good&&tool!=='road'&&tool!=='erase'&&d.cat!=='park')t+=' · ✅ road access';
+  else if(p.good&&!isRoad(tool)&&tool!=='erase'&&d.cat!=='park')t+=' · ✅ road access';
   if(p.good&&tool==='erase'&&p.list.some(c=>c.ok&&valuable(c.z*N+c.x)))t=p.sure?'Demolish valuable buildings? Tap again':'⚠️ Includes valuable buildings';
   if(p.good&&tool==='erase'){const n=cutOff(p.list);if(n)t=`⚠️ ${n} building${n>1?'s':''} will lose road access`}
   $('cost').textContent=t;$('bYes').disabled=!p.good||!p.afford;$('bYes').textContent=tool==='erase'?'✓ Clear':'✓ Build';
-  $('bRot').classList.toggle('hide',tool==='road'||tool==='erase'||d.cat==='park');
+  $('bRot').classList.toggle('hide',isRoad(tool)||tool==='erase'||d.cat==='park');
 }
 const snapRec=i=>city.b[i]?JSON.stringify(city.b[i]):null;
 function change(e,back){
@@ -2937,7 +2951,7 @@ function commit(){
   if(!pending||!pending.good||!pending.afford)return;
   if(tool==='erase'&&!pending.sure&&pending.list.some(c=>c.ok&&valuable(c.z*N+c.x))){pending.sure=true;confirmBar();return}
   const refund={},cells=pending.list.filter(c=>c.ok).map(c=>{const i=c.z*N+c.x,before=grid[i],recBefore=snapRec(i);let after='',rec=null;
-    if(tool==='road')after='road';
+    if(isRoad(tool)){after='road';if(CFG.roads[tool])rec={k:tool}}
     else if(tool==='erase'){const r=city.b[i];if(r?.site)for(const[g,n]of Object.entries(r.site.got))if(n)refund[g]=(refund[g]||0)+n}
     else{const d=defOf(tool);after=catOf(tool);rec={k:tool};if(toolRot!=null)rec.rot=toolRot;
       if(tool==='starter'&&wantsOwn())rec.mine=mineLot(c.x,c.z);
@@ -2948,10 +2962,10 @@ function commit(){
   for(const c of cells){grid[c.i]=c.after;if(c.recAfter)city.b[c.i]=JSON.parse(c.recAfter);else delete city.b[c.i]}
   for(const[g,n]of Object.entries(refund))city.inv[g]=(city.inv[g]||0)+n;
   if(!freeCity())money-=e.paid;
-  if(e.paid){const k=CFG.makers[what]?'Manufacturing':CFG.civic[what]?'Utilities and services':CFG.parks[what]?'Parks and landscaping':CFG.shops[what]?'Commercial':'Residential plots';city.ledger.out[k]=(city.ledger.out[k]||0)+e.paid}
-  if(!sandbox){if(what==='road'){const n=grid.reduce((a,t)=>a+(t==='road'),0);if(n>city.roadHigh){const top=CFG.xp.road;addXp(Math.min(top,n)-Math.min(top,city.roadHigh));city.roadHigh=n}}
+  if(e.paid){const k=CFG.roads[what]?'Roads':CFG.makers[what]?'Manufacturing':CFG.civic[what]?'Utilities and services':CFG.parks[what]?'Parks and landscaping':CFG.shops[what]?'Commercial':'Residential plots';city.ledger.out[k]=(city.ledger.out[k]||0)+e.paid}
+  if(!sandbox){if(isRoad(what)){const n=grid.reduce((a,t)=>a+(t==='road'),0);if(n>city.roadHigh){const top=CFG.xp.road;addXp(Math.min(top,n)-Math.min(top,city.roadHigh));city.roadHigh=n}}
     else{const kind=CFG.civic[what]?CFG.xp.civic:CFG.makers[what]?CFG.xp.maker:CFG.parks[what]&&!CFG.parks[what].deco?CFG.xp.park:0;if(kind&&isNew(what))addXp(kind)}}
-  if(what!=='road'&&what!=='erase')for(const c of cells)celebrate(c.i,'');
+  if(!isRoad(what)&&what!=='erase')for(const c of cells)celebrate(c.i,'');
   undo.push(e);if(undo.length>60)undo.shift();redo=[];pending=null;fxEvent('place');cityChanged(true);histButtons();confirmBar();
 }
 function histButtons(){$('bUndo').disabled=!undo.length;$('bRedo').disabled=!redo.length}
@@ -3001,13 +3015,13 @@ function cityHud(){
 }
 
 /* ---- tool drawer by category ---- */
-const CATS=[['roads','🛣️','Roads',['road','erase']],['res','🏠','Residential',Object.keys(CFG.homes).filter(k=>CFG.homes[k].place)],['mfg','🏭','Manufacturing',Object.keys(CFG.makers)],['com','🏬','Commercial',Object.keys(CFG.shops)],
+const CATS=[['roads','🛣️','Roads',['road','dirtroad','avenue','highway','erase']],['res','🏠','Residential',Object.keys(CFG.homes).filter(k=>CFG.homes[k].place)],['mfg','🏭','Manufacturing',Object.keys(CFG.makers)],['com','🏬','Commercial',Object.keys(CFG.shops)],
   ['util','⚡','Utilities',['power','wind','bigpower','water','treatment','sewage','garbage']],['svc','🚒','Services',['fire','police','clinic','hospital','school','highschool']],['park','🌳','Parks',['park','playground','cgarden','sports','plaza','recreation','fountain','gazebo','clocktower','spire']],['deco','🌼','Decor',['trees','flowers']],['land','🗺️','Land',[]],['air','✈️','Aviation',[]]];
-const TOOL_ICON={parking:'🅿️',clocktower:'🕰️',spire:'🗼',road:'🛣️',erase:'🧨',starter:'🏠',brick:'🧱',duplex:'🏘️',aptS:'🏢',lowrise:'🏙️',lumber:'🪵',concrete:'🏗️',metal:'⚙️',supply:'🪟',furniture:'🪑',grocery:'🛒',coffee:'☕',restaurant:'🍽️',clothing:'👕',hardware:'🔨',gas:'⛽',dealer:'🚘',mall:'🛍️',convenience:'🏪',supermarket:'🥫',office:'🏢',hotel:'🏨',wind:'🌬️',bigpower:'🏭',treatment:'🚿',school:'🏫',highschool:'🎓',hospital:'🏥',playground:'🛝',cgarden:'🥕',sports:'⚽',plaza:'⛲',recreation:'🏊',power:'⚡',water:'💧',sewage:'🚰',garbage:'♻️',fire:'🚒',police:'🚓',clinic:'🏥',park:'🌳',fountain:'⛲',gazebo:'⛺',trees:'🌲',flowers:'🌷'};
+const TOOL_ICON={parking:'🅿️',clocktower:'🕰️',spire:'🗼',road:'🛣️',dirtroad:'🟫',avenue:'🌳',highway:'🛤️',erase:'🧨',starter:'🏠',brick:'🧱',duplex:'🏘️',aptS:'🏢',lowrise:'🏙️',lumber:'🪵',concrete:'🏗️',metal:'⚙️',supply:'🪟',furniture:'🪑',grocery:'🛒',coffee:'☕',restaurant:'🍽️',clothing:'👕',hardware:'🔨',gas:'⛽',dealer:'🚘',mall:'🛍️',convenience:'🏪',supermarket:'🥫',office:'🏢',hotel:'🏨',wind:'🌬️',bigpower:'🏭',treatment:'🚿',school:'🏫',highschool:'🎓',hospital:'🏥',playground:'🛝',cgarden:'🥕',sports:'⚽',plaza:'⛲',recreation:'🏊',power:'⚡',water:'💧',sewage:'🚰',garbage:'♻️',fire:'🚒',police:'🚓',clinic:'🏥',park:'🌳',fountain:'⛲',gazebo:'⛺',trees:'🌲',flowers:'🌷'};
 const drawer=$('drawer');let cat='roads';
 const catRow=el('div',undefined,drawer);catRow.id='cats';const toolRow=el('div',undefined,drawer);toolRow.id='tools';
 function setTool(k){tool=tool===k?null:k;pending=null;toolRot=null;confirmBar();drawDrawer();
-  if(tool){const d=toolInfo(tool);toast(tool==='road'?'Drag to lay road. It is free.':tool==='erase'?'Drag over what to remove.':(d.price?'$'+d.price+' · ':'')+'Tap a spot'+(d.cat==='park'?'.':' beside a road.'))}}
+  if(tool){const d=toolInfo(tool);toast(isRoad(tool)?'Drag to lay '+(d.name||'road').toLowerCase()+'. '+(d.price?'$'+d.price+' a tile; it also upgrades existing streets.':'It is free.'):tool==='erase'?'Drag over what to remove.':(d.price?'$'+d.price+' · ':'')+'Tap a spot'+(d.cat==='park'?'.':' beside a road.'))}}
 function drawDrawer(){
   catRow.textContent='';toolRow.textContent='';catRow.classList.toggle('hide',!!tool);
   for(const[id,icon,name]of CATS){const b=btn(icon,catRow,()=>{cat=id;if(tool){tool=null;pending=null;confirmBar()}drawDrawer();if(id==='land')openPanel({type:'land'});if(id==='air')startPlacing()},cat===id);b.dataset.cat=id;b.setAttribute('aria-label',name);el('small',name,b)}
@@ -3100,13 +3114,15 @@ function drawPanel(){
     const p=CFG.capPrices[city.capLv];if(p!==undefined)btn('⬆ Store '+CFG.capStep+' more'+(freeCity()?'':' · $'+p),sheet,()=>{buyStorage();panelSig='';drawPanel()}).id='bCap';
   }else if(panel.type==='happy'){title_.textContent='Happiness';happinessPanel(note);
     btn(layer==='happy'?'Hide colours on the map':'🎨 Colour homes on the map',sheet,()=>{layer=layer==='happy'?'':'happy';paintLayer();panelSig='';drawPanel()}).id='bHappyLayer';
+  }else if(panel.type==='layers'){title_.textContent='City views';note(LKEY[layer]);const g=el('div',undefined,sheet,'views');
+    for(const k of LAYERS)btn(k?LNAME[k]:'Off',g,()=>{layer=k;paintLayer();closePanel()},layer===k).dataset.layer=k||'off';
   }else if(panel.type==='city'){
     const l=level(),b=CFG.levels[l];title_.textContent=(session?session.name:'City')+' · Level '+l;
     note(b?`${city.xp} / ${b} XP to level ${l+1}`:`${city.xp} XP · top level`);btn('🏆 Progression and unlocks',sheet,()=>openProgress()).id='bProg';const u=unlocksAt(l+1);if(u.length)note('Next unlocks: '+u.join(', '));
     note('Demand');const bars=el('div',undefined,sheet,'demand');bars.id='demand';
     for(const[k,name,col]of[['res','🏠 Homes','#4caf50'],['com','🏬 Shops','#2f8fe0'],['ind','🏭 Jobs','#e0a02e']]){const v=s.want[k],row=el('div',undefined,bars,'wbar'),t=el('div',undefined,row);el('span',name,t);el('b',v>.45?'Badly wanted':v>.1?'Wanted':v>-.25?'Balanced':'Plenty',t);const b=el('i',undefined,row),f=el('u',undefined,b);f.style.width=Math.round((v+1)*50)+'%';f.style.background=col}
     note('Budget, per minute');el('p',`Homes $${s.tax} · shops $${s.commerce} · industry $${s.industry} · grants $${s.gross-s.tax-s.commerce-s.industry}`,sheet,'goal');
-    el('p',`Utilities −$${s.costs.util} · services −$${s.costs.service} · parks −$${s.costs.park} → net $${s.income}. Mayor’s salary $${salaryPerMinute()}.`,sheet,'goal');
+    el('p',`Utilities −$${s.costs.util} · services −$${s.costs.service} · parks −$${s.costs.park} · roads −$${s.costs.road} → net $${s.income}. Mayor’s salary $${salaryPerMinute()}.`,sheet,'goal');
     {const row=el('div',undefined,sheet,'line'),set=d=>{if(mpv)return;city.taxRate=clamp(Math.round(((city.taxRate||1)+d)*20)/20,.6,1.4);cityChanged();panelSig='';drawPanel()};
       btn('−',row,()=>set(-.05)).id='bTaxDn';el('b','Tax '+Math.round((city.taxRate||1)*100)+'%',row).id='taxNow';btn('+',row,()=>set(.05)).id='bTaxUp'}
     btn('😀 Happiness and residents',sheet,()=>openPanel({type:'happy'})).id='bHappy';
@@ -3151,33 +3167,37 @@ function placeMarks(){
 }
 
 /* ---- coverage overlays, unowned land and the placement preview ---- */
-let layer='';const LAYERS=['','happy','park','fire','police','clinic','utility','pollution'],LNAME={'':'Layers',happy:'Happiness',park:'Parks',fire:'Fire',police:'Police',clinic:'Health',utility:'Power & water',pollution:'Pollution'};
+let layer='';const LAYERS=['','happy','density','park','fire','police','clinic','school','utility','waste','traffic','value','pollution'],LNAME={'':'Layers',happy:'Happiness',density:'Population',park:'Parks',fire:'Fire',police:'Police',clinic:'Health',school:'Schools',utility:'Power & water',waste:'Waste & sewage',traffic:'Traffic',value:'Land value',pollution:'Pollution'};
+const LKEY={'':'Turn a view on to see how the city is doing.',happy:'Green happy, yellow content, orange uneasy, red unhappy.',density:'Darker blue means more residents.',park:'Blue area is in reach of a park. Red homes are not.',fire:'Blue area is covered. Red homes are not.',police:'Blue area is covered. Red homes are not.',clinic:'Blue area is covered. Red homes are not.',school:'Blue area is covered. Red homes are not.',utility:'Red homes are short of power or water.',waste:'Red homes are short of sewage treatment or recycling.',traffic:'Roads: green flowing, yellow busy, red jammed.',value:'Green homes stand on valuable land, red on poor land.',pollution:'Brown is smoke from industry.'};
 const bLayer=el('button','',$('hud').firstElementChild.querySelector('.build'),'abs');bLayer.id='bLayer';
-function paintLayer(){bLayer.textContent='👁 '+LNAME[layer];bLayer.classList.toggle('on',!!layer);if(layer)toast({happy:'Green homes are happy, yellow content, orange uneasy, red unhappy.',utility:'Red homes are short of power or water.',pollution:'Brown ground is polluted by industry.'}[layer]||'Green homes are covered, red ones are not.')}
+function paintLayer(){bLayer.textContent='👁 '+LNAME[layer];bLayer.classList.toggle('on',!!layer);if(layer)toast(LKEY[layer])}
 const bMap=el('button','🗺 Whole map',bLayer.parentElement,'abs');bMap.id='bMap';let mapFrom=null;
 bMap.onclick=()=>{
   if(view.dist>1500&&mapFrom){Object.assign(view,mapFrom);mapFrom=null;bMap.textContent='🗺 Whole map'}
   else{mapFrom={...view};fitWorld();bMap.textContent='↩ Back to town';closePanel()}};
-bLayer.onclick=()=>{layer=LAYERS[(LAYERS.indexOf(layer)+1)%LAYERS.length];paintLayer()};paintLayer();
+bLayer.onclick=()=>openPanel({type:'layers'});paintLayer();
 function wash(u,cells,rgba,y=.35){if(!cells.length)return;for(const[x,z]of cells)put(tile,wx(x),y-.5,wx(z),0,1);upload(tile);gl.uniform4f(u.ghost,...rgba);gl.enable(gl.BLEND);gl.depthMask(false);drawMesh(tile);gl.depthMask(true);gl.disable(gl.BLEND)}
 function cityOverlay(u){
   if(mode!=='build'||title)return;
   if(!sandbox){const k=PS*T/(T*.94);let n=0; /* one dim slab per unbought block */
     for(let j=0;j<PN;j++)for(let i=0;i<PN;i++)if(!city.land[j*PN+i]){put(tile,(i+.5)*PS*T-HALF,-.2,(j+.5)*PS*T-HALF,0,1,null,0,0,k,k);n++}
     if(n){upload(tile);gl.uniform4f(u.ghost,.05,.08,.15,.36);gl.enable(gl.BLEND);gl.depthMask(false);drawMesh(tile);gl.depthMask(true);gl.disable(gl.BLEND)}}
-  const d=tool&&tool!=='road'&&tool!=='erase'?defOf(tool):null,view_=d?.radius?(CFG.parks[tool]?'park':d.gives||tool):layer;if(!view_)return;
+  const d=tool&&!isRoad(tool)&&tool!=='erase'?defOf(tool):null,view_=d?.radius?(CFG.parks[tool]?'park':d.gives||tool):layer;if(!view_)return;
   const s=cityInfo(),good=[],bad=[];
   if(view_==='happy'){happyLayer(u);return}
+  if(view_==='density'){const b=[[],[],[]];for(const h of s.homes)b[h.res<12?0:h.res<60?1:2].push([h.x,h.z]);b.forEach((c,n)=>wash(u,c,[[.55,.75,1,.5],[.25,.5,.95,.6],[.08,.2,.7,.7]][n]));return}
+  if(view_==='value'){const b=[[],[],[]];for(const h of s.homes)b[h.value>1.03?0:h.value>=.97?1:2].push([h.x,h.z]);b.forEach((c,n)=>wash(u,c,[[.2,.85,.35,.55],[.95,.85,.2,.55],[.93,.2,.15,.65]][n]));return}
+  if(view_==='traffic'){const b=[[],[],[]];grid.forEach((t,i)=>{if(t!=='road')return;const x=i%N,z=i/N|0,l=trafficAt(x,z);b[l<.35?0:l<.7?1:2].push([x,z])});b.forEach((c,n)=>wash(u,c,[[.2,.85,.35,.6],[.95,.85,.2,.65],[.93,.2,.15,.75]][n],.5));return}
   if(view_==='pollution'){const cells=[];for(const[x,z]of s.fac)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)cells.push([x+a,z+b]);wash(u,cells,[.55,.35,.1,.35]);return}
-  if(view_!=='utility'){const list=view_==='park'?s.parkList:s.svc[view_]||[],cells=[],seen=new Set();
+  if(view_!=='utility'&&view_!=='waste'){const list=view_==='park'?s.parkList:s.svc[view_]||[],cells=[],seen=new Set();
     const add=(cx,cz,r)=>{for(let x=cx-r;x<=cx+r;x++)for(let z=cz-r;z<=cz+r;z++)if(Math.hypot(x-cx,z-cz)<=r&&x>=0&&z>=0&&x<N&&z<N&&!seen.has(z*N+x)){seen.add(z*N+x);cells.push([x,z])}};
     for(const[x,z,r]of list)add(x,z,r);if(d?.radius&&pending)for(const c of pending.list)if(c.ok)add(c.x,c.z,d.radius);wash(u,cells,[.2,.6,1,.22])}
-  for(const h of s.homes){const miss=view_==='utility'?h.miss.includes('power')||h.miss.includes('water'):!(view_==='park'?s.parkList:s.svc[view_]||[]).some(([a,b,r])=>Math.hypot(a-h.x,b-h.z)<=r);(miss?bad:good).push([h.x,h.z])}
+  for(const h of s.homes){const miss=view_==='utility'?h.miss.includes('power')||h.miss.includes('water'):view_==='waste'?h.miss.includes('sewage')||h.miss.includes('garbage'):!(view_==='park'?s.parkList:s.svc[view_]||[]).some(([a,b,r])=>Math.hypot(a-h.x,b-h.z)<=r);(miss?bad:good).push([h.x,h.z])}
   wash(u,good,[.2,.85,.3,.5],.5);wash(u,bad,[.95,.2,.15,.5],.5);
 }
 /* see-through model of what is about to be built */
 function placementPreview(u){
-  if(!tool||tool==='road'||tool==='erase')return;
+  if(!tool||isRoad(tool)||tool==='erase')return;
   const d=CFG.parks[tool];let mesh;
   if(CFG.homes[tool])mesh=tool==='starter'?M.house[0]:homeMesh(tool,0);else if(CFG.shops[tool])mesh=shopMesh(tool);else if(CFG.makers[tool])mesh=makerMesh(tool);else if(CFG.parks[tool]?.landmark)mesh=landmarkMesh(tool);else if(CFG.civic[tool])mesh=civicMesh(tool);else mesh=d.deco?decoMesh(tool):M.park[d.v];
   for(const ok of[true,false])for(const c of pending.list){if(c.ok!==ok)continue;const side=[[0,1],[1,0],[0,-1],[-1,0]].findIndex(([a,b])=>at(c.x+a,c.z+b)==='road');
@@ -3191,7 +3211,7 @@ const homeRec=r=>CFG.homes[r.k];
 const toolSel=(c,k)=>['#drawer:not(.closed) [data-k="'+k+'"]','#drawer:not(.closed) [data-cat="'+c+'"]','#fab'];
 const STEPS=[
   {text:'Welcome! First, name your city.',done:()=>city.named,name:true},
-  {text:'Drag out a road from the end of the town road. Roads are free.',done:()=>roadCells()>12,sel:()=>['#bYes',...(tool==='road'?[]:toolSel('roads','road'))]},
+  {text:'Drag out a road from the end of the town road. Roads are free.',done:()=>roadCells()>12,sel:()=>['#bYes',...(isRoad(tool)?[]:toolSel('roads','road'))]},
   {text:'Build a lumber mill beside your road. Your first one is free.',done:()=>anyRec(r=>r.k==='lumber'),sel:()=>['#bYes',...(tool==='lumber'?[]:toolSel('mfg','lumber'))]},
   {text:'Tap the mill and make 2 framing lumber.',done:()=>city.made>=2||Object.values(city.b).reduce((a,r)=>a+(r.q?.filter(j=>j.p==='lumber').length||0),0)>=2,sel:()=>['[data-good="lumber"]'],at:()=>firstI(r=>r.k==='lumber')},
   {text:'Wait a moment, then collect your lumber.',done:()=>city.collected>=2,sel:()=>['#bCollect'],at:()=>firstI(r=>r.k==='lumber')},
@@ -3322,7 +3342,7 @@ function choose(from,here){
 const extend=a=>{while(a.route.length<5)a.route.push(choose(a.route[a.route.length-2],a.route[a.route.length-1]))};
 /* how fast this stretch of road should be driven */
 let limits=new Map();
-function limitAt(c){const k=c[1]*N+c[0];let v=limits.get(k);if(v===undefined){const near=DIRS.map(([a,b])=>at(c[0]+a,c[1]+b)); /* busier streets by shops and industry */v=(near.includes('house')||near.includes('lot')||near.includes('park')?CFG.npcMph.home:CFG.npcMph.road)/MPS;limits.set(k,v)}return v}
+function limitAt(c){const k=c[1]*N+c[0];let v=limits.get(k);if(v===undefined){const near=DIRS.map(([a,b])=>at(c[0]+a,c[1]+b)); /* busier streets by shops and industry */v=(near.includes('house')||near.includes('lot')||near.includes('park')?CFG.npcMph.home:CFG.npcMph.road)/MPS;limits.set(k,v)}return v*(CFG.roads[city.b[k]?.k]?.speed||1)}
 
 /* ---- parking: driveways, little car parks on empty corners by shops and parks, roadside bays ---- */
 const hashAt=(x,z)=>((x*73856093)^(z*19349663)^((x+z)*83492791))>>>0;
@@ -7182,6 +7202,26 @@ MORE.plaza=(m,hi)=>{pad(m,0xc9c2b4,TX.paver);for(const r of[5,3.4])m.torus([0,.1
   for(const[x,z]of[[-6,-6],[6,-6],[-6,6],[6,6]]){m.tree(x,z,.9,0,hi);m.box(x,.14,z,1.6,.4,1.6,0x8d8578,0,TX.stone)}m.bench(0,-5.6,0);m.bench(0,5.6,3.1416);m.bench(-5.6,0,1.5708);m.bench(5.6,0,-1.5708)};
 const moreModel=(k,hi)=>{const m=new Model();m.seed=1200+k.length*7;MORE[k](m,hi);return m};
 const moreMesh=lazy(k=>built(h=>moreModel(k,h),'more_'+k));
+/* road types share the street's shape so lanes and junctions line up */
+const roadArms=mask=>[[1,0],[-1,0],[0,1],[0,-1]].map(([x,z],i)=>[x,z,!!(mask>>i&1)]);
+function roadBase(m,mask,surf,tex,edge,edgeTex){m.box(0,0,0,7,.1,7,surf,0,tex);
+  for(const[x,z,on]of roadArms(mask)){if(on)m.box(x*5.75,0,z*5.75,x?4.5:7,.1,z?4.5:7,surf,0,tex);else m.box(x*5.75,0,z*5.75,x?4.5:7,.12,z?4.5:7,edge,0,edgeTex)}
+  for(const sx of[-1,1])for(const sz of[-1,1])m.box(sx*5.75,0,sz*5.75,4.5,.12,4.5,edge,0,edgeTex)}
+const ROADS={
+  dirtroad(mask,hi){const m=new Model();m.seed=1400+mask;roadBase(m,mask,0xa8865c,TX.dirt,0x6fa04a,TX.grass);
+    for(const[x,z,on]of roadArms(mask))if(on)for(const o of[-1.7,1.7])m.box(x*4+(z?o:0),.1,z*4+(x?o:0),x?8:.55,.006,z?8:.55,0x8a6c48,0,TX.dirt);
+    if(hi)for(const[a,b]of[[6.4,6.4],[-6.6,-6.2]])m.bush(a,b,.5,.1,true);return m},
+  avenue(mask,hi,bare){const m=new Model();m.seed=1500+mask;roadBase(m,mask,0x474c53,TX.asphalt,0xc4beb2,TX.paver);const n=roadArms(mask).filter(a=>a[2]).length;
+    for(const[x,z,on]of roadArms(mask)){if(!on)continue;
+      for(const o of[-3.3,3.3])m.box(x*4+(z?o:0),.1,z*4+(x?o:0),x?8:.14,.008,z?8:.14,0xece9de);
+      if(n<3){m.box(x*4.2,.1,z*4.2,x?7.6:.9,.2,z?7.6:.9,0xd5d1c8,0,TX.concrete);m.box(x*4.2,.3,z*4.2,x?7.4:.66,.06,z?7.4:.66,0x5f9a40,0,TX.grass);m.bush(x*3,z*3,.36,.34,hi);if(hi)m.bush(x*6,z*6,.36,.34,true)}
+      else for(let k=-2;k<=2;k++)m.box(x*5+(z?k*1.3:0),.1,z*5+(x?k*1.3:0),x?1.8:.6,.008,z?1.8:.6,0xece9de)}
+    if(!bare)for(const[sx,sz]of[[-1,-1],[1,1]])m.tree(sx*6.2,sz*6.2,1,sx>0?0:3,hi);for(const[sx,sz]of[[-1,1],[1,-1]]){if(hi)m.lamp(sx*5.2,sz*5.2,-sx*.7,-sz*.7);else m.box(sx*5.2,0,sz*5.2,.16,7,.16,0x2c333b,9)}return m},
+  highway(mask,hi){const m=new Model();m.seed=1600+mask;roadBase(m,mask,0x3b3f45,TX.asphalt,0x8d8a84,TX.gravel);const n=roadArms(mask).filter(a=>a[2]).length;
+    for(const[x,z,on]of roadArms(mask)){if(on){for(const o of[-3.4,3.4])m.box(x*4+(z?o:0),.1,z*4+(x?o:0),x?8:.16,.008,z?8:.16,0xece9de);
+          if(n<3){m.box(x*4.2,.1,z*4.2,x?7.6:.35,.75,z?7.6:.35,0xc9c6bd,0,TX.concrete);for(const o of[-4.6,4.6])m.box(x*5.75+(z?o:0),.1,z*5.75+(x?o:0),x?4.5:.18,.7,z?4.5:.18,0xaeb4ba,9)}}
+      else m.box(x*3.7,.1,z*3.7,x?.18:7,.7,z?.18:7,0xaeb4ba,9)}
+    return m}};
 
 /* ===================== cockpit instruments: six dials that show what the aircraft is really doing ===================== */
 const dashCv=el('canvas',undefined,flyUI,'abs hide');dashCv.id='fDash';dashCv.setAttribute('aria-label','Flight instruments');
@@ -8657,7 +8697,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='12dc0c859c',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='b4722ef413',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
