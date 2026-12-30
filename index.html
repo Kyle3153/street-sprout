@@ -6459,7 +6459,9 @@ setInterval(supplyTick,1000);
 /* name, city level needed, pay factor, lb a unit, what is in the crates */
 const JOB_TYPES={mail:['Mail',1,1,10,'sacks of mail'],freight:['Freight',1,1,10,'crates of shop stock'],build:['Construction materials',15,1.1,14,'pallets of building materials'],
   urgent:['Urgent supplies',15,1.35,9,'urgent medical crates'],indus:['Industrial equipment',17,1.3,16,'crates of machine parts'],elec:['Electronics',18,1.35,7,'boxes of electronics'],
-  luxury:['Luxury goods',20,1.65,8,'cases of luxury goods'],back:['Return cargo',15,1.15,11,'crates bound for your city'],collect:['Supply collection',17,2.1,10,'crates of special supplies']};
+  luxury:['Luxury goods',20,1.65,8,'cases of luxury goods'],pax:['Passengers',16,3.4,180,'passengers'],back:['Return cargo',15,1.15,11,'crates bound for your city'],collect:['Supply collection',17,2.1,10,'crates of special supplies']};
+/* passenger seats besides the pilot */
+const PAX_SEATS={solo:3,sparrow:3,duo:5,atlas:8};
 const jobTick=()=>Math.floor(Date.now()/AV.stockEvery);
 const placeName=id=>id==='home'?'your city':islandById(id).name;
 const openTypes=()=>Object.keys(JOB_TYPES).filter(k=>k!=='back'&&k!=='collect'&&level()>=JOB_TYPES[k][1]);
@@ -6468,7 +6470,7 @@ function jobOffers(p){
   const places_=planDests(),from=places_.find(q=>q.id===here),open=openTypes(),out=[];if(!open.length)return out;
   const others=places_.filter(q=>q.id!==here&&(!q.isle||!islandLocked(q.isle)));
   const offer=(type,i,a,b,collect)=>{
-    const km=Math.hypot(b.x-a.x,b.z-a.z)/1000,[name,,mul,lbEach,what]=JOB_TYPES[type],units=Math.max(2,Math.round(cargoMax(p)*[.5,.7,.9][(t+i*2)%3]*(lbEach>12?.7:1)));
+    const km=Math.hypot(b.x-a.x,b.z-a.z)/1000,[name,,mul,lbEach,what]=JOB_TYPES[type],units=type==='pax'?Math.min(cargoMax(p),Math.max(2,(PAX_SEATS[p.type]||3)-(t+i)%2)):Math.max(2,Math.round(cargoMax(p)*[.5,.7,.9][(t+i*2)%3]*(lbEach>12?.7:1)));
     const id=t+':'+a.id+':'+b.id+(collect?':c':'');
     if(!A.taken.q.includes(id))out.push({id,type,from:a.id,to:b.id,name,what,units,lb:units*lbEach,km,pay:Math.round(units*(2.6*km+10)*mul*tierPay()),collect:!!collect});
   };
@@ -7133,6 +7135,39 @@ function npcStep(n,f,dt){
     if(b.tag==='final'&&runwayBusy()){n.k=P.findIndex(p=>p.tag==='down')-5;toast('📻 Visiting pilot: going around')} /* circle again */
     if(n.k>=P.length-1){n.path=null;n.wait=45+n.i*30;n.onRunway=false}}
 }
+/* your chartered cargo planes: they leave when you order and come back before the delivery lands.
+   Purely something to watch; the delivery itself is still timed by supplyTick. */
+const cargoFlights=new Map();
+const cargoSecs=P=>P.reduce((t,b,i)=>i?t+Math.hypot(b.x-P[i-1].x,b.z-P[i-1].z,b.y-P[i-1].y)/Math.max(2,(b.v+P[i-1].v)/2):0,0);
+function cargoPath(dir,sx,leg){
+  const P=npcPath(dir).map(p=>p.x===-70?{...p,x:sx}:p);
+  return leg==='out'?P.slice(0,P.findIndex((p,i)=>i>8&&p.y>=75)+1):P.slice(P.findIndex(p=>p.tag==='down')-1)}
+function cargoStep(c,o,f,dt){
+  const left=(o.end-Date.now())/1000;
+  if(!c.leg){c.leg=left>c.backSecs+15?'out':'back';c.path=cargoPath(c.dir,c.sx,c.leg);c.k=0;c.u=0;
+    if(c.leg==='out'&&Date.now()-o.start>60000)c.leg='away'}
+  if((c.leg==='out'||c.leg==='away')&&left<=c.backSecs+15){c.leg='back';c.path=cargoPath(c.dir,c.sx,'back');c.k=0;c.u=0}
+  if(c.leg==='away'||c.leg==='parked')return;
+  const P=c.path,a=P[c.k],b=P[c.k+1],len=Math.hypot(b.x-a.x,b.z-a.z,b.y-a.y)||1;
+  if(a.tag==='hold'&&c.u===0&&runwayBusy())return;
+  const v=a.v+(b.v-a.v)*c.u,q=Math.min(1,c.u+v*dt/len),x=a.x+(b.x-a.x)*q,z=a.z+(b.z-a.z)*q,y=a.y+(b.y-a.y)*q,at=f.at(x,z);
+  if(y<3&&npcBlocked(at.x,at.z))return;
+  const th=Math.atan2(b.x-a.x,b.z-a.z)+f.r,turn=Math.atan2(Math.sin(th-c.h),Math.cos(th-c.h));
+  c.h=c.h===null?th:c.h+turn*Math.min(1,dt*(y>2?1.6:4));c.roll=y>12?clamp(turn*.8,-.45,.45):0;c.pitch=clamp(Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z))*1.4,-.09,.14);
+  c.x=x;c.z=z;c.y=y;c.u=q;
+  if(q>=1){c.k++;c.u=0;
+    if(b.tag==='final'&&runwayBusy()){c.k=Math.max(0,P.findIndex(p=>p.tag==='down')-1)}
+    if(c.k>=P.length-1)c.leg=c.leg==='out'?'away':'parked'}
+}
+function cargoEmit(f,dt,near){
+  const list=(city.av?.orders||[]).slice(0,2);
+  for(const id of[...cargoFlights.keys()])if(!list.some(o=>o.id===id))cargoFlights.delete(id);
+  list.forEach((o,i)=>{let c=cargoFlights.get(o.id);
+    if(!c){const w=weather(),dir=w.spd>1&&(w.x*f.c-w.z*f.s)<0?-1:1,sx=[-12,22][i];c={dir,sx,h:null,x:sx,z:8,y:0,pitch:0,roll:0,leg:null,backSecs:cargoSecs(cargoPath(dir,sx,'back'))};cargoFlights.set(o.id,c)}
+    cargoStep(c,o,f,dt);if(c.leg==='away'||c.h===null&&c.leg!=='parked')return;
+    const at=f.at(c.x,c.z),move=c.leg!=='parked';
+    emitPlane(o.type,3,at.x,c.y,at.z,c.h??f.r+Math.PI,{gear:1,pitch:c.pitch,roll:c.roll,spin:move?time*40:0,on:move,rpm:move?1:0,pilot:move,door:move?0:1},near(at.x,at.z))});
+}
 const rampTruck=lazy(()=>{const m=new Model();fuelBowser(m,0,0);return makeMesh(m.d)});
 let truckS=0,npcT=0,truckAt={x:-90,z:31,h:0};
 const TRUCK_LOOP=[[-92,29],[56,29],[56,33],[-92,33]];
@@ -7149,7 +7184,9 @@ function tierEmit(cam,near){
   const n=tier();if(n>=2){const t=tierMesh(n);emit(t.mesh,f.x,0,f.z,f.r,1);if(t.mesh.lamps)emit(t.mesh.lamps,f.x,0,f.z,f.r,1);put(t.glass,f.x,0,f.z,f.r,1);glassUsed.add(t.glass)}
   if(mode!=='build')emitHangar(f);
   const dt=paused?0:clamp(time-npcT,0,.1);npcT=time;
-  if(!airTraffic()||mode==='build'){return}
+  if(mode==='build')return;
+  if(!mpv)cargoEmit(f,dt,near);
+  if(!airTraffic())return;
   while(npcs.length<airTraffic())npcs.push(newNpc(npcs.length));npcs.length=airTraffic();
   truckStep(f,dt);emit(rampTruck(),truckAt.x,0,truckAt.z,truckAt.h,1);
   for(const p of npcs){npcStep(p,f,dt);const at=f.at(p.x,p.z),h=p.path?p.h:f.r+Math.PI;
@@ -7229,7 +7266,7 @@ MORE.recreation=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);flat(m,0,-3,13,4.6,7,0x2f8f83,
 MORE.plaza=(m,hi)=>{pad(m,0xc9c2b4,TX.paver);for(const r of[5,3.4])m.torus([0,.17,0],1,r,.14,32,5,0xa8907a,0);
   m.cyl(0,.14,0,2,2,.6,24,0xd9d4c8,0,TX.stone);m.cyl(0,.74,0,1.7,1.7,.03,24,0x4fa8c8,3);m.cyl(0,.74,0,.35,.25,2,10,0xd9d4c8,0,TX.stone);m.ball(0,3,0,.45,0x9fd0ee,10,1.3,1,11);m.solid(0,0,4,4,1);
   for(const[x,z]of[[-6,-6],[6,-6],[-6,6],[6,6]]){m.tree(x,z,.9,0,hi);m.box(x,.14,z,1.6,.4,1.6,0x8d8578,0,TX.stone)}m.bench(0,-5.6,0);m.bench(0,5.6,3.1416);m.bench(-5.6,0,1.5708);m.bench(5.6,0,-1.5708)};
-const moreModel=(k,hi)=>{const m=new Model();m.seed=1200+k.length*7;MORE[k](m,hi);return m};
+const moreModel=(k,hi)=>{const m=new Model();m.seed=1200+k.length*7;MORE[k](m,hi);if(INTERIORS[k]?.swap&&hi)lobbySolids(m,k);return m};
 const moreMesh=lazy(k=>built(h=>moreModel(k,h),'more_'+k));
 /* road types share the street's shape so lanes and junctions line up */
 const roadArms=mask=>[[1,0],[-1,0],[0,1],[0,-1]].map(([x,z],i)=>[x,z,!!(mask>>i&1)]);
@@ -8800,7 +8837,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='1ca569405e',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='6d5209a8d6',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -10471,7 +10508,18 @@ const FIT={
     for(let i=0;i<6;i++){m.box(x1-1,.16,z0+2.4-i*.32,1.4,.18*(i+1),.32,0xb9b4aa,0,TX.stone)}m.solid(x1-1,z0+1.6,1.5,2,1.4);
     counter(m,x0+1.6,z0+2.2,Math.min(2,w/3),.7,0x2f4f7f,IW);screen(m,x0+1.4,1.13,z0+2.1,.55,1);
     const sz=I.z1-2.4;sofa(m,x0+1,sz,1.8,true,0x7d5560);m.solid(x0+1,sz,.8,1.8,1);lowTable(m,x0+2.2,sz,.35);m.solid(x0+2.2,sz,.7,.7,.6);
-    for(let i=0;i<4;i++)for(let j=0;j<3;j++)m.box(x1-.22,1+j*.22,I.z1-2.6+i*.34,.05,.18,.3,0xb98a52,9);plant(m,x0+.6,I.z1-.7);plant(m,x1-.6,I.z1-.7);rug(m,cx,(z0+I.z1)/2+.6,2,w>8?4:5,0x7d3b30)}
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++)m.box(x1-.22,1+j*.22,I.z1-2.6+i*.34,.05,.18,.3,0xb98a52,9);plant(m,x0+.6,I.z1-.7);plant(m,x1-.6,I.z1-.7);rug(m,cx,(z0+I.z1)/2+.6,2,w>8?4:5,0x7d3b30)},
+  hotel(m,g,col,I){const{z0,z1}=I;counter(m,-2.6,z0+1.8,3.2,.8,0x5a2f58,IW);screen(m,-3.2,1.13,z0+1.7,.6,1);sign(m,'RECEPTION',-2.6,2.8,z0+.3,0x8a4a86,.22);
+    for(let i=0;i<12;i++)m.box(-4.4+(i%6)*.3,1.5+(i/6|0)*.3,z0+.24,.12,.16,.03,0xd8c06a,9);
+    for(const s of[.6,2]){m.box(s+1.4,.16,z0+.22,1.1,2.4,.08,SIL,9);m.box(s+1.4,.16,z0+.28,.03,2.4,.02,IDK,9)}sign(m,'LIFTS',2.7,2.8,z0+.3,IDK,.16);
+    sofa(m,-4.6,z1-2.4,2,true,0x7d3b60);m.solid(-4.6,z1-2.4,.8,2,1);lowTable(m,-3.4,z1-2.4,.45);m.solid(-3.4,z1-2.4,.9,.9,.6);sofa(m,4.6,z1-2.4,2,true,0x7d3b60);m.solid(4.6,z1-2.4,.8,2,1);
+    /* luggage trolley */m.box(3.4,.45,z0+2.6,1.1,.07,.65,0xd8c06a,9);for(const s of[-.5,.5])m.tube([3.4+s,.5,z0+2.6],[3.4+s,1.9,z0+2.6],.025,.025,5,0xd8c06a,9);m.tube([2.9,1.9,z0+2.6],[3.9,1.9,z0+2.6],.025,.025,5,0xd8c06a,9);
+    for(const[x,c]of[[3.15,0x2f4f7f],[3.65,0x8a3b30]])m.rbox(x,.52,z0+2.6,.42,.62,.4,.06,c,0,TX.carpet);m.solid(3.4,z0+2.6,1.2,.7,1.9);
+    plant(m,-5.6,z1-.7);plant(m,5.6,z1-.7);plant(m,-5.6,z0+.8);rug(m,0,(z0+z1)/2+.8,2.2,4.6,0x8a2f3a)},
+  office(m,g,col,I){const{z0,z1}=I;counter(m,0,z0+3.4,2.6,.7,0x2f4a66,IW);screen(m,-.7,1.13,z0+3.3,.6,1);sign(m,'OFFICES',0,2.8,z0+.3,0x2f4a66,.26);
+    for(const x of[-3.8,-2.2,2.2,3.8]){desk(m,x,z0+1.4,1.3,IW);chair(m,x,z0+.7,-1)}
+    for(const s of[-1,1]){sofa(m,s*4.4,z1-2.2,1.6,true,0x39516b);m.solid(s*4.4,z1-2.2,.8,1.6,1);plant(m,s*4.9,z1-.7)}
+    for(let x=-1.2;x<=1.2;x+=1.2){m.box(x,.16,z1-2.2,.12,1,.5,SIL,9);m.solid(x,z1-2.2,.14,.5,1.1)}rug(m,0,(z0+z1)/2+1,2,4,0x39434f)}
 };
 
 /* ---------- the rooms themselves ---------- */
@@ -10501,6 +10549,8 @@ Object.assign(INTERIORS,{
 /* apartment lobbies: the outside stays as it was, the room appears when you step through the front door */
 for(const[k,x0,x1,z0,z1,door]of[['aptS',-6.5,6.5,-6.1,2.9,0],['complex',-7.4,-2.4,-6.8,5.2,-4.9],['lowrise',-6.5,6.5,-6.4,4,0],['midrise',-6,6,-6,3.6,0],['highrise',-5.75,5.75,-5.8,3.4,0],['skytower',-6.5,6.5,-6.4,4,0]])
   INTERIORS[k]=room_(x0,x1,z0,z1,3.2,0,door,{swap:true,dw:1.8,wall:0xe9e4d8,fit:FIT.lobby,holes:[],floor:[0xe6e8ea,TX.marble],sound:.006});
+for(const[k,x0,x1,z0,z1,fit]of[['hotel',-6.3,6.3,-5.8,2.2,FIT.hotel],['office',-5.7,5.7,-6.1,3.3,FIT.office]])
+  INTERIORS[k]=room_(x0,x1,z0,z1,3.2,0,0,{swap:true,dw:2.2,wall:0xe9e4d8,fit,holes:[],floor:[0xe6e8ea,TX.marble],sound:.006});
 /* yards: the few things that stand outside */
 function yard(m,k,I,col,hi){
   const f=I.z1,{door,x0,x1}=I;
@@ -10548,6 +10598,8 @@ Object.assign(INT_PEOPLE,{
   police:[spot_(0,-.4,-3,0,9,COP),spot_(1,-5.6,-5.2,0,9,COP),loop_(3,[[-3.4,-1],[2.8,-1],[2.8,-3],[1.8,-3.5],[-3.4,-3.5]],COP)],
   fire:[spot_(1,1.2,-4.8,1.57,0,FF),spot_(0,3.6,-4.75,0,9,FF),loop_(3,[[-3,-5.5],[-3,.75],[1,.75],[1,-5.5]],FF)],
   clinic:[spot_(4,-.2,-2.9,0,9,MED),spot_(2,-.6,-5,-1.57,0,MED),spot_(3,-5.4,-.9,0,9),loop_(1,[[1.7,-3.4],[4,-3.4],[4,-1],[1.7,-1]],MED)],
+  hotel:[spot_(2,-2.6,-4.9,0),loop_(1,[[-1.5,-2],[1.5,-2],[1.5,0],[-1.5,0]])],
+  office:[spot_(4,0,-3.5,0),spot_(1,-3.8,-5.4,0,9),loop_(3,[[-2.6,-1],[2.6,-1],[2.6,.2],[-2.6,.2]])],
   lumber:[spot_(1,-4.8,-3.4,3.14,0,HAND),loop_(0,[[-3.6,-3.2],[-.4,-3.2],[-.4,-.6],[-3.6,-.6]],HAND)],
   metal:[spot_(3,-2.2,-3.9,3.14,0,HAND),loop_(1,[[-4,-1.2],[-.8,-1.2],[-.8,0],[-4,0]],HAND)],
   concrete:[spot_(0,4.6,-4,1.2,0,HAND)],
