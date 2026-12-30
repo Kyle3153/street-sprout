@@ -2232,6 +2232,7 @@ function camera(dt){
   if(!camSm.on||Math.hypot(o.x-camSm.x,o.z-camSm.z)>6){camSm.on=true;camSm.x=o.x;camSm.y=y;camSm.z=o.z;camSm.d=d}
   else{const k=ease(mode==='drive'?22:18,dt),ky=ease(10,dt);camSm.x+=(o.x-camSm.x)*k;camSm.z+=(o.z-camSm.z)*k;camSm.y+=(y-camSm.y)*ky}
   o={x:camSm.x,z:camSm.z};y=camSm.y;
+  if(mode==='walk'&&fieldRoomAt(me.x,me.z))return fieldCam(y,o,s,c);
   if(mode==='walk'&&hooks.indoors()){const p2=Math.max(look.pitch,.85),c2=Math.cos(p2);return{eye:[o.x-s*c2*d,y+Math.sin(p2)*d,o.z-c*c2*d],at:[o.x,y-.5,o.z],fov:1,focus:[o.x,o.z],radius:30}}
   while(d>2&&solid(o.x-s*cp*d,o.z-c*cp*d,.2,y+sp*d))d-=.25;
   /* come in quickly when something is in the way, drift back out gently */
@@ -2467,6 +2468,7 @@ function render(dt){
   const pts2=hooks.lights(cam);
   if(mode==='fly'&&flying&&fc.cockpit&&sk.night>.3){const e=planeFrame(flying.x,flying.y,flying.z,flying.h,flying.th,flying.ph).at([0,PLANE[flying.type].eye[1]+.25,PLANE[flying.type].eye[2]+.3]);pts2.push({p:e,r:1.7,c:[.5*sk.night,.34*sk.night,.2*sk.night],d:-100})}
   if(sk.night>.3&&Q.detail)for(const c of chunks.values())if(Math.hypot(c.x-fx,c.z-fz)<CM*1.2)for(const s of c.list)if(s.t==='road'){const d=Math.hypot(s.x-fx,s.z-fz);if(d<70)pts2.push({p:[s.x,6.6,s.z],r:19,c:[.7*sk.night,.52*sk.night,.27*sk.night],d})}
+  fieldLights(pts2,sk.night,fx,fz);
   pts2.sort((a,b)=>a.d-b.d);const n=Math.min(8,pts2.length);gl.uniform1i(u.npl,n);
   if(n){gl.uniform4fv(u.pl,pts2.slice(0,n).flatMap(l=>[...l.p,l.r]));gl.uniform3fv(u.plc,pts2.slice(0,n).flatMap(l=>l.c))}
   gl.uniform1f(u.shadows,Q.shadow?1:0);gl.uniform1f(u.bias,shadowBias);gl.uniform1f(u.texel,1.4/(shadowSize||1));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadowTex);gl.uniform1i(u.shadowMap,0);gl.uniform1i(u.tex,1);
@@ -5499,7 +5501,6 @@ const paved=p=>{if(inPort(p))return true;if(onRunway(p))return true;const c=isla
 
 /* ---------- solids ---------- */
 /* airport, local metres: [x, z, width, depth, height]. The hangar is open at the front so aircraft can taxi in. */
-const PORT_SOLIDS=[[35,50,30,20,7],[-70,59,34,2,8],[-86,49,2,20,8],[-54,49,2,20,8],[-20,52,30,13,5],[86,52,20,12,5],[-40,38,3,1.6,2],[-150,8,.6,.6,6],[104,54,6,6,18]];
 const ISLE_SOLIDS=[[-55,58,30,16,7],[34,56,8,6,4],[46,52,4,4,5],[-96,-58,.6,.6,6],[-16,60,6,6,11],[120,66,6,6,14],[56,11,6,2.5,5],[63,11,6,2.5,2.5],[69,22,2.5,6,2.5],[-84,58,11,8,5],[-84,73,9,8,5],[49,13,1.4,2.4,2.5]];
 const isleTreesC={};
 function isleTrees(d){if(isleTreesC[d.id])return isleTreesC[d.id];const m=new Model();m.seed=401+AV.islands.indexOf(d)*57;const T_=isleTreesC[d.id]=[];
@@ -5508,7 +5509,7 @@ function isleTrees(d){if(isleTreesC[d.id])return isleTreesC[d.id];const m=new Mo
   return T_}
 function airSolids(px,pz,r,above=0){
   const f=portFrame();if(f&&portOpen()&&Math.abs(px-f.x)<250&&Math.abs(pz-f.z)<250){const[a,b]=f.local(px,pz);
-    for(const[x,z,w,d,h]of PORT_SOLIDS)if(h>above&&Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)return true}
+    for(const[x,z,w,d,h]of FIELD_SOLIDS)if(h>above&&Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)return true}
   return false;
 }
 /* everything beyond the city square: the island, and water */
@@ -5619,28 +5620,15 @@ function portModel(turn=0){
   for(let i=0;i<7;i++)m.rbox(76+(i%4)*2.2,.09+(i>3?1.3:0),40+(i>3?0:.2),1.6,1.3,1.6,.1,[0xb98a52,0x8a5f3c,0x3f7fb5][i%3],0,TX.wood);
   glazed(m,86,52,20,12,5,0xc9a27a,0x6d4c35);for(const x of[79,86,93]){m.box(x,0,45.9,4,3.4,.12,0x6e7b86,0,TX.siding);m.box(x,3.5,45.6,4.6,.18,1.1,0xf2c230)}
   m.rbox(96,.3,39,1.6,1,2.4,.2,0xf2c230,7);for(const s of[-1,1])m.box(96+s*.45,.2,37.2,.18,.1,1.4,0x3a3f46,9);m.box(96,1.3,39.4,1.4,1.2,.12,0x3a3f46);
-  hangar(m,-70,49,34,22,8,0xd9d2c4,0x1f5fa8);
-  /* dealership showroom */
-  frontage(m,35,50,30,20,6,0xeef1f4,0x1f5fa8);for(let i=0;i<7;i++)m.box(29+i*2,7.1,39.9,1.2,.7,.05,0xffffff,10);m.box(35,6.5,40,16,1.6,.2,0x1f5fa8);
-  for(let i=0;i<3;i++){const x=24+i*11;m.cyl(x,.08,33,.4,.4,.05,10,0xd9dde0);flagPole(m,x+1,35,[0x1f5fa8,0xc8342c,0x2f8f6a][i])}
-  for(const x of[21,49])for(const z of[38,41]){m.rbox(x,0,z,1.2,.6,1.2,.15,0x8a949c);m.bush(x,z,.55,0,true)}
-  /* terminal */
-  frontage(m,-20,52,30,13,4.6,0xf0dcc0,0xa6553f);for(const x of[-31,-9]){m.box(x,0,42.5,2.4,.1,.7,0x8a6842,0,TX.wood);m.box(x,.1,42.8,2.4,.8,.12,0x8a6842,0,TX.wood)}
-  baggageCarts(m,-9,39);
-  tower(m,104,54,18);
-  /* fuel farm and pumps under a canopy */
-  for(const x of[-41,-39]){m.rbox(x,0,38,.8,1.7,.7,.15,0xc8342c,7);m.box(x,1.15,37.6,.5,.35,.04,0x223,10)}m.rbox(-40,0,38,4,.18,2.4,.05,0xcfccc4);
-  for(const x of[-43.4,-36.6])m.cyl(x,0,39.4,.12,.12,4,8,0xd9dde0,9);m.box(-40,4,37.8,8,.35,5,0xf4f1ea);m.box(-40,4.02,35.3,8.1,.3,.12,0xc8342c);m.box(-40,3.95,37.8,5,.08,2,0xfff4c8,2);
-  for(const z of[44,47]){m.tube([-46,1.5,z],[-37,1.5,z],1.2,1.2,14,0xeef1f4,7);for(const x of[-46,-37])m.ball(x,1.5,z,1.2,0xeef1f4,14,1,.3,7);for(const x of[-44.5,-38.5])m.box(x,0,z,.4,.6,2,0x555a61)}
-  fuelBowser(m,-31,45);
+  buildField(m,turn);
   windsock(m,-150,8);m.torus([-150,.1,8],1,3,.2,24,5,0xf4f1ea,0);
   for(const x of[-93,-52,62,118])lightMast(m,x,41,11);
   /* road, car park and entrance */
   flat(137,48,54,30,A,.07,TX.asphalt);flat(137,64,10,8,A,.072,TX.asphalt);for(let x=114;x<=160;x+=3.4){flat(x,38,.15,6,WH,.09);flat(x,58,.15,6,WH,.09)}
   [0,1,3,4,6,8,9,11,12].forEach((i,n)=>parkedCar(m,115.7+i*3.4,n%2?58:38,[0x1f5fa8,0xc8342c,0xf4f1ea,0x2f8f6a,0x40454d,0xf2c230][n%6],true));
   for(const x of[131,143]){m.box(x,0,62,.5,1.1,.5,0xdfe3e6);flagPole(m,x+(x<137?-2:1),61,x<137?0x1f5fa8:0x2f8f6a)}
-  for(let x=-200;x<=200;x+=12){if(x>-110&&x<172)continue;if(x%24)m.tree(x,56,1+m.rnd()*.4,0,false,false);else m.bush(x,56,.9,0,false)}
-  m.fence(-W/2+2,62,-100,62,0x9aa0a8,1.1);m.fence(172,62,W/2-2,62,0x9aa0a8,1.1);m.fence(-100,62,128,62,0x9aa0a8,1.1);m.fence(146,62,172,62,0x9aa0a8,1.1);
+  for(let x=-216;x<=216;x+=12){if(x>-200&&x<210)continue;if(x%24)m.tree(x,56,1+m.rnd()*.4,0,false,false);else m.bush(x,56,.9,0,false)}
+  m.fence(-W/2+2,62,-100,62,0x9aa0a8,1.1);m.fence(172,62,W/2-2,62,0x9aa0a8,1.1);m.fence(-100,62,-36,62,0x9aa0a8,1.1);m.fence(-4,62,128,62,0x9aa0a8,1.1);m.fence(146,62,172,62,0x9aa0a8,1.1);
   /* signs: yellow ones name the taxiway, red ones mark the way onto the runway */
   for(const[x,lo,hi_]of[[-196,rwName(-1,turn),rwName(1,turn)],[0,rwName(-1,turn),rwName(1,turn)],[196,rwName(-1,turn),rwName(1,turn)]]){
     signBoard(m,x+8.5,-17.5,lo+'-'+hi_,0xc8342c,0xffffff);signBoard(m,x-8.5,-1.5,'A',0xf2c230,0x17181b)}
@@ -6082,7 +6070,7 @@ function emitPapi(at,turn,zc,half,wid){
 }
 function avEmit(cam,near){
   if(city.av?.port){const f=portFrame();
-    if(portOpen()){if(near(f.x,f.z)<(topView()?1e9:3200)){const pm=portMesh(city.av.port.rot%4);emit(pm,f.x,0,f.z,f.r,1);emit(pm.lamps,f.x,0,f.z,f.r,1)}
+    if(portOpen()){if(near(f.x,f.z)<(topView()?1e9:3200)){const pm=portMesh(city.av.port.rot%4);emit(pm,f.x,0,f.z,f.r,1);emit(pm.lamps,f.x,0,f.z,f.r,1);fieldEmit(f,city.av.port.rot%4)}
       if(mode!=='build'&&near(f.x,f.z)<3200){emitPapi((x,z)=>f.at(x,z),f.r,-36,206,22);
         if(sky().night>.3){const b=f.at(104,54);emit(beaconMesh(),b.x,20.6,b.z,time*2.6%6.283,1)}}}
     else{for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]])emit(scaffold(),f.at(a*170,b*40).x,0,f.at(a*170,b*40).z,f.r,1)}}
@@ -7586,7 +7574,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='366376e358',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='b167aea73e',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -8626,6 +8614,289 @@ function confirmReset(){
   el('div','Everything you changed in “'+name+'” is replaced by the original '+TEMPLATES[id].name+'. To keep this version too, go back and use Duplicate under Saved cities first.',p,'note');
   const y=btn('Yes, reset it',el('div',undefined,p,'line'),async()=>{await save({quiet:true});await createFromTemplate(id,name,sid);startChooser()});y.id='tplReset';y.classList.add('wide');
   btn('Cancel',el('div',undefined,p,'line'),()=>showPause()).classList.add('wide');
+}
+
+/* ===================== the city airfield's buildings =====================
+   Local metres, the same frame as the runway: x along it, +z towards the road. Every building faces the apron (-z).
+   Rooms you can walk into keep their roof in a mesh of its own, so it can lift away while you are inside. */
+const FIELD_ROOMS=[
+  {id:'maint',x0:-87,x1:-53,z0:38,z1:60},{id:'term',x0:-36,x1:-4,z0:44,z1:60},{id:'deal',x0:19,x1:51,z0:41,z1:61},
+  {id:'club',x0:170,x1:204,z0:40,z1:60},{id:'prem',x0:-132,x1:-112,z0:42,z1:60},
+  {id:'th0',x0:-196,x1:-182,z0:46,z1:60},{id:'th1',x0:-182,x1:-168,z0:46,z1:60},{id:'th2',x0:-168,x1:-154,z0:46,z1:60},{id:'th3',x0:-154,x1:-140,z0:46,z1:60}];
+/* what you and the aircraft cannot pass through: [x, z, width, depth, height]. Gaps in the walls are doors. */
+const FIELD_SOLIDS=(()=>{const s=[],hx=(a,b,z,h=5)=>s.push([(a+b)/2,z,b-a,.4,h]),vz=(x,a,b,h=5)=>s.push([x,(a+b)/2,.4,b-a,h]);
+  /* maintenance hangar: open front, office in the back corner */
+  vz(-87,38,60);vz(-53,38,60);hx(-87,-53,60);hx(-86.8,-82.8,37.7);hx(-57.2,-53.2,37.7);vz(-80,52,55,3);vz(-80,57,60,3);hx(-87,-80,52,3);
+  /* terminal: a door on the apron side and one on the road side */
+  hx(-36,-21.3,44);hx(-18.7,-4,44);hx(-36,-21.3,60);hx(-18.7,-4,60);vz(-36,44,60);vz(-4,44,60);
+  s.push([-9.5,50.5,5,1.2,1.2]);hx(-12,-10.4,54,3);hx(-9,-7,54,3);hx(-5.6,-4,54,3);vz(-12,54,60,3);vz(-8,54,60,3);s.push([-28,54.5,9,1.2,1],[-32.5,51,1.2,6,1],[-27,50.5,2.4,1.4,.6],[-28,46.5,3,1.6,1]);
+  /* showroom: glass all round with a door at the front */
+  hx(19,33.6,41);hx(36.4,51,41);hx(19,51,61);vz(19,41,61);vz(51,41,61);s.push([27,52,2.2,8,2.4],[43,52,2.2,8,2.4],[35,58,4,1.2,1.1]);
+  /* club hangar, private hangar and T-hangars, open to the apron */
+  for(const[a,b,z0]of[[170,204,40],[-132,-112,42]]){vz(a,z0,60);vz(b,z0,60);hx(a,b,60);hx(a,a+3,z0-.3);hx(b-3,b,z0-.3)}
+  hx(-196,-140,60);for(const x of[-196,-182,-168,-154,-140])vz(x,46,60,4);hx(-182,-168,46,4);hx(-154,-140,46,4);
+  /* warehouse, tower block, fuel */
+  s.push([87,53,24,14,6],[104,54,10,10,18],[-40,38,3,1.6,2],[-41.5,45.5,12,6.4,3],[-31,45,6,2.4,2],[-150,8,.6,.6,6],[76,39,6,2.6,2.6],[-9,39,8,1.6,1.4]);
+  return s})();
+const fieldRoomAt=(px,pz)=>{const f=portFrame();if(!f||!portOpen()||Math.abs(px-f.x)>260||Math.abs(pz-f.z)>260)return null;const[a,b]=f.local(px,pz);return FIELD_ROOMS.find(r=>a>r.x0&&a<r.x1&&b>r.z0&&b<r.z1)||null};
+
+/* looking down into an open-roofed room, from a camera that stays inside its walls so none of them is in the way */
+function fieldCam(y,o,s,c){
+  const f=portFrame(),r=fieldRoomAt(me.x,me.z),p=Math.max(look.pitch,.75),d=10,h=Math.cos(p)*d,[a,b]=f.local(o.x-s*h,o.z-c*h),e=f.at(clamp(a,r.x0+.5,r.x1-.5),clamp(b,r.z0+.5,r.z1-.5));
+  if(Math.hypot(e.x-o.x,e.z-o.z)<.7){e.x=o.x-s*.7;e.z=o.z-c*.7}
+  return{eye:[e.x,y+Math.max(7.6,Math.sin(p)*d),e.z],at:[o.x,y-.3,o.z],fov:1,focus:[o.x,o.z],radius:30}}
+
+/* ---------- block lettering ---------- */
+const AIRFONT={A:'01110 10001 11111 10001 10001',B:'11110 10001 11110 10001 11110',C:'01111 10000 10000 10000 01111',D:'11110 10001 10001 10001 11110',E:'11111 10000 11110 10000 11111',F:'11111 10000 11110 10000 10000',
+  G:'01111 10000 10011 10001 01111',H:'10001 10001 11111 10001 10001',I:'11111 00100 00100 00100 11111',L:'10000 10000 10000 10000 11111',M:'10001 11011 10101 10001 10001',N:'10001 11001 10101 10011 10001',
+  O:'01110 10001 10001 10001 01110',P:'11110 10001 11110 10000 10000',R:'11110 10001 11110 10010 10001',S:'01111 10000 01110 00001 11110',T:'11111 00100 00100 00100 00100',U:'10001 10001 10001 10001 01110',
+  W:'10001 10001 10101 11011 10001',Y:'10001 01010 00100 00100 00100','1':'00100 01100 00100 00100 01110','2':'11110 00001 01110 10000 11111','3':'11110 00001 01110 00001 11110','4':'10010 10010 11111 00010 00010'};
+/* face: -1 reads from the apron, 1 reads from the road */
+function fld_lettering(m,text,x,y,z,size,col,face=-1,mat=0){
+  const c=size/5,step=c*6,w=text.length*step-c,dir=face<0?-1:1;
+  [...text].forEach((ch,i)=>{const g=AIRFONT[ch];if(!g)return;g.split(' ').forEach((row,r)=>{for(let a=0;a<5;){if(row[a]!=='1'){a++;continue}let b=a;while(row[b]==='1')b++;
+    const u=x+dir*(-w/2+i*step+(a+b)/2*c);m.box(u,y+(4-r)*c,z,(b-a)*c,c,.05,col,mat);a=b}})})}
+function plate(m,text,x,y,z,size,bg,fg,face=-1){m.box(x,y-size*.3,z-face*.06,text.length*size*1.2+size,size*1.6,.08,bg);fld_lettering(m,text,x,y,z,size,fg,face)}
+
+/* ---------- parts ---------- */
+const fld_SIDING=0xc7ced3,fld_STEEL=0x59636d,FRAME=0x2f3943,GLASS=0x7fb4d4,CONC=0xaeb2b6,TIMBER=0xb0825a;
+/* a wall from (x0,z0) to (x1,z1), straight along x or z, with openings [along, width, sill, head, kind] cut out of it */
+function fieldWall(m,glass,x0,z0,x1,z1,h,col,tex,holes=[],base=0x8d8578){
+  const ew=Math.abs(x1-x0)>Math.abs(z1-z0),L=ew?x1-x0:z1-z0,put=(a,b,y0,y1,c,t,th=.32,mat=0,g)=>{if(b-a<.02||y1-y0<.02)return;const mid=(a+b)/2;(g||m).box(ew?x0+mid:x0,y0,ew?z0:z0+mid,ew?b-a:th,y1-y0,ew?th:b-a,c,mat,t)};
+  let at=0;
+  for(const[a,w,sill,head,kind]of[...holes].sort((p,q)=>p[0]-q[0])){
+    put(at,a,0,h,col,tex);put(a,a+w,0,sill,col,tex);put(a,a+w,head,h,col,tex);at=a+w;
+    if(kind==='door'){put(a,a+.09,0,head,FRAME,0,.4);put(a+w-.09,a+w,0,head,FRAME,0,.4);put(a,a+w,head-.09,head,FRAME,0,.4);continue}
+    put(a,a+w,sill,head,GLASS,0,.05,6,glass);
+    put(a,a+w,sill-.06,sill+.05,0xe4e7e9,0,.46);put(a,a+w,head-.05,head+.07,0xe4e7e9,0,.4); /* sill and lintel */
+    const n=Math.max(1,Math.round(w/2));for(let i=0;i<=n;i++){const u=a+i*(w/n);put(u-.04,u+.04,sill,head,FRAME,0,.2)}
+  }
+  put(at,L,0,h,col,tex);
+  if(base!==null){let p=0;for(const[a,w,sill]of[...holes].sort((p,q)=>p[0]-q[0])){if(sill>.6)continue;put(p,a,0,.6,base,TX.stone,.42);p=a+w}put(p,L,0,.6,base,TX.stone,.42)}
+}
+/* a two-sided roof surface with a soffit under it */
+function fld_panel(m,a,b,c,d,col,under,tex=TX.siding){m.quad(a,b,c,d,col,9,tex);const k=p=>[p[0],p[1]-.14,p[2]];m.quad(k(d),k(c),k(b),k(a),under,0)}
+/* pitched roof, ridge running front to back, with gable ends, gutters, downpipes, ridge vents and steel trusses */
+function gableRoof(m,x0,x1,z0,z1,eave,rise,col,wall,over=.8){
+  const cx=(x0+x1)/2,f=z0-over,b=z1+over,l=x0-over,r=x1+over,ex=eave-over*rise/((x1-x0)/2),top=eave+rise;
+  fld_panel(m,[l,ex,f],[l,ex,b],[cx,top,b],[cx,top,f],col,0x8d959c);fld_panel(m,[cx,top,f],[cx,top,b],[r,ex,b],[r,ex,f],col,0x8d959c);
+  for(const z of[z0+.02,z1-.02]){m.tri([x0,eave,z],[x1,eave,z],[cx,top,z],wall,0,TX.siding)}
+  for(const[X,Y]of[[l,ex],[r,ex]])m.box(X,Y-.22,(f+b)/2,.24,.2,b-f,0x454e57,9);
+  for(const X of[x0-.2,x1+.2])for(const z of[z0+.5,z1-.5]){m.box(X,0,z,.14,ex-.1,.14,0x454e57,9);m.box(X+(X<cx?-.18:.18),.02,z,.4,.14,.2,0x454e57,9)}
+  for(let z=z0+4;z<z1-2;z+=7){m.rbox(cx,top-.05,z,1.3,.55,1.6,.15,0x9aa3ab,9);m.box(cx,top+.5,z,1.7,.1,2,0x6d767e,9)}
+  for(let z=z0+.6;z<=z1-.4;z+=(z1-z0-1)/3){const y=eave-.55;m.box(cx,y,z,x1-x0-.6,.14,.14,fld_STEEL,9);
+    for(const s of[-1,1]){const ex0=cx+s*((x1-x0)/2-.4);m.tube([ex0,eave-.1,z],[cx,top-.3,z],.08,.08,4,fld_STEEL,9);
+      for(let i=1;i<6;i++){const u=ex0+(cx-ex0)*i/6,yy=eave-.1+(top-.2-eave)*i/6;m.tube([u,y,z],[u,yy,z],.045,.045,4,fld_STEEL,9);m.tube([u,y,z],[u+(cx-ex0)/6,yy+(top-.2-eave)/6,z],.04,.04,4,fld_STEEL,9)}}}
+  for(let i=-1;i<=1;i+=2)for(let z=z0+3;z<z1-2;z+=6)m.box(cx+i*(x1-x0)*.2,eave-.72,z,.4,.14,2.4,0xfff4d6,2);
+}
+/* a shallow barrel vault from front to back */
+function arcRoof(m,x0,x1,z0,z1,eave,rise,col,wall,over=1){
+  const cx=(x0+x1)/2,half=(x1-x0)/2+over,n=12,P=(i,z,dy=0)=>{const t=i/n*2-1;return[cx+t*half,eave+rise*(1-t*t)+dy,z]},f=z0-over,b=z1+over;
+  for(let i=0;i<n;i++){fld_panel(m,P(i,f),P(i,b),P(i+1,b),P(i+1,f),col,TIMBER);
+    for(const z of[z0,z1])m.quad(P(i,z,-.15),P(i+1,z,-.15),[P(i+1,z)[0],eave-.4,z],[P(i,z)[0],eave-.4,z],wall,0,TX.siding);
+    for(const z of[f+.1,b-.1])m.tube(P(i,z,-.1),P(i+1,z,-.1),.16,.16,6,0x3a444e,9);
+    for(let z=z0+2;z<z1;z+=5)m.tube(P(i,z,-.3),P(i+1,z,-.3),.09,.09,5,TIMBER,0)}
+  for(const i of[0,n])m.tube(P(i,f,-.12),P(i,b,-.12),.14,.14,6,0x454e57,9);
+  for(const x of[cx-half*.45,cx+half*.45])for(let z=z0+3;z<z1-1;z+=5)m.box(x,eave+rise*.6-.5,z,1.6,.08,.7,0xfff4d6,2);
+}
+/* stacked sliding hangar door leaves on their track */
+function doorStack(m,x,z,w,h,col){for(let i=0;i<3;i++){const X=x+(i-1)*w*.12,Z=z-i*.14;m.box(X,0,Z,w*.76,h,.1,i%2?col:0x97a8b5,9,TX.siding);m.box(X,h*.62,Z-.07,w*.6,.5,.03,GLASS,1);for(const s of[-1,1])m.box(X+s*w*.36,.05,Z-.07,.08,h-.1,.04,FRAME,9)}
+  for(const s of[-1,1])m.box(x+s*w*.3,0,z-.2,.3,.2,.3,0x33383e,9)}
+function extinguisher(m,x,z){m.cyl(x,.5,z,.14,.14,.55,10,0xd12f27,7);m.cyl(x,1.05,z,.05,.03,.14,6,0x222222);m.box(x,1.5,z,.34,.34,.04,0xd12f27)}
+function workbench(m,x,z,len,turn){const w=turn?.8:len,d=turn?len:.8;m.box(x,.86,z,w,.09,d,TIMBER,0,TX.wood);for(const s of[-1,1])for(const t of[-1,1])m.box(x+s*(w/2-.08),0,z+t*(d/2-.08),.09,.86,.09,fld_STEEL,9);
+  m.box(x,.3,z,w-.2,.05,d-.15,fld_STEEL,9);for(let i=0;i<3;i++){const u=(i-1)*len*.28;m.rbox(x+(turn?0:u),.95,z+(turn?u:0),.34,.22,.34,.05,[0xc8342c,0x1f5fa8,0xf2c230][i],7)}}
+function toolChest(m,x,z,col=0xc8342c){m.rbox(x,.12,z,1.1,1.05,.62,.05,col,7);for(let i=0;i<4;i++)m.box(x,.3+i*.2,z-.33,.95,.03,.02,0xdfe3e6,9);m.rbox(x,1.19,z,1,.4,.52,.05,col,7);for(const s of[-1,1])m.box(x+s*.45,0,z,.14,.14,.4,0x17181b)}
+function shelves(m,x,z,len,turn){const w=turn?.6:len,d=turn?len:.6;for(const y of[.15,.95,1.75,2.55]){m.box(x,y,z,w,.06,d,fld_STEEL,9);for(let u=-len/2+.5;u<len/2-.2;u+=.8)if(y<2.5&&(Math.round(u*5+y*7)%4))m.rbox(x+(turn?0:u),y+.06,z+(turn?u:0),.55,.45,.45,.04,[0xb98a52,0x8a9299,0x3f7fb5,0xa6553f][Math.abs(Math.round(u*3+y))%4],0)}
+  for(const s of[-1,1])for(const t of[-1,1])m.box(x+s*(w/2-.04),0,z+t*(d/2-.04),.07,2.7,.07,FRAME,9)}
+function tyres(m,x,z,n){for(let i=0;i<n;i++)m.torus([x,.16+i*.24,z],1,.34,.13,14,7,0x1b1c1f,0)}
+function jack(m,x,z){for(const a of[0,2.09,4.19])m.tube([x+Math.cos(a)*.55,0,z+Math.sin(a)*.55],[x,.8,z],.06,.05,5,0xf2c230,7);m.cyl(x,.6,z,.12,.12,.6,8,0xf2c230,7);m.cyl(x,1.2,z,.05,.05,.35,8,0xdfe3e6,9)}
+function workStand(m,x,z){for(const s of[-1,1])for(const t of[-1,1]){m.box(x+s*.8,0,z+t*.6,.08,1.4,.08,0xf2c230);m.ball(x+s*.8,.06,z+t*.6,.09,0x17181b,6)}m.box(x,1.4,z,1.8,.08,1.4,fld_STEEL,9);for(let i=0;i<4;i++)m.box(x+1.05+i*.25,1.1-i*.32,z,.28,.06,.9,fld_STEEL,9);for(const t of[-1,1])m.box(x,2.2,z+t*.65,1.8,.05,.05,0xf2c230)}
+function towBar(m,x,z){m.tube([x,.18,z],[x,.3,z+2.2],.045,.045,6,0xf2c230,7);for(const s of[-1,1]){m.tube([x,.18,z],[x+s*.35,.18,z-.35],.04,.04,5,0xf2c230,7);m.torus([x+s*.2,.16,z+.2],0,.13,.07,8,5,0x17181b,0)}m.tube([x-.3,.3,z+2.2],[x+.3,.3,z+2.2],.04,.04,5,0x17181b)}
+function chocks(m,x,z){for(const s of[-1,1])m.box(x+s*.25,.02,z,.2,.18,.4,0xf2c230)}
+function wallPack(m,x,y,z){m.box(x,y,z,.6,.22,.24,0x33383e,9);m.box(x,y-.05,z-.06,.4,.06,.14,0xfff1c4,2)}
+function acUnit(m,x,y,z){m.rbox(x,y,z,1.8,.9,1.2,.1,0xc3c9ce,9);m.cyl(x-.4,y+.9,z,.38,.38,.08,12,0x454e57,9);for(let i=0;i<5;i++)m.box(x+.35,y+.15+i*.13,z-.62,.8,.05,.03,0x59636d,9)}
+function sofa(m,x,z,w,turn,col){const a=turn?1:w,b=turn?w:1;m.rbox(x,.14,z,a,.36,b,.12,col);m.rbox(x+(turn?-.38:0),.5,z+(turn?0:.38),turn?.24:w,.55,turn?w:.24,.1,col);for(const s of[-1,1])m.rbox(x+(turn?0:s*(w/2-.1)),.5,z+(turn?s*(w/2-.1):0),turn?1:.2,.22,turn?.2:1,.07,col)}
+function lowTable(m,x,z,r=.6){m.cyl(x,.42,z,r,r,.07,16,TIMBER,0,TX.wood);m.cyl(x,0,z,.08,.08,.42,8,FRAME,9);m.cyl(x,0,z,r*.6,r*.6,.04,12,FRAME,9)}
+function chair(m,x,z,back,col=0x39516b){m.rbox(x,.44,z,.52,.1,.52,.04,col);m.rbox(x,.5,z+back*.24,.5,.55,.08,.03,col);for(const s of[-1,1])for(const t of[-1,1])m.box(x+s*.2,0,z+t*.2,.05,.44,.05,FRAME,9)}
+function plant(m,x,z){m.cyl(x,0,z,.28,.36,.6,10,0x8d8578,0,TX.stone);m.bush(x,z,.6,.45,true)}
+function screen(m,x,y,z,w,face){m.box(x,y,z,w,w*.56,.08,0x14181d,1);m.box(x,y+.06,z+face*.05,w-.12,w*.56-.12,.02,0x1c4d7a,10);for(let i=0;i<4;i++)m.box(x-w*.1,y+.15+i*w*.1,z+face*.065,w*.6,.045,.01,i===3?0xf2c230:0xbfe3ff,10)}
+function fld_planter(m,x,z,w){m.box(x,0,z,w,.5,.9,0x8d8578,0,TX.stone);for(let u=-w/2+.45;u<w/2;u+=.9)m.bush(x+u,z,.42,.35,false)}
+function bench(m,x,z){m.box(x,.42,z,2,.09,.5,TIMBER,0,TX.wood);m.box(x,.6,z+.28,2,.45,.07,TIMBER,0,TX.wood);for(const s of[-1,1])m.box(x+s*.85,0,z+.05,.09,.42,.5,FRAME,9)}
+function umbrella(m,x,z,col){lowTable(m,x,z,.55);m.cyl(x,.45,z,.035,.035,2,6,0xdfe3e6,9);m.cyl(x,2.2,z,1.5,.06,.5,10,col);for(const s of[-1,1])chair(m,x+s*1,z,0)}
+function fld_forklift(m,x,z){m.rbox(x,.35,z,1.5,.9,2.2,.2,0xf2a623,7);for(const s of[-1,1])for(const t of[-1,1]){m.box(x+s*.6,1.25,z+t*.5+.3,.08,1.2,.08,FRAME,9);m.torus([x+s*.72,.34,z+t*.7],0,.22,.13,10,6,0x17181b,0)}
+  m.box(x,2.45,z+.3,1.4,.08,1.3,FRAME,9);for(const s of[-1,1]){m.box(x+s*.4,0,z-1.2,.1,2.7,.1,FRAME,9);m.box(x+s*.4,.12,z-1.85,.16,.07,1.2,fld_STEEL,9)}m.box(x,1,z-1.22,1,.1,.08,FRAME,9)}
+function container(m,x,z,col){m.box(x,0,z,6,2.6,2.4,col,0,TX.siding);for(const s of[-1,1])for(const u of[-2.96,0,2.96])m.box(x+u,0,z+s*1.22,.12,2.6,.05,FRAME,9);m.box(x,2.6,z,6.1,.08,2.5,fld_STEEL,9)}
+/* a real aircraft from the dealership catalogue, set down on a display */
+function showPlane(m,glass,type,paint,x,z,turn){
+  const a=aircraftModel(type,paint,false),c=Math.cos(turn),s=Math.sin(turn),add=(to,d,o=[0,0,0])=>{for(let i=0;i<d.length;i+=13){const X=d[i]+o[0],Z=d[i+2]+o[2],nx=d[i+3],nz=d[i+5];
+    to.d.push(x+c*X+s*Z,d[i+1]+o[1]+.12,z-s*X+c*Z,c*nx+s*nz,d[i+4],-s*nx+c*nz,d[i+6],d[i+7],d[i+8],d[i+9],d[i+10],d[i+11],d[i+12])}};
+  add(m,a.body.d);add(glass,a.glass.d);for(const[k,p]of Object.entries(a.parts))if(!/disc|blade/i.test(k))add(m,p.m.d,p.at);
+}
+
+/* ---------- the buildings ---------- */
+/* m: walls and ground furniture; glass: see-through panes; roof(id): the liftable roof for a room */
+function fieldBuildings(m,glass,roof){
+  const flat=flatOn(m),YE=0xf2c230,WH=0xf1efe6,C=CONC;
+  /* apron extensions out to the outlying hangars */
+  for(const[a,b]of[[-198,-96],[166,208]]){flat((a+b)/2,28,b-a,30,0x9aa0a7,.069,TX.concrete);for(let x=a+10;x<b;x+=10.6)flat(x,28,.09,30,0x80858c,.077);flat((a+b)/2,14,b-a,.3,YE,.094)}
+  for(const x of[-189,-161,-122,187]){flat(x,5,9,18,0x555a61,.066,TX.asphalt);flat(x,17,.3,44,YE,.096)}
+  const floor=(r,col,tex,y=.1)=>flat((r.x0+r.x1)/2,(r.z0+r.z1)/2,r.x1-r.x0,r.z1-r.z0,col,y,tex),room=id=>FIELD_ROOMS.find(r=>r.id===id);
+
+  /* ===== maintenance hangar ===== */
+  {const r=room('maint'),h=6.6,cx=-70;floor(r,0x8f969d,TX.concrete);
+    for(const x of[-78,-62])flat(x,48,.18,16,YE,.115);flat(cx,56,16.2,.18,YE,.115);flat(cx,48,.14,18,WH,.115);flat(cx,42,8,.14,WH,.115);
+    for(const x of[-87,-53])fieldWall(m,glass,x,38,x,60,h,fld_SIDING,TX.siding,[[3,4,3.6,5.2],[9,4,3.6,5.2],[15,4,3.6,5.2]]);
+    fieldWall(m,glass,-87,60,-53,60,h,fld_SIDING,TX.siding,[[10,5,3.4,5],[19,5,3.4,5],[29,1.4,0,2.5,'door']]);
+    for(const x of[-87,-76,-64,-53])for(const z of x>-87&&x<-53?[59.6]:[38.4,59.6])m.box(x+(x<-70?.3:-.3),0,z,.3,h,.3,fld_STEEL,9);
+    doorStack(m,-84.8,37.7,4.4,5.9,0x2f6db0);doorStack(m,-55.2,37.7,4.4,5.9,0x2f6db0);m.box(cx,5.95,37.6,34.4,.28,.55,FRAME,9);
+    m.box(cx,6.3,37.75,34,1.5,.2,0x2f6db0,0,TX.siding);fld_lettering(m,'MAINTENANCE',cx,6.6,37.6,.85,WH);
+    /* office in the back corner */
+    fieldWall(m,glass,-87,52,-80,52,3,0xe8e2d4,TX.stucco,[[1,4.6,1,2.4]],null);fieldWall(m,glass,-80,52,-80,60,3,0xe8e2d4,TX.stucco,[[3,2,0,2.3,'door']],null);
+    m.box(-83.5,3,56,7.4,.12,8.2,0x6d767e,9);plate(m,'OFFICE',-83.5,2.5,51.8,.3,0x2f6db0,WH);workbench(m,-84.5,58.8,3,false);chair(m,-84.5,57.6,-1);screen(m,-84.5,1.05,59.2,.9,-1);shelves(m,-86.5,54.5,2.6,true);
+    /* shop equipment round the walls, leaving the middle for an aircraft */
+    workbench(m,-74,59.2,4,false);workbench(m,-68,59.2,4,false);for(const x of[-74,-68])m.box(x,1.6,59.7,3.6,1.1,.06,0x8a6842,0,TX.wood);
+    toolChest(m,-64.6,59.2);toolChest(m,-63.2,59.2,0x1f5fa8);shelves(m,-57,59.3,5,false);shelves(m,-53.8,52,6,true);
+    tyres(m,-54.6,44,4);tyres(m,-54.6,45.2,3);tyres(m,-55.7,44.6,2);workStand(m,-84,45);jack(m,-84.5,49.5);jack(m,-83,50.5);jack(m,-56,48);
+    toolChest(m,-78,57.8,0x2f8f6a);towBar(m,-56,40);chocks(m,-60,41);m.cyl(-54.4,0,56,.45,.45,1.1,12,0x1f5fa8,7);m.cyl(-55.4,0,56.6,.45,.45,1.1,12,0xf2c230,7);
+    extinguisher(m,-86.6,40.5);extinguisher(m,-53.4,40.5);for(const z of[44,50])m.box(-53.25,1.1,z,.08,.3,.4,0xf4f1ea);
+    for(const x of[-85,-70,-55])wallPack(m,x,5.3,37.35);
+    gableRoof(roof('maint'),-87,-53,38,60,h,2.6,0x8fa0ad,fld_SIDING);}
+
+  /* ===== terminal and flight base ===== */
+  {const r=room('term'),h=4.3;floor(r,0xd9d2c3,TX.tile,.11);flat(-27.5,52,13,9,0x7d5560,.125,TX.carpet);
+    fieldWall(m,glass,-36,44,-4,44,h,0xe9e4d8,TX.stucco,[[1,12.6,.5,3.6],[14.7,2.6,0,3,'door'],[19,11.5,.5,3.6]]);
+    fieldWall(m,glass,-36,60,-4,60,h,0xe9e4d8,TX.stucco,[[3,8,1,3.2],[14.7,2.6,0,3,'door'],[19,4,2.2,3.4]]);
+    fieldWall(m,glass,-36,44,-36,60,h,0xa6553f,TX.brick,[[2,6,.8,3.4],[10,4,.8,3.4]]);fieldWall(m,glass,-4,44,-4,60,h,0xa6553f,TX.brick,[[2,6,.8,3.4]]);
+    for(const x of[-36,-4])for(const z of[44,60])m.box(x,0,z,.7,h+.2,.7,0x8d8578,0,TX.stone);
+    /* apron entrance: glass doors stood open under a timber porch */
+    for(const s of[-1,1]){m.box(-20+s*1.95,0,43.7,1.2,2.9,.06,FRAME,9);glass.box(-20+s*1.95,.15,43.66,1,2.6,.05,GLASS,6)}
+    m.box(-20,3.35,42.6,6,.22,2.8,TIMBER,0,TX.wood);for(const s of[-1,1])m.cyl(-20+s*2.8,0,41.4,.13,.13,3.35,10,FRAME,9);plate(m,'TERMINAL',-20,3.75,41.1,.5,0x1f3d5c,WH);
+    /* reception */
+    m.box(-9.5,0,50.5,5,1.05,1,TIMBER,0,TX.wood);m.box(-9.5,1.05,50.4,5.3,.08,1.3,0x2f3943,11);screen(m,-10.5,1.15,50.7,.8,1);chair(m,-10,51.8,1);plate(m,'FBO',-9.5,.55,49.9,.32,0x1f3d5c,WH);
+    for(const x of[-13,-6])plant(m,x,45);
+    /* lounge */
+    sofa(m,-28,54.5,9,false,0x3c5a78);sofa(m,-32.5,51,6,true,0x3c5a78);lowTable(m,-27,50.5,.8);lowTable(m,-30,50.8,.45);
+    for(const x of[-25,-23])sofa(m,x,47.4,1.1,false,0xc9a24a);lowTable(m,-24,49,.4);plant(m,-34.8,58.8);plant(m,-34.8,45.2);plant(m,-22.8,58.8);
+    /* pilots' table with charts */
+    m.box(-28,.78,46.5,3,.1,1.6,TIMBER,0,TX.wood);for(const s of[-1,1])m.box(-28+s*1.3,0,46.5,.12,.78,1.4,FRAME,9);m.box(-28.4,.885,46.5,1.5,.01,1.1,0xcfe3ee);m.tube([-29,.91,46.2],[-27.8,.91,46.9],.015,.015,4,0xc8342c);
+    for(const x of[-28.8,-27.2]){chair(m,x,45.4,-1);chair(m,x,47.6,1)}screen(m,-35.7,1.6,54.6,.1,1);
+    screen(m,-30,2,59.7,3,-1);plate(m,'FLIGHT PLANS',-30,3.9,59.75,.3,0x1f3d5c,WH,-1);screen(m,-14.8,2,59.7,2.4,-1);
+    m.cyl(-15,0,55.5,.25,.25,1,10,0xe4e7e9);m.cyl(-15,1,55.5,.2,.2,.45,10,0x8fd0ee,11);
+    /* restrooms */
+    fieldWall(m,glass,-12,54,-4,54,3,0xdfe6e8,TX.tile,[[1.6,1.4,0,2.3,'door'],[5,1.4,0,2.3,'door']],null);
+    for(const x of[-12,-8])m.box(x,0,57,.16,3,6,0xdfe6e8,0,TX.tile);plate(m,'WC',-8,2.6,53.75,.36,0x1f3d5c,WH);
+    for(const x of[-10.6,-6]){m.rbox(x,0,59,.55,.45,.7,.12,0xf4f6f7,11);m.box(x,.45,59.35,.5,.45,.18,0xf4f6f7,11);m.rbox(x+1.2,.8,59.5,.6,.16,.45,.06,0xf4f6f7,11)}
+    /* outdoor seating by the apron, walkway and planting */
+    flat(-33,41.5,9,5,0xb7ab98,.105,TX.paver);umbrella(m,-35,41.5,0x1f5fa8);umbrella(m,-31,41.5,0xc8342c);
+    flat(-13,42.5,12,3,0xb7ab98,.105,TX.paver);bench(m,-13,43);for(const x of[-17,-7])fld_planter(m,x,43.1,2);
+    /* road side: covered drop-off with the field's name */
+    flat(-20,61.8,30,3.6,0xb7ab98,.105,TX.paver);m.box(-20,3.5,62,14,.24,4.4,0x1f3d5c);m.box(-20,3.4,62,13.6,.1,4,TIMBER,0,TX.wood);
+    for(const x of[-26.5,-13.5])m.cyl(x,0,63.6,.14,.14,3.5,10,0xdfe3e6,9);plate(m,'SPROUT FIELD',-20,4.3,64.1,.6,0x1f3d5c,WH,1);
+    for(const x of[-33,-7]){fld_planter(m,x,61.2,4);m.tree(x+(x<-20?-4:4),61.5,.8,2,false,false)}for(let x=-24;x<=-16;x+=2)m.cyl(x,0,63.7,.1,.1,.8,8,0x454e57,9);
+    for(const x of[-32,-24,-16,-8])wallPack(m,x,3.7,43.6);
+    {const R=roof('term');arcRoof(R,-36,-4,43,60,h+.2,2.2,0xd5dbe0,0xe9e4d8,2.2);for(const x of[-34,-27,-13,-6]){R.cyl(x,0,41.4,.14,.14,h+.4,10,TIMBER,0,TX.wood);R.tube([x,3.4,41.4],[x,4.6,43.6],.09,.09,6,TIMBER)}
+      for(const x of[-30,-10])acUnit(R,x,h+1.5,56)}}
+
+  /* ===== aircraft sales showroom ===== */
+  {const r=room('deal'),h=5.6;floor(r,0xe6e8ea,TX.marble,.11);
+    for(const x of[27,43]){m.cyl(x,.1,51,6.2,6.2,.05,32,0x39434e,11);m.torus([x,.17,51],1,6.2,.07,36,5,0xf2c230,10);chocks(m,x+2.6,52);chocks(m,x-2.6,52)}
+    showPlane(m,glass,'solo',0,27,51,2.75);showPlane(m,glass,'duo',1,43,51,-2.75);
+    fieldWall(m,glass,19,41,51,41,h,0xeef1f4,TX.stucco,[[.6,13.4,.25,4.6],[14.6,2.8,0,3,'door'],[18,13.4,.25,4.6]],null);
+    for(const x of[19,51])fieldWall(m,glass,x,41,x,61,h,0xeef1f4,TX.stucco,[[.8,12,.25,4.6]],null);
+    fieldWall(m,glass,19,61,51,61,h,0x2f3f52,TX.panel,[[4,8,3.4,4.6],[20,8,3.4,4.6]],null);
+    for(const x of[19,33.6,36.4,51])m.box(x,0,41,.4,h,.4,FRAME,9);
+    m.box(35,0,58,4,1.05,1,0x2f3f52,0,TX.panel);m.box(35,1.05,58,4.3,.08,1.2,0xdfe3e6,11);screen(m,34,1.15,58.2,.8,1);chair(m,35,59.4,1);
+    sofa(m,22,58.5,3,false,0x8a949c);lowTable(m,22,56.8,.5);for(const x of[48,49.4])m.box(x,0,58,.7,1.4,.3,0xc8342c);plant(m,20.2,42.4);plant(m,49.8,42.4);plant(m,20.2,59.8);plant(m,49.8,59.8);
+    screen(m,42,1.6,60.75,3.4,-1);fld_lettering(m,'SKYLARK   TWIN HERON',35,4,60.75,.36,WH);
+    for(const s of[-1,1])m.box(35+s*1.55,0,40.8,.1,3,.3,0x1f5fa8);plate(m,'WELCOME',35,3.3,40.7,.34,0x1f5fa8,WH);
+    flat(35,37.5,26,6,0xb7ab98,.105,TX.paver);for(const[x,c]of[[22,0x1f5fa8],[24,0xc8342c],[46,0x2f8f6a],[48,0x1f5fa8]])flagPole(m,x,36,c);for(const x of[25,45])fld_planter(m,x,39.6,4);
+    {const R=roof('deal');R.box(35,h,50.6,33.6,.3,21.4,0xdde2e6,0);R.box(35,h+.3,50.6,32,.3,20,0x6d767e,9);R.box(35,h-.35,39.4,34,.95,1.2,0x1f5fa8);fld_lettering(R,'AIRCRAFT SALES',35,h-.2,38.75,.65,WH,-1,10);
+      for(const x of[19,35,51])R.tube([x,h-1.4,41],[x,h-.2,38.9],.09,.09,6,0xdfe3e6,9);for(const x of[27,35,43])for(const z of[45,51,57])R.cyl(x,h-.1,z,.35,.35,.1,10,0xfff4d6,2);for(const x of[24,32,46])acUnit(R,x,h+.6,56)}}
+
+  /* ===== cargo warehouse with a loading dock ===== */
+  {m.box(87,0,53,24,.8,14,0x8a8f96,0,TX.concrete);m.box(87,.8,53,24,1.4,14,0xa6553f,0,TX.brick);m.box(87,2.2,53,24,3.8,14,0xc9b896,0,TX.siding);
+    for(const x of[80,87,94]){m.box(x,.8,45.9,4.4,3.6,.14,0x454e57,9);m.box(x,x===87?3:.8,45.8,4,x===87?1.3:3.5,.1,0x9aa3ab,9,TX.siding);for(const s of[-1,1])m.box(x+s*1.5,.35,43.9,.3,.5,.3,0x17181b)}
+    m.box(87,0,45,22,.8,2.2,0x8a8f96,0,TX.concrete);flat(87,43.8,22,.4,YE,.1);for(let i=0;i<4;i++)m.box(99+i*.35,0,45,.35,.8-i*.2,2,0x8a8f96,0,TX.concrete);
+    m.box(87,4.7,44.6,23,.18,2.8,YE);for(const x of[76.5,87,97.5])m.tube([x,4.75,44],[x,5.6,46],.05,.05,5,FRAME,9);
+    m.box(87,5.15,45.85,9,1.3,.12,0x2f3f52);fld_lettering(m,'CARGO',87,5.35,45.75,.8,WH);for(const x of[79,95])wallPack(m,x,5.3,45.7);
+    gableRoof(m,75,99,46,60,6,1.9,0x8fa0ad,0xc9b896,.6);container(m,76,39,0x2f6db0);fld_forklift(m,97.5,40);
+    for(let i=0;i<4;i++)m.rbox(80+i*1.6,.85,45.2,1.2,1,1.1,.06,i%2?0xb98a52:0x8a5f3c,0,TX.wood)}
+
+  /* ===== fuel farm and self-service pumps ===== */
+  {flat(-40,38,13,8,0xa5a9ae,.108,TX.concrete);for(const x of[-41,-39]){m.rbox(x,0,38,.8,1.8,.7,.12,0xc8342c,7);m.box(x,1.2,37.6,.55,.4,.05,0x1c4d7a,10);m.box(x,1.75,37.62,.6,.14,.04,WH);
+      m.tube([x+.42,1.4,37.9],[x+.9,.5,37.3],.04,.04,5,0x17181b);m.tube([x+.9,.5,37.3],[x+.45,1,37.6],.04,.04,5,0x17181b)}
+    m.rbox(-40,0,38,4,.18,2.4,.05,0xcfccc4);for(const x of[-43.4,-36.6]){m.cyl(x,0,39.4,.13,.13,4,10,0xd9dde0,9);for(const z of[36.6,39.8])m.cyl(x,0,z,.11,.11,.9,8,YE)}
+    m.box(-40,4,37.8,8.4,.4,5.2,0xf4f1ea);m.box(-40,3.98,35.15,8.5,.46,.12,0xc8342c);fld_lettering(m,'FUEL',-40,4.04,35.05,.34,WH);m.box(-40,3.95,37.8,5,.06,2,0xfff4c8,2);
+    m.box(-41.5,0,42.4,12,.55,.25,CONC,0,TX.concrete);m.box(-41.5,0,48.6,12,.55,.25,CONC,0,TX.concrete);for(const x of[-47.4,-35.6])m.box(x,0,45.5,.25,.55,6.4,CONC,0,TX.concrete);
+    for(const z of[44,47]){m.tube([-46,1.6,z],[-37,1.6,z],1.15,1.15,18,0xeef1f4,7);for(const x of[-46,-37])m.ball(x,1.6,z,1.15,0xeef1f4,18,1,.3,7);for(const x of[-44.6,-38.4]){m.box(x,0,z,.5,.75,1.9,CONC,0,TX.concrete);m.torus([x,1.6,z],0,1.16,.05,20,5,0x8a949c,9)}
+      m.cyl(-41.5,2.7,z,.3,.3,.25,10,0x8a949c,9);for(let i=0;i<8;i++)m.box(-36.5,.2+i*.34,z-.5,.05,.05,.5,YE);m.box(-36.5,0,z-.75,.05,2.9,.05,YE);m.box(-36.5,0,z-.25,.05,2.9,.05,YE);fld_lettering(m,'FUEL',-41.5,1.45,z-1.2,.42,0xc8342c)}
+    m.tube([-46.5,.35,42.9],[-39,.35,42.9],.09,.09,6,0xf2c230,7);m.tube([-39,.35,42.9],[-39,.35,39],.09,.09,6,0xf2c230,7);for(const z of[44,47])m.tube([-46,.35,42.9],[-46,.9,z],.07,.07,5,0x8a949c,9);
+    extinguisher(m,-44,36);plate(m,'NO SMOKING',-41.5,.75,42.1,.2,0xf4f1ea,0xc8342c);fuelBowser(m,-31,45)}
+
+  /* ===== club hangar: the big shared one ===== */
+  {const r=room('club'),h=6;floor(r,0x969ca2,TX.concrete);for(const x of[178,187,196])flat(x,50,.16,17,YE,.115);
+    for(const x of[170,204])fieldWall(m,glass,x,40,x,60,h,0xb8a98a,TX.siding,[[4,4,3.2,4.6],[12,4,3.2,4.6]]);
+    fieldWall(m,glass,170,60,204,60,h,0xb8a98a,TX.siding,[[5,6,3.4,4.8],[23,6,3.4,4.8],[31,1.4,0,2.5,'door']]);
+    doorStack(m,171.9,39.7,3.6,5.4,0x2f7a68);doorStack(m,202.1,39.7,3.6,5.4,0x2f7a68);m.box(187,5.45,39.6,34.4,.28,.55,FRAME,9);m.box(187,5.8,39.75,34,1.3,.2,0x2f7a68,0,TX.siding);fld_lettering(m,'HANGAR 1',187,6.05,39.6,.75,WH);
+    shelves(m,203.3,50,6,true);workbench(m,177,59.2,4,false);toolChest(m,181,59.2,0x1f5fa8);toolChest(m,170.9,52,0xc8342c);tyres(m,171.2,56,3);towBar(m,201,43);chocks(m,183,44);chocks(m,192,45);
+    extinguisher(m,170.4,42);extinguisher(m,203.6,42);for(const x of[172,187,202])wallPack(m,x,5,39.3);
+    arcRoof(roof('club'),170,204,40,60,h+.3,2.8,0x7f9a90,0xb8a98a,.6);}
+
+  /* ===== private hangar: stone, timber and a glazed lounge end ===== */
+  {const r=room('prem'),h=5.6;floor(r,0x6f767e,TX.tile);flat(-122,49,.16,13,YE,.115);
+    fieldWall(m,glass,-132,42,-132,60,h,0x8d8578,TX.stone,[[3,9,1,4.2]],null);fieldWall(m,glass,-112,42,-112,60,h,0x8d8578,TX.stone,[[3,4,3,4.4],[10,4,3,4.4]],null);
+    fieldWall(m,glass,-132,60,-112,60,h,0x3a4450,TX.panel,[[4,12,3.4,4.6]],null);
+    for(const x of[-130.7,-113.3]){m.box(x,0,41.7,2.6,h-.4,.2,0x6d4c35,0,TX.wood);m.box(x,.5,41.55,.5,h-1.6,.05,GLASS,1)}
+    m.box(-122,4.7,41.6,20.4,1.4,.3,0x2f3943,0,TX.panel);fld_lettering(m,'PRIVATE',-122,5,41.4,.7,0xf2d489);
+    sofa(m,-130.5,55,3,true,0x5b2f33);lowTable(m,-128.6,55,.5);toolChest(m,-114,59.3,0x14181d);toolChest(m,-115.4,59.3,0x14181d);shelves(m,-112.8,54,4,true);plant(m,-130.8,59);chocks(m,-119,46);extinguisher(m,-112.4,43.5);
+    for(const x of[-129,-115])wallPack(m,x,4.3,41.35);gableRoof(roof('prem'),-132,-112,42,60,h,2.2,0x454e57,0x3a4450,1);}
+
+  /* ===== T-hangars: four small bays under one roof ===== */
+  {const h=3.9;for(let i=0;i<4;i++){const x0=-196+i*14,r=room('th'+i);floor(r,0x9aa0a6,TX.concrete);flat(x0+7,53,.14,10,YE,.115);
+      if(i%2){m.box(x0+7,0,46,13.6,h-.2,.12,i===1?0xb56b3f:0x3f6f8f,0,TX.siding);for(let u=1;u<13.8;u+=2.5)m.box(x0+u,0,45.9,.1,h-.2,.05,FRAME,9);m.box(x0+7,1.8,45.9,13.6,.14,.05,FRAME,9)}
+      else{m.box(x0+7,h-.25,45.2,13.4,.12,1.8,i?0x3f6f8f:0xb56b3f,0,TX.siding);for(const u of[1,13])m.tube([x0+u,h-1.2,46],[x0+u,h-.2,44.6],.04,.04,5,FRAME,9);workbench(m,x0+2.6,59.2,3,false);toolChest(m,x0+12,59.2,i?0x1f5fa8:0xc8342c);chocks(m,x0+5,48);towBar(m,x0+12.6,50);tyres(m,x0+1.2,56,2)}
+      plate(m,'T'+(i+1),x0+7,h+.12,45.5,.42,0xf2c230,0x17181b);wallPack(m,x0+13,h-.5,45.7)}
+    for(const x of[-196,-182,-168,-154,-140])fieldWall(m,glass,x,46,x,60,h,fld_SIDING,TX.siding,[],null);
+    fieldWall(m,glass,-196,60,-140,60,h,fld_SIDING,TX.siding,[],null);
+    for(let i=0;i<4;i++){const x0=-196+i*14;gableRoof(roof('th'+i),x0,x0+14,46,60,h,1.5,0x8fa0ad,fld_SIDING,.35)}}
+
+  /* ===== tower with its operations block ===== */
+  {m.box(104,0,55,10,.5,10,0x8a8f96,0,TX.concrete);fieldWall(m,glass,99,50,109,50,3.8,0xe4e0d5,TX.stucco,[[1,3,1,2.6],[4.6,1.4,0,2.5,'door'],[6.4,3,1,2.6]]);
+    for(const x of[99,109])fieldWall(m,glass,x,50,x,60,3.8,0xe4e0d5,TX.stucco,[[2,6,1.2,2.6]]);fieldWall(m,glass,99,60,109,60,3.8,0xe4e0d5,TX.stucco,[[2,6,1.2,2.6]]);
+    m.box(104,0,55,8.8,3.7,8.8,0x2b3f55,1);m.box(104.6,0,49.95,1.3,2.45,.1,0x1d2a38,1);m.box(104,3.8,55,11,.3,11,0x44505e);tower(m,104,54,18);acUnit(m,100.8,4.1,57.8);acUnit(m,107.4,4.1,57.8);
+    for(const s of[-1,1])m.tube([104+s*3,18,54],[104+s*3,20.5,54],.04,.03,5,0xdfe3e6,9);m.box(104,2.7,49.3,2.6,.16,1.3,0x1f5fa8);plate(m,'OPS',104,3.2,49.8,.36,0x1f3d5c,WH)}
+
+  /* ===== apron details ===== */
+  for(const[x,n]of[[-45,'1'],[-20,'2'],[22,'3']]){fld_lettering(flatNumber(m),n,x,0,24,3,YE)}
+  for(const x of[-70,0,60]){flat(x,33,2.4,.5,0x33383e,.11);for(let i=-4;i<=4;i++)flat(x+i*.25,33,.08,.5,0x14171a,.113)}
+  for(const x of[-93,-48,12,70,112])extinguisher(m,x,37.6);
+}
+/* fld_lettering() builds upright text; this lays it flat on the apron, reading from the taxiway */
+function flatNumber(m){return{box:(u,v,z,w,h,d,col)=>{const x=u,top=z+(v-1.5);m.quad([x-w/2,.12,top+h],[x+w/2,.12,top+h],[x+w/2,.12,top],[x-w/2,.12,top],col)}}}
+
+/* ---------- meshes and lamps ---------- */
+const fieldCache={};
+function fieldExtras(turn){ /* glass and roofs, built alongside the main airfield mesh */
+  return fieldCache[turn]}
+function buildField(m,turn){
+  const glass=new Model(),roofs={};fieldBuildings(m,glass,id=>roofs[id]||(roofs[id]=new Model()));
+  av().planes.forEach(p=>{if(p.y<1&&airSolids(p.x,p.z,1.5)){const s=standSpot(p.type==='duo'?1:0);Object.assign(p,{x:s.x,z:s.z,h:s.h,v:0})}}); /* a plane saved where a building now stands goes back to its stand */
+  const g=makeMesh(glass.d);g.noShadow=true;fieldCache[turn]={glass:g,roofs:Object.entries(roofs).map(([id,r])=>({id,mesh:withLamps(r)}))};
+}
+function fieldEmit(f,turn){
+  const x=fieldExtras(turn);if(!x)return;put(x.glass,f.x,0,f.z,f.r,1);glassUsed.add(x.glass);
+  const inside=mode==='walk'&&!first?fieldRoomAt(me.x,me.z):null;
+  for(const r of x.roofs){if(inside&&inside.id===r.id)continue;emit(r.mesh,f.x,0,f.z,f.r,1);if(r.mesh.lamps)emit(r.mesh.lamps,f.x,0,f.z,f.r,1)}
+}
+/* light where it is needed: inside the room you are in, and after dark along the buildings and apron */
+function fieldLights(list,night,fx,fz){
+  const f=portFrame();if(!f||!portOpen()||Math.hypot(fx-f.x,fz-f.z)>300)return;
+  const add=(x,y,z,r,k,col=[1,.86,.62])=>{const p=f.at(x,z);list.push({p:[p.x,y,p.z],r,c:col.map(v=>v*k),d:Math.hypot(p.x-fx,p.z-fz)})};
+  const here=mode==='walk'?fieldRoomAt(me.x,me.z):null;
+  if(here)for(const s of[.28,.72])add(here.x0+(here.x1-here.x0)*s,3.4,(here.z0+here.z1)/2,13,.18+.6*night);
+  if(night<.3)return;
+  for(const[x,z]of[[-70,40],[-20,40],[35,38],[87,42],[187,42],[-122,43],[-168,44],[-40,37]])add(x,4.2,z,17,.75*night);
+  for(const x of[-93,-52,62,118])add(x,10,38,30,.8*night,[1,.93,.78]);
 }
 
 
