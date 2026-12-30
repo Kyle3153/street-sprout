@@ -4632,7 +4632,8 @@ function planeSoundTick(dt){
 /* ===================== island ground: hills and headlands around the flat working areas ===================== */
 /* [x, z, height, radius] from each island's centre. The runway, apron, tower, lighthouse and dock stay level. */
 const ISLE_HILLS={cay:[[-120,-105,22,62],[-45,-118,10,42],[120,-102,13,52],[-190,62,13,52],[172,72,8,44],[215,-92,6,34]],
-  atoll:[[-100,-122,8,62],[140,-112,9,56],[-220,60,7,50]],slate:[[-130,-128,34,82],[80,-150,24,62],[205,95,15,62],[-215,70,19,60]]};
+  atoll:[[-100,-122,8,62],[140,-112,9,56],[-220,60,7,50]],slate:[[-130,-128,34,82],[80,-150,24,62],[205,95,15,62],[-215,70,19,60]],
+  timber:[[-170,-160,30,100],[60,-175,22,90],[240,-130,26,95],[-280,40,20,80],[250,110,18,85],[-150,160,12,70]]};
 const rectGap=(x,z,x0,x1,z0,z1)=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1));
 const smooth01=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 /* height at a spot measured from the island's centre */
@@ -5784,7 +5785,9 @@ const AV={
     {id:'atoll',name:'Pine Atoll',dist:15000,bearing:Math.PI+.62,level:17,rx:340,rz:178,rw:500,surface:'paved',fuelPrice:10,homeFuel:6,repair:true,priceMul:1.25,payBase:48,payRate:.28,
     goods:['lumber','sbeam','window','electronics','machinery','luxstone','rareplant','beam']},
     {id:'slate',name:'Slate Key',dist:21000,bearing:Math.PI-.55,level:20,rx:320,rz:200,rw:480,surface:'paved',fuelPrice:11,homeFuel:6,repair:true,priceMul:1.35,payBase:75,payRate:.36,
-    goods:['steel','sbeam','electronics','machinery','luxstone','rareplant','fasteners']}],
+    goods:['steel','sbeam','electronics','machinery','luxstone','rareplant','fasteners']},
+    {id:'timber',name:'Timber Island',dist:26000,bearing:Math.PI+1.18,level:22,rx:420,rz:250,rw:520,surface:'paved',fuelPrice:12,homeFuel:6,repair:true,priceMul:1.1,payBase:95,payRate:.4,
+    goods:['lumber','beam','window','rareplant']}],
   projects:{tech:['Smart city network','electronics',10,'+$40 a minute city grant'],works:['Factory modernisation','machinery',10,'Production 15% faster'],
     garden:['Botanical avenues','rareplant',10,'+3 happiness everywhere'],facade:['Luxury finishes','luxstone',10,'+5% residential tax']},
   xp:{port:150,first:100,perUnit:2,unitCap:200,milestones:[[25,50],[100,100],[250,200]]},stockEvery:600000,
@@ -5850,10 +5853,11 @@ const paved=p=>{if(inPort(p))return true;if(onRunway(p))return true;const c=isla
 
 /* ---------- solids ---------- */
 /* airport, local metres: [x, z, width, depth, height]. The hangar is open at the front so aircraft can taxi in. */
+const ISLE_EXTRA={timber:[[91,37,7,10,3],[66,38,15,8,4]]};
 const ISLE_SOLIDS=[[-55,58,30,16,7],[15,55,16.3,8.3,6],[27,45,.4,.4,4],[37,45,.4,.4,4],[27,52,.4,.4,4],[37,52,.4,.4,4],[66,40,16,10,2.5],[-10.6,46,.3,.3,2.4],[-5.4,46,.3,.3,2.4],[-12,72,4,4,2],[34,70,3,3,1.5],[66,62,3.5,3.5,2],[48,70,5,4.5,2.5],[46,52,4,4,5],[-96,-58,.6,.6,6],[-16,60,6,6,11],[120,66,6,6,14],[56,11,6,2.5,5],[63,11,6,2.5,2.5],[69,22,2.5,6,2.5],[-84,58,11,8,5],[-84,73,9,8,5],[49,13,1.4,2.4,2.5]];
 const isleTreesC={};
 function isleTrees(d){if(isleTreesC[d.id])return isleTreesC[d.id];const m=new Model();m.seed=401+AV.islands.indexOf(d)*57;const T_=isleTreesC[d.id]=[];
-  for(let i=0;i<900&&T_.length<150;i++){const a=m.rnd()*6.283,r=Math.sqrt(m.rnd()),x=Math.cos(a)*r*(d.rx-16),z=Math.sin(a)*r*(d.rz-14);
+  for(let i=0;i<2200&&T_.length<(d.id==='timber'?330:150);i++){const a=m.rnd()*6.283,r=Math.sqrt(m.rnd()),x=Math.cos(a)*r*(d.rx-16),z=Math.sin(a)*r*(d.rz-14);
     if(Math.abs(z+20)<38||x>-100&&x<78&&z>-8&&z<84||x>100&&x<140&&z>48&&z<84||nearTrack(x,z,4)||Math.hypot(x+190,z-62)<9||Math.abs(x)<9&&z>40)continue;T_.push([x,z,.9+m.rnd()*.8,m.rnd()<.6?5:0])}
   return T_}
 function airSolids(px,pz,r,above=0){
@@ -5865,7 +5869,7 @@ function airSolids(px,pz,r,above=0){
 function offMapSolid(px,pz,r,above=0){
   if(!onIsland(px,pz,3))return true;
   const d_=islandNear(px,pz),c=islandCentre(d_),a=px-c.x,b=pz-c.z;
-  for(const[x,z,w,d,h]of ISLE_SOLIDS)if(h>above&&Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)return true;
+  for(const[x,z,w,d,h]of[...ISLE_SOLIDS,...ISLE_EXTRA[d_.id]||[]])if(h>above&&Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)return true;
   if(above<5)for(const[x,z,s]of isleTrees(d_))if(Math.hypot(a-x,b-z)<r+.25*s)return true;
   return false;
 }
@@ -5990,7 +5994,7 @@ function isleModel(d){
   const ring=(k0,y0,k1,y1,col,t)=>{for(let i=0;i<n;i++)m.quad(P(k0,y0,i),P(k0,y0,i+1),P(k1,y1,i+1),P(k1,y1,i),col,0,t)};
   isleGround(m,d);isleScenery(m,d);
   ring(1,0,1.07,-.25,0xecd9a6,TX.dirt);ring(1.07,-.25,1.2,-1.6,0xd5c28c,TX.dirt);ring(1.2,-1.6,1.3,-2.2,0x63b7b0,0);ring(1.3,-2.2,1.5,-3,0x3f7f8c,0);
-  const flat=flatOn(m),rw=d.rw,h=rw/2,YE=0xf2c230,roof=[0x2f6a58,0x1f5fa8,0x8a4a86][AV.islands.indexOf(d)];
+  const flat=flatOn(m),rw=d.rw,h=rw/2,YE=0xf2c230,roof=[0x2f6a58,0x1f5fa8,0x8a4a86,0x8c5a2b][AV.islands.indexOf(d)];
   runway(m,flat,-20,rw,18);
   /* turning pads at both ends */
   for(const s of[-1,1]){flat(s*(h-6),-33,16,10,0x41454c,.062,TX.asphalt);flat(s*(h-6),-32,10,.3,YE,.095)}
@@ -6314,7 +6318,8 @@ Object.assign(CFG.goods,{hardwood:['Premium hardwood',0,0,'import',{},110],grani
 const SUPPLIERS={
   cay:{about:'General construction supplies, fixtures and electrics',mul:1,fuel:1.2,goods:['fasteners','window','door','drywall','insulation','roofing','paving','gdoor','electronics','machinery','rareplant']},
   atoll:{about:'Timber, plywood, furniture and hardwood',mul:1.02,fuel:1.3,goods:['timber','lumber','plywood','beam','chair','table','cabinet','bed','sofa','decor','hardwood','rareplant']},
-  slate:{about:'Steel, concrete, masonry, stone and alloys',mul:1.05,fuel:1.4,goods:['steel','rebar','sbeam','concrete','cement','block','granite','marble','alloy','luxstone']}};
+  slate:{about:'Steel, concrete, masonry, stone and alloys',mul:1.05,fuel:1.4,goods:['steel','rebar','sbeam','concrete','cement','block','granite','marble','alloy','luxstone']},
+  timber:{about:'Sawmill island: lumber, beams and plywood at a discount, and premium hardwood',mul:.72,fuel:1.5,goods:['timber','lumber','plywood','beam','hardwood']}};
 for(const d of AV.islands){const s=SUPPLIERS[d.id];Object.assign(d,{goods:s.goods,priceMul:s.mul,fuelPrice:s.fuel,homeFuel:1})}
 const exclusive=k=>CFG.goods[k][3]==='import';
 const sellsIt=k=>AV.islands.filter(d=>d.goods.includes(k));
@@ -7460,7 +7465,7 @@ function avTick(dt){
 }
 
 /* island colours for the little round map, and the destination marker the cockpit points at */
-const ISLE_DOT={cay:'#ffd23f',atoll:'#ff8a5c',slate:'#d7a6ff'};
+const ISLE_DOT={cay:'#ffd23f',atoll:'#ff8a5c',slate:'#d7a6ff',timber:'#8fe06a'};
 function setMarker(id){if(id!=='home')av().dest=id;fc.dest=id;saveNow()}
 
 /* ===================== one world map: the city camera, stretched over the whole playable world =====================
@@ -8556,7 +8561,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='6e1b48b713',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='1b4632576b',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -10334,7 +10339,8 @@ function islePalm(m,x,z,s){m.solid(x,z,.6*s,.6*s,4);const lean=(m.rnd()-.5)*1.4*
 const ISLE_LOOK={
   cay:{wall:0xf6f0e2,tex:TX.stucco,trim:0x2f9a8f,roof:0x4fc0b3,tree:9},
   atoll:{wall:0xa8774a,tex:TX.wood,trim:0x2f5a3c,roof:0x8a5a3c,tree:1},
-  slate:{wall:0x9aa0a6,tex:TX.stone,trim:0x4d4a6a,roof:0x8b90a8,tree:0}};
+  slate:{wall:0x9aa0a6,tex:TX.stone,trim:0x4d4a6a,roof:0x8b90a8,tree:0},
+  timber:{wall:0x8d5f3c,tex:TX.wood,trim:0x2f4a2c,roof:0x3f6b3a,tree:1}};
 function isleAirfield(m,d){
   const L=ISLE_LOOK[d.id]||ISLE_LOOK.cay,name=d.name.toUpperCase(),flat=flatOn(m),GLASS=0x6fa7cf,PALE=0xf4f1ea,DARK=0x39434f;
   /* ----- terminal: glazed hall, porch and the island's name ----- */
@@ -10359,6 +10365,13 @@ function isleAirfield(m,d){
   flat(66,40,18,13,0x8f8676,.08,TX.gravel);
   if(d.id==='atoll'){for(let r=0;r<3;r++)for(let i=0;i<5-r;i++){const X=59+i*.95+r*.47;m.tube([X,.5+r*.8,35],[X,.5+r*.8,42],.46,.46,10,r%2?0x6d4327:0x7d4f2e,0,TX.wood);m.ball(X,.5+r*.8,35,.44,0xd9a86a,10,1,.12)}
     for(let i=0;i<5;i++)m.rbox(72,.1+i*.34,38,3.4,.3,1.6,.02,0xc9955a,0,TX.wood)}
+  else if(d.id==='timber'){
+    /* the sawmill: an open shed over the saw bench, with logs going in and planks coming out */
+    for(const X of[59,73])for(const Z of[34.5,42])m.box(X,0,Z,.3,4,.3,0x6d4327,0,TX.wood);m.box(66,4,38.2,15.6,.3,9,0x3f6b3a,9,TX.siding);plate(m,'SAWMILL',66,4.7,33.7,.4,0x2f4a2c,PALE,-1);
+    m.box(64,0,38,5,.9,1.3,0x59636d,9);m.cyl(64,.9,38,.06,.06,.5,6,0x59636d,9);m.tube([64,1.35,37.94],[64,1.35,38.06],.75,.75,20,0xd9dde0,9);m.tube([60.2,1.2,38],[63,1.2,38],.42,.42,10,0x7d4f2e,0,TX.wood);
+    for(let i=0;i<8;i++)m.rbox(70,.1+i*.3,38,4,.26,1.8,.02,i%2?0xc9955a:0xd9a86a,0,TX.wood);
+    for(let r=0;r<3;r++)for(let i=0;i<6-r;i++){const X=88+i*1.05+r*.52;m.tube([X,.55+r*.9,32],[X,.55+r*.9,42],.5,.5,9,r%2?0x6d4327:0x7d4f2e,0,TX.wood);m.ball(X,.55+r*.9,32,.48,0xd9a86a,9,1,.12)}
+    m.solid(91,37,7,10,3)}
   else if(d.id==='slate'){for(const[X,Z,s,c]of[[60,37,2.2,0x8d8a86],[63,37,1.8,0xe9e6df],[61,42,1.7,0xb7aeb4],[66,41,2.4,0xe9e6df],[70,37,1.6,0x6f6c70]]){m.rbox(X,.08,Z,s,s*.7,s,.06,c,0,TX.marble);if(s>1.9)m.rbox(X+.2,.08+s*.7,Z,s*.7,s*.45,s*.7,.05,c,0,TX.marble)}
     for(let i=0;i<9;i++)m.rbox(71+(i%3)*.65,.1+(i/3|0)*.3,42,.55,.28,2.4,.04,0xc7d0da,9)}
   else{for(let i=0;i<8;i++)m.rbox(59+(i%4)*2,.08+(i>3?1.3:0),37,1.7,1.25,1.7,.06,[0xb98a52,0x2f9a8f,0xf2c230,0xc8342c][i%4],0,TX.wood);
