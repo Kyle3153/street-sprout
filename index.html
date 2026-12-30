@@ -310,7 +310,7 @@ button.on{background:linear-gradient(#ffd04a,#f0900c)}
 #play #bAct{background:linear-gradient(#ffd04a,#f07c0c)}#play #bAct.held{filter:brightness(1.25)}
 #play button.held{filter:brightness(1.35)}
 #play #bLights.on{outline:3px solid #fff}
-#toast{white-space:normal;line-height:1.3;padding:6px 14px}
+#toast{z-index:30;white-space:normal;line-height:1.3;padding:6px 14px}
 #cats button{width:60px}#cats small{text-shadow:0 1px 2px #000a;letter-spacing:-.2px}
 
 /* ---- flying ---- */
@@ -7139,7 +7139,7 @@ function showTitle(msg){
   const big=(t,fn,on)=>{const b=btn(t,el('div',undefined,p,'line'),fn,on);b.classList.add('wide');return b};
   big(latest?'▶ Continue · '+latest.rec.name:'▶ Continue Game',()=>loadAndPlay(latest.row.id),true).disabled=!latest;
   const r=el('div',undefined,p,'line three');btn('＋ New City',r,showNew);btn('📂 Load City',r,()=>showLoad());btn('⚙️ Settings',r,()=>showSettings(()=>showTitle()));
-  if(mpOffered()){const m=el('div',undefined,p,'line');btn('👥 Host Multiplayer',m,()=>{if(!latest)return toast('Make a city first');loadAndPlay(latest.row.id);mpHostScreen()}).id='mpTitleHost';btn('🔗 Join Multiplayer',m,()=>mpJoinScreen()).id='mpTitleJoin'}
+  if(mpOffered()){const m=el('div',undefined,p,'line');btn('👥 Host Multiplayer',m,()=>{if(!latest)return showTitle('To host, you need a city on this site first. Tap New City, or Load City to import your old one, then Host.');loadAndPlay(latest.row.id);mpHostScreen()}).id='mpTitleHost';btn('🔗 Join Multiplayer',m,()=>mpJoinScreen()).id='mpTitleJoin'}
   el('div',storageNote(),p,'note');
 }
 function showNew(){
@@ -7546,7 +7546,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=1,MP_BUILD='5970dc149a',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=1,MP_BUILD='081cf89df8',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
