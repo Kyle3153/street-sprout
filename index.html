@@ -74,6 +74,7 @@ body.wmap #mapScale,#mapScale{display:block}
 /* in build mode the bar and ruler keep clear of the building tools */
 body:not(.wmap) #mapBar{bottom:auto;top:160px}body:not(.wmap) #mapScale{left:42%}body.wmap #savechip{display:none}body:not(.wmap) #mapCard{top:232px}
 body.wmap #play,body.wmap .fly,body.wmap #carPins,body.wmap #stats{display:none!important}
+.wbar{margin:4px 0}.wbar>div{display:flex;justify-content:space-between;gap:8px}.wbar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}.wbar u{display:block;height:100%;text-decoration:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -623,6 +624,10 @@ const CFG={
     parking:{name:'Parking lot',level:1,jobs:0,need:{},price:100,time:5,pay:0,xp:5,color:0x2f6fd0},
     furnish:{name:'Furniture store',level:7,jobs:7,need:{concrete:3,lumber:4,window:2},price:700,time:60,pay:700,xp:45,color:0x8a5f3c},
     cityhall:{name:'City hall',level:5,jobs:10,need:{concrete:6,block:4,window:4},price:1500,time:90,pay:600,xp:80,color:0x2f4f7f},
+    convenience:{name:'Convenience store',level:1,jobs:3,need:{lumber:2,concrete:1},price:150,time:25,pay:200,xp:20,color:0x2f8f6a},
+    supermarket:{name:'Supermarket',level:11,jobs:18,need:{concrete:8,sbeam:2,window:4},price:2500,time:150,pay:2400,xp:90,color:0x3f9b53,trade:20},
+    office:{name:'Office building',level:10,jobs:40,need:{concrete:10,sbeam:5,window:10},price:5000,time:200,pay:4500,xp:160,color:0x4a6f99,trade:30},
+    hotel:{name:'Hotel',level:14,jobs:20,need:{concrete:12,sbeam:4,window:8,drywall:5,bed:4},price:8000,time:240,pay:7000,xp:220,color:0x8a4a86,trade:60},
     mall:{name:'Shopping center',level:9,jobs:30,need:{concrete:10,sbeam:3,window:8},price:3500,time:180,pay:3200,xp:110,color:0x2f8f83}},
   /* services: capacity in people (utilities) or coverage radius in tiles; "from" is the population at which residents start to need it */
   civic:{
@@ -630,11 +635,19 @@ const CFG={
     water:{name:'Water tower',cat:'Utilities',level:1,price:450,upkeep:3,cap:220,from:1},
     sewage:{name:'Sewage works',cat:'Utilities',level:2,price:600,upkeep:4,cap:320,from:30},
     garbage:{name:'Recycling depot',cat:'Utilities',level:2,price:500,upkeep:4,cap:320,from:40},
-    fire:{name:'Fire station',cat:'Services',level:5,price:1200,upkeep:8,radius:8,from:60},
-    police:{name:'Police station',cat:'Services',level:7,price:1500,upkeep:10,radius:9,from:100},
-    clinic:{name:'Clinic',cat:'Services',level:9,price:2200,upkeep:14,radius:10,from:150}},
+    wind:{name:'Wind turbine',cat:'Utilities',level:8,price:1400,upkeep:3,cap:350,supplies:'power'},
+    bigpower:{name:'Large power station',cat:'Utilities',level:14,price:6000,upkeep:24,cap:1800,supplies:'power'},
+    treatment:{name:'Water treatment plant',cat:'Utilities',level:12,price:4500,upkeep:18,cap:1500,supplies:'water'},
+    school:{name:'Elementary school',cat:'Services',level:6,price:1600,upkeep:12,radius:9,from:80,serves:600},
+    highschool:{name:'High school',cat:'Services',level:13,price:4200,upkeep:26,radius:14,serves:1800,gives:'school'},
+    hospital:{name:'Hospital',cat:'Services',level:16,price:9000,upkeep:50,radius:16,serves:4000,gives:'clinic'},
+    fire:{name:'Fire station',cat:'Services',level:5,price:1200,upkeep:8,radius:8,from:60,serves:900},
+    police:{name:'Police station',cat:'Services',level:7,price:1500,upkeep:10,radius:9,from:100,serves:1100},
+    clinic:{name:'Clinic',cat:'Services',level:9,price:2200,upkeep:14,radius:10,from:150,serves:800}},
   parks:{park:{name:'Park',level:2,price:150,radius:4,v:2},fountain:{name:'Fountain plaza',level:7,price:300,radius:4,v:0},gazebo:{name:'Gazebo garden',level:7,price:250,radius:4,v:1},
     clocktower:{name:'Town clock tower',level:12,price:2500,radius:6,v:0,landmark:true},spire:{name:'Skyline spire',level:20,price:9000,radius:8,v:0,landmark:true},
+    playground:{name:'Playground',level:3,price:120,radius:3,v:0},cgarden:{name:'Community garden',level:4,price:160,radius:3,v:0},
+    sports:{name:'Sports field',level:8,price:600,radius:5,v:0},plaza:{name:'Town plaza',level:9,price:500,radius:4,v:0},recreation:{name:'Recreation centre',level:11,price:1800,radius:7,v:0},
     trees:{name:'Tree grove',level:1,price:40,deco:true},flowers:{name:'Flower garden',level:1,price:60,deco:true}},
   /* ---- vehicles: top speed (mph), seconds from 0 to 40, braking (m/s2), steering response, grip, body roll, suspension firmness, mpg, tank (US gallons), price.
      Nothing may exceed maxMph. engine: [idle pitch Hz, pitch per m/s, waveform, loudness] ---- */
@@ -653,7 +666,7 @@ const CFG={
   /* NPC traffic, mph */
   npcMph:{home:19,road:27},
   /* ---- happiness: what each thing is worth, out of 100 ---- */
-  happy:{base:62,park:11,shop:9,jobs:8,fire:6,police:6,clinic:6,noFire:6,noPolice:6,noClinic:7,power:30,water:30,sewage:10,garbage:10,unemployed:14,pollution:16,congestion:9,noRoad:35,
+  happy:{base:62,park:11,shop:9,jobs:8,fire:6,police:6,clinic:6,school:5,noFire:6,noPolice:6,noClinic:7,noSchool:5,power:30,water:30,sewage:10,garbage:10,unemployed:14,pollution:16,congestion:9,noRoad:35,
     ease:45},
   /* residents moving in or out, as a share of capacity per minute, from each happiness level up */
   migrate:[[90,.6],[75,.35],[60,.18],[45,0],[30,-.04],[15,-.09],[0,-.16]],
@@ -673,6 +686,8 @@ const CFG={
     ['made50','Collect 50 materials','made',50,500,50],['happy','Reach 80% happiness with 40 residents','happy40',80,1000,80],['land','Buy more land','land',1,500,50],
     /* a fifth value is the city level an objective appears at */
     ['res5','Construct 5 residential buildings','houses',5,300,40],['p100','Reach a population of 100','pop',100,900,80],['made10','Produce 10 construction materials','made',10,150,20],
+    ['com5','Run 5 businesses','shops',5,900,80,6],['lights','Keep power on for 10 homes','powered',1,500,60],['profit','Earn $200 a minute after costs','income',200,800,90,4],
+    ['indus','Build an industrial district: 6 workshops','makers',6,1200,100,6],['airp','Open the city airport','airport',1,2000,150,15],['p5000','Reach a population of 5,000','pop',5000,20000,600,20],
     ['groc','Build a grocery store','grocery',1,400,40,3],['dlr','Unlock the vehicle dealership','level',4,500,0],['car1','Buy your first vehicle','cars',1,400,50,4],['newpark','Construct a new park','parks',1,200,25,2]]
 };
 
@@ -1240,7 +1255,7 @@ function homeModel(k,v,hi){const m=new Model();m.seed=600+v*19+k.length*7;
     const f=-1.2+d/2;m.door(0,.14,f,0x2f3b46,2.6,2.2);m.rbox(0,3,f+.8,4.6,.18,1.6,.05,0x39434f,9);walk(0,f+.2,2.6);m.tree(-6.4,6,1.1,0,hi);m.tree(6.4,6,1.1,3,hi)}
   if(INTERIORS[k]?.swap&&hi)lobbySolids(m,k);
   return m}
-function shopModel(k,hi){const m=new Model();m.seed=800+k.length*13;const c=CFG.shops[k].color,cream=0xf0ebdf;pad(m,0xbdb8ae,TX.paver);
+function shopModel(k,hi){if(MORE[k])return moreModel(k,hi);const m=new Model();m.seed=800+k.length*13;const c=CFG.shops[k].color,cream=0xf0ebdf;pad(m,0xbdb8ae,TX.paver);
   const front=(x,z,w,d,h,wall,tex)=>{flat(m,x,z,w,h,d,wall,c,tex);const f=z+d/2,ww=w*.3;m.rbox(x,h-.95,f+.1,w-.9,1,.18,.08,c,7);for(let i=0;i<7;i++)m.rbox(x-1.5+i*.5,h-.74,f+.22,.28,.36+(i*3%2)*.12,.04,.08,cream,10);
     for(const s of[-1,1]){m.rbox(x+s*(w/2-.14),.14,f+.06,.34,h,.16,.06,trimC);m.ball(x+s*(w*.5-.7),h-.42,f+.3,.13,0xffe4a8,8,.8,1,2);m.tube([x+s*(w*.5-.7),h-.3,f],[x+s*(w*.5-.7),h-.36,f+.3],.03,.03,5,darkC)}
     m.rbox(x,.14,f+.45,2.2,.07,.8,.02,0x3f444b,0,TX.carpet);
@@ -1259,7 +1274,7 @@ function shopModel(k,hi){const m=new Model();m.seed=800+k.length*13;const c=CFG.
     else if(k==='hardware'){for(let i=0;i<5;i++)m.rbox(-5,.14+i*.22,4.8,3,.19,1.3,.02,0xd9b37a,0,TX.wood);for(let i=0;i<5;i++)m.cyl(3.4+i*.8,.14,4.8,.33,.33,.85,10,[0xd9453f,0x2f6fd0,0xf2c230,0x3aa56b,0xd9453f][i],7);m.solid(-5,4.8,3,1.3,1.3);m.solid(5,4.8,4,.8,1);bays(m,-2.7,4.6,2);car_(m,0,4.6,0xc0453f)}
     else for(const x of[-3.4,3.4]){m.tube([x-1,1.55,f+2.6],[x+1,1.55,f+2.6],.035,.035,6,0x8d949c,9);for(const q of[-1,1])m.tube([x+q,.14,f+2.6],[x+q,1.55,f+2.6],.03,.03,6,0x8d949c,9);for(let j=0;j<5;j++)m.rbox(x-.7+j*.35,.75,f+2.6,.24,.75,.6,.07,[0xd8574e,0x2f6fd0,0xf2c230,0x3aa56b,0x9d7ad8][j],0,TX.carpet);m.solid(x,f+2.6,2.1,.7,1.6)}}
   return m}
-function civicModel(k,hi){const m=new Model();m.seed=900+k.length;
+function civicModel(k,hi){if(MORE[k])return moreModel(k,hi);const m=new Model();m.seed=900+k.length;
   if(INTERIORS[k]){pad(m,0xbdb8ae,TX.paver);intFar(m,k,INTERIORS[k].col,hi);return m}
   if(k==='power'){pad(m,0x8f9a72,TX.gravel);for(const z of[-4.8,-.8,3.2])for(const x of[-4.2,1.2]){m.quad([x-2.2,.9,z+1.5],[x+2.2,.9,z+1.5],[x+2.2,2.4,z-1],[x-2.2,2.4,z-1],0x24406e,9);for(const s of[-1.7,1.7])m.box(x+s,.14,z-.6,.14,2,.14,0x8d949c,9);m.solid(x,z,4.4,2.6,2.4)}
     flat(m,5.8,-3,2.8,2.8,3.4,0x9aa2aa,0x39434f,TX.panel);m.door(5.8,.14,-1.3,0xf2c230,2.2,1);m.fence(-7.6,6.8,7.6,6.8,0x8d949c,1.8);m.fence(-7.6,-7.6,7.6,-7.6,0x8d949c,1.8)}
@@ -1980,6 +1995,7 @@ function meshFor(i,v){
   if(CFG.homes[r.k])return r.k==='starter'?M.house[v%M.house.length]:homeMesh(r.k,v%6);
   if(CFG.parks[r.k]?.landmark)return landmarkMesh(r.k);if(CFG.shops[r.k])return shopMesh(r.k);if(CFG.makers[r.k])return makerMesh(r.k);if(CFG.civic[r.k])return civicMesh(r.k);
   if(r.k==='trees'||r.k==='flowers')return decoMesh(r.k);
+  if(MORE[r.k])return moreMesh(r.k);
   if(t==='park')return M.park[city.b[i]?CFG.parks[r.k].v:v%M.park.length];
   return M[t][v%M[t].length];
 }
@@ -2569,7 +2585,7 @@ function fixCity(c,legacy){
     out.kept=[];if(l>=8)out.kept.push(...Object.keys(had));
     for(const[k,v]of Object.entries(CFG.goods))if(v[2]<=l||k==='chair'&&l>=7)out.kept.push(k);
     const was={brick:4,large:3,luxury:5,duplex:6,grocery:2,coffee:2,hardware:4,park:3,fountain:3,gazebo:3,furniture:7,supply:3,restaurant:3,clothing:3,gas:4};
-    for(const[k,v]of Object.entries(was))if(v<=l)out.kept.push(k);out.lvlPaid=l}out.fuelMode=['normal','reduced','unlimited'].includes(c.fuelMode)?c.fuelMode:'normal';out.trend=n(c.trend,0,-1e6,1e6);out.starterStation=!!c.starterStation;if(Number.isFinite(c.grantAt))out.grantAt=c.grantAt;out.instant=c.instant!==false;out.mats=!!c.mats;out.named=!!c.named;out.gotHome=!!c.gotHome;
+    for(const[k,v]of Object.entries(was))if(v<=l)out.kept.push(k);out.lvlPaid=l}out.taxRate=n(c.taxRate,1,.6,1.4);out.fuelMode=['normal','reduced','unlimited'].includes(c.fuelMode)?c.fuelMode:'normal';out.trend=n(c.trend,0,-1e6,1e6);out.starterStation=!!c.starterStation;if(Number.isFinite(c.grantAt))out.grantAt=c.grantAt;out.instant=c.instant!==false;out.mats=!!c.mats;out.named=!!c.named;out.gotHome=!!c.gotHome;
   for(const[k,v]of Object.entries(c.inv||{}))if(has(CFG.goods,k))out.inv[k]=n(v,0,0,1e6)|0;
   if(Array.isArray(c.land)&&c.land.length===PN*PN)out.land=c.land.map(Boolean);
   if(c.tut)out.tut={step:n(c.tut.step,0,0,30)|0,done:!!c.tut.done,skipped:!!c.tut.skipped,replay:!!c.tut.replay};
@@ -2653,9 +2669,9 @@ function moveIn(i){
 let sum=null,homesPeople=0;
 const dirtyCity=()=>{sum=null};
 let cover=null,coverSig='';
-const COVER={park:1,shop:2,fire:4,police:8,clinic:16,pollution:32};
+const COVER={park:1,shop:2,fire:4,police:8,clinic:16,pollution:32,school:64};
 function coverMap(parks,shopAt,svc,fac){
-  const lists=[[COVER.park,parks],[COVER.shop,shopAt.map(([x,z])=>[x,z,6])],[COVER.fire,svc.fire||[]],[COVER.police,svc.police||[]],[COVER.clinic,svc.clinic||[]]];
+  const lists=[[COVER.park,parks],[COVER.shop,shopAt.map(([x,z])=>[x,z,6])],[COVER.fire,svc.fire||[]],[COVER.police,svc.police||[]],[COVER.clinic,svc.clinic||[]],[COVER.school,svc.school||[]]];
   let h=fac.length;for(const[bit,l]of lists)for(const[x,z,r]of l)h=(Math.imul(h,31)+x*1000003+z*1009+r*37+bit)|0;for(const[x,z]of fac)h=(Math.imul(h,31)+x*1000003+z*1009)|0;
   const sig=N+':'+h+':'+lists.map(([,l])=>l.length).join();if(sig===coverSig)return cover;
   coverSig=sig;cover=cover&&cover.length===N*N?cover.fill(0):new Uint8Array(N*N);
@@ -2673,16 +2689,16 @@ const areaOf=(s,x,z,r)=>{const M1=N+1,a=Math.max(0,x-r),b=Math.max(0,z-r),c=Math
 const homeRec_=i=>city.b[i]||(city.b[i]={k:IMPLIED[grid[i]]});
 function cityInfo(){
   if(sum)return sum;
-  const H=CFG.happy,homes=[],parks=[],fac=[],shopAt=[],svc={},roads=grid.reduce((a,t)=>a+(t==='road'),0);let jobs=0,shops=0,makers=0,stations=0,nParks=0,upkeep=0,capacity={power:0,water:0,sewage:0,garbage:0},use=0;
+  const H=CFG.happy,homes=[],parks=[],fac=[],shopAt=[],svc={},roads=grid.reduce((a,t)=>a+(t==='road'),0);let jobs=0,shops=0,makers=0,stations=0,nParks=0,upkeep=0,capacity={power:0,water:0,sewage:0,garbage:0},use=0,shopJobs=0,trade=0,utilCost=0,parkCost=0;const serves={};
   linkRoads();
   grid.forEach((t,i)=>{if(!t||t==='road'||t==='lot'||t==='air')return;const r=recAt(i);if(!r)return;const x=i%N,z=i/N|0,d=defOf(r.k),on=t==='park'||connected(x,z);
     if(r.fresh)return;
     if(CFG.homes[r.k]){homes.push({i,x,z,d,r,on});return}
     if(!on)return;
-    if(t==='shop'){if(r.k==='parking')return;shops++;jobs+=d.jobs;use+=6;shopAt.push([x,z,d.jobs]);if(r.k==='gas')stations++}
+    if(t==='shop'){if(r.k==='parking')return;shops++;jobs+=d.jobs;shopJobs+=d.jobs;trade+=d.trade||0;use+=6;shopAt.push([x,z,d.jobs]);if(r.k==='gas')stations++}
     else if(t==='factory'){makers++;jobs+=10;use+=10;fac.push([x,z])}
-    else if(t==='civic'){upkeep+=d.upkeep;if(d.cap)capacity[r.k]+=d.cap*(r.big?5:1);else(svc[r.k]||(svc[r.k]=[])).push([x,z,d.radius])}
-    else if(d.radius){nParks++;upkeep+=CFG.parkUpkeep;parks.push([x,z,d.radius])}});
+    else if(t==='civic'){upkeep+=d.upkeep;if(d.cap){utilCost+=d.upkeep;capacity[d.supplies||r.k]+=d.cap*(r.big?5:1)}else{const g=d.gives||r.k;(svc[g]||(svc[g]=[])).push([x,z,d.radius]);serves[g]=(serves[g]||0)+(d.serves||1000)}}
+    else if(d.radius){nParks++;upkeep+=CFG.parkUpkeep;parkCost+=CFG.parkUpkeep;parks.push([x,z,d.radius])}});
   /* your own household counts too */
   const own_=home&&!sandbox&&!city.legacy?4:0;
   const capPop=homes.reduce((a,h)=>a+h.d.pop,0),potential=capPop+own_;
@@ -2696,10 +2712,14 @@ function cityInfo(){
   /* people and workplaces per tile, so crowding is quick to add up in big cities */
   const crowd=new Float32Array(N*N);for(const h of homes)crowd[h.i]+=h.res;for(const[a,b,j]of shopAt)crowd[b*N+a]+=j*2;
   const C=coverMap(parks,shopAt,svc,fac);areaSums(crowd);
+  /* a service that covers more people than it can serve does less for each of them */
+  const reach={};for(const k of['fire','police','clinic','school']){const covered=homes.reduce((a,h)=>a+(C[h.i]&COVER[k]?h.res:0),0);reach[k]=covered>(serves[k]||0)?Math.max(.3,(serves[k]||0)/covered):1}
+  const taxRate=city.taxRate||1;
   for(const h of homes){const c_=C[h.i];let v=H.base+(city.av?.projects?.garden?3:0);const miss=[],good=[];
     if(c_&COVER.park){v+=H.park;good.push('park')}else if(potential>=20)miss.push('park');
     if(c_&COVER.shop){v+=H.shop;good.push('shop')}else if(potential>=30&&level()>=3)miss.push('shop');
-    for(const k of['fire','police','clinic']){const K=k[0].toUpperCase()+k.slice(1);if(c_&COVER[k]){v+=H[k];good.push(k)}else if(needs(k)){v-=H['no'+K];miss.push(k)}}
+    for(const k of['fire','police','clinic','school']){const K=k[0].toUpperCase()+k.slice(1);if(c_&COVER[k]){v+=H[k]*reach[k];good.push(k);if(reach[k]<.9&&!miss.includes('full'))miss.push('full')}else if(needs(k)){v-=H['no'+K];miss.push(k)}}
+    if(taxRate>1){v-=(taxRate-1)*25;if(taxRate>1.15)miss.push('tax')}else v+=(1-taxRate)*12;
     for(const k of['power','water','sewage','garbage'])if(short[k]){v-=H[k];miss.push(k)}else if(capacity[k]&&(k==='power'||k==='water'))good.push(k);
     if(unemployment>0&&(sandbox||level()>=CFG.shops.coffee.level)){v-=H.unemployed*unemployment;if(unemployment>.2)miss.push('jobs')}else if(workers>12&&jobs>=workers){v+=H.jobs;good.push('jobs')}
     if(c_&COVER.pollution){v-=H.pollution;miss.push('pollution')}
@@ -2708,16 +2728,23 @@ function cityInfo(){
     if(load>60){const lanes=areaOf(areaRoad,h.x,h.z,4),c=clamp(load/(Math.max(4,lanes)*12)-.8,0,1);if(c>0){v-=H.congestion*c;if(c>.3)miss.push('traffic')}}
     if(!h.on){v-=H.noRoad;miss.push('road')}
     h.target=clamp(Math.round(v),0,100);
+    /* what the plot is worth: greenery and services raise it, smoke and crowding lower it */
+    h.value=clamp(1+(c_&COVER.park?.05:0)+(c_&COVER.school?.04:0)+(c_&COVER.clinic?.03:0)+(c_&COVER.shop?.02:0)-(c_&COVER.pollution?.12:0)-(miss.includes('traffic')?.08:0),.85,1.2);
     /* a home from an older save keeps roughly the residents it was showing */
     if(h.seed)h.r.res=h.res=+(h.d.pop*clamp(h.target/60,.5,1)).toFixed(3);
     h.happy=Math.round(Number.isFinite(h.r.hap)?h.r.hap:h.target);h.miss=miss;h.good=good;h.pop=Math.floor(h.res+1e-6);
     pop+=h.pop;happySum+=h.happy*h.res;weight+=h.res;capSum+=h.d.pop;capHap+=h.happy*h.d.pop}
   const happy=weight>=.5?Math.round(happySum/weight):capSum?Math.round(capHap/capSum):70;
   homesPeople=pop;
-  const tax=Math.round(homes.reduce((a,h)=>a+h.pop*CFG.taxPerPerson*(h.d.tax||1),0)*CFG.taxRate*(city.av?.projects?.facade?1.05:1)+own_*CFG.taxPerPerson),
-    mood=.6+happy/200,commerce=Math.round((shops*CFG.shopBase+stations*CFG.gasIncome+Math.min(pop,jobs)*CFG.commercePerWorker*(shops?1:.4))*mood);
-  const gross=(CFG.baseGrant+(sandbox?0:perk('grant')+airGrant()))+tax+commerce,expenses=Math.min(upkeep,Math.max(0,gross-10)),net=gross-expenses;
-  return sum={homes,by:new Map(homes.map(h=>[h.i,h])),pop:pop+own_,potential,capPop,jobs,happy,shops,makers,parks:nParks,roads,capacity,demand,short,needs,upkeep,expenses,tax,commerce,gross,income:net,unemployment,svc,parkList:parks,fac};
+  const tax=Math.round(homes.reduce((a,h)=>a+h.pop*CFG.taxPerPerson*(h.d.tax||1)*(h.value||1),0)*CFG.taxRate*taxRate*(city.av?.projects?.facade?1.05:1)+own_*CFG.taxPerPerson),
+    mood=.6+happy/200,/* too many shops for the people living here and each earns less */
+    fit=shopJobs>Math.max(20,pop*.6)?Math.max(.6,Math.max(20,pop*.6)/shopJobs):1,
+    commerce=Math.round((shops*CFG.shopBase+stations*CFG.gasIncome+trade*Math.min(1,pop/150)+Math.min(pop,jobs)*CFG.commercePerWorker*(shops?1:.4))*mood*fit),
+    industry=makers*5,
+    /* what the city is asking for, from -1 (plenty) to 1 (badly wanted) */
+    want={res:clamp((jobs-pop*.6)/Math.max(12,pop*.6)+(happy-60)/80,-1,1),com:clamp((pop*.35-shopJobs)/Math.max(8,pop*.35),-1,1),ind:clamp((pop*.6-jobs-4)/Math.max(12,pop*.6),-1,1)};
+  const gross=(CFG.baseGrant+(sandbox?0:perk('grant')+airGrant()))+tax+commerce+industry,expenses=Math.min(upkeep,Math.max(0,gross-10)),net=gross-expenses;
+  return sum={homes,by:new Map(homes.map(h=>[h.i,h])),pop:pop+own_,potential,capPop,jobs,happy,shops,makers,parks:nParks,roads,capacity,demand,short,needs,upkeep,expenses,tax,commerce,gross,income:net,unemployment,svc,parkList:parks,fac,industry,fit,want,reach,costs:{util:utilCost,park:parkCost,service:upkeep-utilCost-parkCost}};
 }
 const airGrant=()=>city.av?.projects?.tech?40:0;
 const rateFor=h=>CFG.migrate.find(([from])=>h>=from)[1];
@@ -2740,7 +2767,7 @@ function cityTick(dt){
   peopleT+=dt;if(peopleT>=2){const r=peopleTick(peopleT);peopleT=0;if(r.changed){hud();checkGoals()}if(r.dark)rebuild()}
   incomeT+=dt;if(incomeT<10)return;incomeT=0;const s=cityInfo(),k=1/6;
   if(sandbox&&!city.free?.econ)return;
-  earn(Math.round((CFG.baseGrant+(sandbox?0:perk('grant')+airGrant()))*k),'State grant');if(s.tax)earn(Math.round(s.tax*k),'Residential taxes');if(s.commerce)earn(Math.round(s.commerce*k),'Commerce');
+  earn(Math.round((CFG.baseGrant+(sandbox?0:perk('grant')+airGrant()))*k),'State grant');if(s.tax)earn(Math.round(s.tax*k),'Residential taxes');if(s.commerce)earn(Math.round(s.commerce*k),'Commerce');if(s.industry)earn(Math.round(s.industry*k),'Industry');
   if(s.expenses>0)spend(Math.round(s.expenses*k),'Service upkeep');
   if(s.tax)city.taxes+=Math.round(s.tax*k);
   const R=CFG.recovery;if(money<R.below&&s.happy<R.happy&&s.homes.length&&session&&session.playtime-(city.grantAt??-1e9)>R.every){city.grantAt=Math.round(session.playtime);earn(R.money,'Recovery grant');toast('🤝 Recovery grant · +$'+R.money+'. Fix what residents are missing to win them back.')}
@@ -2836,7 +2863,7 @@ function parcelBlock(k){
 function buyLand(k){const why=parcelBlock(k);if(why){toast(why);return false}spend(landPrice(),'Land expansion');city.land[k]=true;fxEvent('money');addXp(CFG.xp.land);cityChanged(true);return true}
 /* optional objectives */
 function goalValue(stat){const s=cityInfo();if(stat==='houses')return Object.values(city.b).filter(r=>CFG.homes[r.k]&&!r.fresh).length;
-  if(stat==='grocery')return finished('grocery');if(stat==='level')return level();if(stat==='cars')return home?home.cars.length:0;return stat==='shops'?Object.values(city.b).filter(r=>CFG.shops[r.k]&&!r.fresh&&r.k!=='gas'&&r.k!=='parking').length:stat==='made'?city.made:stat==='upgrades'?city.upgrades:stat==='land'?city.land.filter(Boolean).length-HOMELAND:stat==='happy40'?(s.pop>=40?s.happy:0):stat==='parks'?s.parks:s[stat]}
+  if(stat==='airport')return city.av?.port?1:0;if(stat==='powered')return s.homes.length>=10&&!s.short.power?1:0;if(stat==='income')return Math.max(0,s.income);if(stat==='grocery')return finished('grocery');if(stat==='level')return level();if(stat==='cars')return home?home.cars.length:0;return stat==='shops'?Object.values(city.b).filter(r=>CFG.shops[r.k]&&!r.fresh&&r.k!=='gas'&&r.k!=='parking').length:stat==='made'?city.made:stat==='upgrades'?city.upgrades:stat==='land'?city.land.filter(Boolean).length-HOMELAND:stat==='happy40'?(s.pop>=40?s.happy:0):stat==='parks'?s.parks:s[stat]}
 const openGoals=()=>CFG.goals.filter(g=>!city.claimed.includes(g[0])&&level()>=(g[6]||1));
 function checkGoals(){
   if(sandbox||!grid)return;seedBest();
@@ -2975,8 +3002,8 @@ function cityHud(){
 
 /* ---- tool drawer by category ---- */
 const CATS=[['roads','🛣️','Roads',['road','erase']],['res','🏠','Residential',Object.keys(CFG.homes).filter(k=>CFG.homes[k].place)],['mfg','🏭','Manufacturing',Object.keys(CFG.makers)],['com','🏬','Commercial',Object.keys(CFG.shops)],
-  ['util','⚡','Utilities',['power','water','sewage','garbage']],['svc','🚒','Services',['fire','police','clinic']],['park','🌳','Parks',['park','fountain','gazebo','clocktower','spire']],['deco','🌼','Decor',['trees','flowers']],['land','🗺️','Land',[]],['air','✈️','Aviation',[]]];
-const TOOL_ICON={parking:'🅿️',clocktower:'🕰️',spire:'🗼',road:'🛣️',erase:'🧨',starter:'🏠',brick:'🧱',duplex:'🏘️',aptS:'🏢',lowrise:'🏙️',lumber:'🪵',concrete:'🏗️',metal:'⚙️',supply:'🪟',furniture:'🪑',grocery:'🛒',coffee:'☕',restaurant:'🍽️',clothing:'👕',hardware:'🔨',gas:'⛽',dealer:'🚘',mall:'🛍️',power:'⚡',water:'💧',sewage:'🚰',garbage:'♻️',fire:'🚒',police:'🚓',clinic:'🏥',park:'🌳',fountain:'⛲',gazebo:'⛺',trees:'🌲',flowers:'🌷'};
+  ['util','⚡','Utilities',['power','wind','bigpower','water','treatment','sewage','garbage']],['svc','🚒','Services',['fire','police','clinic','hospital','school','highschool']],['park','🌳','Parks',['park','playground','cgarden','sports','plaza','recreation','fountain','gazebo','clocktower','spire']],['deco','🌼','Decor',['trees','flowers']],['land','🗺️','Land',[]],['air','✈️','Aviation',[]]];
+const TOOL_ICON={parking:'🅿️',clocktower:'🕰️',spire:'🗼',road:'🛣️',erase:'🧨',starter:'🏠',brick:'🧱',duplex:'🏘️',aptS:'🏢',lowrise:'🏙️',lumber:'🪵',concrete:'🏗️',metal:'⚙️',supply:'🪟',furniture:'🪑',grocery:'🛒',coffee:'☕',restaurant:'🍽️',clothing:'👕',hardware:'🔨',gas:'⛽',dealer:'🚘',mall:'🛍️',convenience:'🏪',supermarket:'🥫',office:'🏢',hotel:'🏨',wind:'🌬️',bigpower:'🏭',treatment:'🚿',school:'🏫',highschool:'🎓',hospital:'🏥',playground:'🛝',cgarden:'🥕',sports:'⚽',plaza:'⛲',recreation:'🏊',power:'⚡',water:'💧',sewage:'🚰',garbage:'♻️',fire:'🚒',police:'🚓',clinic:'🏥',park:'🌳',fountain:'⛲',gazebo:'⛺',trees:'🌲',flowers:'🌷'};
 const drawer=$('drawer');let cat='roads';
 const catRow=el('div',undefined,drawer);catRow.id='cats';const toolRow=el('div',undefined,drawer);toolRow.id='tools';
 function setTool(k){tool=tool===k?null:k;pending=null;toolRot=null;confirmBar();drawDrawer();
@@ -3059,9 +3086,9 @@ function drawPanel(){
       if(r.k==='gas')note(`⛽ Fuel $${CFG.fuel.price.toFixed(2)} a gallon. Drive in, stop beside a pump and tap Refuel. Also earns $${CFG.gasIncome} a minute for the city.`);
       if(r.k==='dealer')btn('🚘 Open showroom',sheet,()=>{closePanel();showroom()},true).id='bShowroom'}
     else if(r.k==='plant')note('10 jobs · pollution lowers happiness within two tiles');
-    else if(CFG.civic[r.k]){note(d.cap?(r.big?'Regional plant. ':'')+'Supplies '+d.cap*(r.big?5:1)+' people. City needs '+s.demand+', has '+s.capacity[r.k]+'.':'Covers homes within '+d.radius+' tiles.');note('Running cost $'+d.upkeep+' per minute')}
+    else if(CFG.civic[r.k]){note(d.cap?(r.big?'Regional plant. ':'')+'Supplies '+d.cap*(r.big?5:1)+' people. City needs '+s.demand+', has '+s.capacity[d.supplies||r.k]+'.':'Covers homes within '+d.radius+' tiles'+(d.serves?' and serves up to '+d.serves+' people.':'.'));note('Running cost $'+d.upkeep+' per minute')}
     else if(d.radius)note('Raises happiness for homes within '+d.radius+' tiles.');else note('Makes the street prettier.');
-    if(CFG.civic[r.k]||d.radius&&t==='park')btn('👁 Show coverage',sheet,()=>{layer=CFG.civic[r.k]?(d.cap?'utility':r.k):'park';closePanel();paintLayer()});
+    if(CFG.civic[r.k]||d.radius&&t==='park')btn('👁 Show coverage',sheet,()=>{layer=CFG.civic[r.k]?(d.cap?'utility':d.gives||r.k):'park';closePanel();paintLayer()});
   }else if(panel.type==='store'){
     title_.textContent='Storage '+stored()+' / '+cap();const g=el('div',undefined,sheet,'goods');let any=false;
     for(const[k,n]of Object.entries(city.inv)){if(!n)continue;any=true;const row=el('div',undefined,g,'inv');row.innerHTML=iconHtml(k);el('span',CFG.goods[k][0]+' × '+n,row);btn('Sell 1 · $'+CFG.goods[k][5],row,()=>{sellGood(k,1);panelSig='';drawPanel()}).dataset.sell=k;if(n>1)btn('All',row,()=>{sellGood(k,n);panelSig='';drawPanel()})}
@@ -3076,7 +3103,12 @@ function drawPanel(){
   }else if(panel.type==='city'){
     const l=level(),b=CFG.levels[l];title_.textContent=(session?session.name:'City')+' · Level '+l;
     note(b?`${city.xp} / ${b} XP to level ${l+1}`:`${city.xp} XP · top level`);btn('🏆 Progression and unlocks',sheet,()=>openProgress()).id='bProg';const u=unlocksAt(l+1);if(u.length)note('Next unlocks: '+u.join(', '));
-    note(`Per minute: income $${s.gross} (taxes $${s.tax}) − expenses $${s.expenses} = net $${s.income}. Mayor’s salary $${salaryPerMinute()}.`);
+    note('Demand');const bars=el('div',undefined,sheet,'demand');bars.id='demand';
+    for(const[k,name,col]of[['res','🏠 Homes','#4caf50'],['com','🏬 Shops','#2f8fe0'],['ind','🏭 Jobs','#e0a02e']]){const v=s.want[k],row=el('div',undefined,bars,'wbar'),t=el('div',undefined,row);el('span',name,t);el('b',v>.45?'Badly wanted':v>.1?'Wanted':v>-.25?'Balanced':'Plenty',t);const b=el('i',undefined,row),f=el('u',undefined,b);f.style.width=Math.round((v+1)*50)+'%';f.style.background=col}
+    note('Budget, per minute');el('p',`Homes $${s.tax} · shops $${s.commerce} · industry $${s.industry} · grants $${s.gross-s.tax-s.commerce-s.industry}`,sheet,'goal');
+    el('p',`Utilities −$${s.costs.util} · services −$${s.costs.service} · parks −$${s.costs.park} → net $${s.income}. Mayor’s salary $${salaryPerMinute()}.`,sheet,'goal');
+    {const row=el('div',undefined,sheet,'line'),set=d=>{if(mpv)return;city.taxRate=clamp(Math.round(((city.taxRate||1)+d)*20)/20,.6,1.4);cityChanged();panelSig='';drawPanel()};
+      btn('−',row,()=>set(-.05)).id='bTaxDn';el('b','Tax '+Math.round((city.taxRate||1)*100)+'%',row).id='taxNow';btn('+',row,()=>set(.05)).id='bTaxUp'}
     btn('😀 Happiness and residents',sheet,()=>openPanel({type:'happy'})).id='bHappy';
     if(sandbox){note('Fuel in this sandbox city');const row=el('div',undefined,sheet,'line three');for(const[k_,n_]of[['normal','Normal'],['reduced','Reduced'],['unlimited','Unlimited']])btn(n_,row,()=>{city.fuelMode=k_;saveNow();panelSig='';drawPanel()},city.fuelMode===k_).dataset.fuel=k_}
     for(const[k,name]of[['power','⚡ Power'],['water','💧 Water'],['sewage','🚰 Sewage'],['garbage','♻️ Recycling']])if(s.needs(k)||s.capacity[k])note(`${name}: ${s.capacity[k]} supplied / ${s.demand} needed${s.short[k]?' ⚠️':''}`);
@@ -3133,7 +3165,7 @@ function cityOverlay(u){
   if(!sandbox){const k=PS*T/(T*.94);let n=0; /* one dim slab per unbought block */
     for(let j=0;j<PN;j++)for(let i=0;i<PN;i++)if(!city.land[j*PN+i]){put(tile,(i+.5)*PS*T-HALF,-.2,(j+.5)*PS*T-HALF,0,1,null,0,0,k,k);n++}
     if(n){upload(tile);gl.uniform4f(u.ghost,.05,.08,.15,.36);gl.enable(gl.BLEND);gl.depthMask(false);drawMesh(tile);gl.depthMask(true);gl.disable(gl.BLEND)}}
-  const d=tool&&tool!=='road'&&tool!=='erase'?defOf(tool):null,view_=d?.radius?(CFG.parks[tool]?'park':tool):layer;if(!view_)return;
+  const d=tool&&tool!=='road'&&tool!=='erase'?defOf(tool):null,view_=d?.radius?(CFG.parks[tool]?'park':d.gives||tool):layer;if(!view_)return;
   const s=cityInfo(),good=[],bad=[];
   if(view_==='happy'){happyLayer(u);return}
   if(view_==='pollution'){const cells=[];for(const[x,z]of s.fac)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)cells.push([x+a,z+b]);wash(u,cells,[.55,.35,.1,.35]);return}
@@ -7092,6 +7124,65 @@ function tierMenu(back){
   if(back)act(box,'Back',back,false,'bTierBack');
 }
 
+/* ===================== more of the city: shops, offices, schools, a hospital, bigger utilities and parks ===================== */
+const MORE={};
+/* a plain tall block with window bands, used by offices, the hotel and the hospital */
+function towerBlock(m,x,z,w,d,floors,wall,glass,tex=TX.panel){const h=floors*3.2+.6;flat(m,x,z,w,h,d,wall,0x3a444e,tex,{bare:true});
+  for(let f=0;f<floors;f++){const y=1.1+f*3.2;for(const s of[-1,1]){m.box(x,y,z+s*(d/2+.03),w-1,1.6,.06,glass,1);m.box(x+s*(w/2+.03),y,z,.06,1.6,d-1,glass,1)}}
+  for(let i=0;i<=4;i++){const X=x-w/2+.35+i*(w-.7)/4;m.box(X,.14,z+d/2+.07,.22,h,.1,trimC)}
+  m.door(x,.14,z+d/2+.02,0x2f3b46,2.8,2.2);m.rbox(x,3.1,z+d/2+.9,4.6,.18,1.8,.05,0x39434f,9);return h}
+const sign_=(m,text,x,y,z,size,bg,fg=0xf6f2e9)=>plate(m,text,x,y,z,size,bg,fg,1);
+MORE.convenience=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);flat(m,0,-1.6,8.4,4,6,0xf1eee6,0x2f8f6a,TX.stucco);const f=1.4;m.rbox(0,3.1,f+.1,7.6,.8,.16,.06,0x2f8f6a,7);sign_(m,'MINI MART',0,3.3,f+.24,.42,0x2f8f6a);
+  for(const x of[-2.6,2.6])m.window(x,.5,f,0,2.4,2.1,0x262c33,{glass:0x9fd0e8,simple:!hi});m.door(0,.14,f,0x3c2f28,2.3,1.4);m.rbox(-5,.14,2,.9,1.7,.8,.1,0x2f6fd0,7);bin(m,4.9,2.4);
+  for(let i=0;i<3;i++)m.rbox(5.6,.14+i*.3,0,1,.28,1.4,.03,0xa9825b,0,TX.wood);bays(m,-5.4,4.4,3);car_(m,-4,5,0x1f5fa8)};
+MORE.supermarket=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);flat(m,0,-3.4,15,6,8.6,0xe9e4d8,0x3f9b53,TX.stucco);const f=.9;m.rbox(0,4.3,f+.1,14,1.4,.18,.08,0x3f9b53,7);sign_(m,'SUPERMARKET',0,4.75,f+.25,.5,0x3f9b53);
+  for(const x of[-5,-1.9,1.9,5])m.window(x,.5,f,0,2.6,2.6,0x262c33,{glass:0x9fd0e8,simple:!hi});m.door(0,.14,f,0x2f3b46,2.6,1.3);
+  bays(m,-6.75,4.4,5);for(const[i,c]of[[0,0xc8342c],[2,0x1f5fa8],[3,0xf1efe6]])car_(m,-5.4+i*2.7,5,c);for(const x of[5.6,6.3,7])m.box(x,.5,2.4,.5,.5,.8,0x9aa2aa,9);m.tree(-7,-7,.9,0,hi);m.tree(7,-7,.9,3,hi)};
+MORE.office=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);towerBlock(m,0,-1.4,11.4,9.4,9,0xdfe3e8,0x4a7fa8);m.rbox(0,29.6,-1.4,5,1.6,4,.14,0x9aa2aa,9);m.tube([2,31,-1.4],[2,35,-1.4],.12,.04,6,0x777f88,9);
+  sign_(m,'OFFICES',0,3.9,3.45,.42,0x2f4a66);for(const s of[-1,1]){planter(m,s*5,5.4,hi,2);m.tree(s*6.8,6.2,1,s>0?0:3,hi)}};
+MORE.hotel=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);towerBlock(m,0,-1.8,12.6,8,7,0xe4cfa8,0x5f7f9a,TX.stucco);for(let f=1;f<7;f++)m.box(0,f*3.2+.45,2.35,12,.12,.5,0xf6f2e9);
+  m.rbox(0,23.2,-1.8,8,2,.3,.06,0x8a4a86,7);sign_(m,'HOTEL',0,23.6,-1.55,1,0x8a4a86,0xfff1c4);m.rbox(0,3.4,4.2,6,.3,3.6,.06,0x8a4a86,9);for(const x of[-2.8,2.8])m.cyl(x,.14,5.8,.12,.12,3.3,8,0xd8c06a,9);
+  m.box(0,.14,4.6,3,.02,4,0x8a2f3a,0,TX.carpet);for(const s of[-1,1]){planter(m,s*5.2,4,hi,2);m.tree(s*6.6,6,1.1,2,hi)}car_(m,-5,6.4,0x202830)};
+function schoolModel(m,hi,big){pad(m,0x7aa856,TX.grass);const wall=big?0xb6644c:0xe9b97c,fl=big?3:2;
+  flat(m,0,-3.8,15,fl*3.2+.4,6,wall,0x39434f,TX.brick,{bare:true});for(let f=0;f<fl;f++)for(let i=0;i<6;i++){if(!f&&(i===2||i===3))continue;m.window(-6.25+i*2.5,1+f*3.2,-.8,0,1.6,1.5,trimC,{simple:!hi})}
+  m.door(0,.14,-.8,0x2f4f7f,2.6,2.4);m.rbox(0,3,0,4,.2,1.7,.05,0x2f4f7f,9);sign_(m,big?'HIGH SCHOOL':'SCHOOL',0,fl*3.2+.9,-.75,.55,0x2f4f7f);flag(m,-6.8,1.4,0xc8342c);
+  m.box(0,.14,4,14,.02,6.6,big?0xa85a44:0x9aa0a7,0,TX.asphalt);
+  if(big){for(const s of[-1,1]){m.tube([s*6,.14,4],[s*6,3.2,4],.08,.08,6,0xf4f1ea,9);m.rbox(s*5.8,2.9,4,.1,.9,1.4,.02,0xf4f1ea,7)}m.torus([0,.18,4],1,1.6,.06,24,5,0xf4f1ea,0)}
+  else{for(let i=0;i<5;i++)m.torus([-4+i*.9,.2,3],1,.36,.04,12,4,[0xf2c230,0x3aa56b,0xc8342c][i%3],0);for(const x of[3,5.6]){m.tube([x,.14,3],[x,2.4,3],.07,.07,6,0x2f6fd0,9)}m.tube([3,2.4,3],[5.6,2.4,3],.07,.07,6,0x2f6fd0,9);for(const x of[3.7,4.9]){m.tube([x,2.4,3],[x,.9,3],.015,.015,4,0x262c33);m.box(x,.85,3,.45,.06,.25,0xc8342c)}}
+  m.tree(-7,6.6,1,0,hi);m.tree(7,6.6,1,3,hi)}
+MORE.school=(m,hi)=>schoolModel(m,hi,false);MORE.highschool=(m,hi)=>schoolModel(m,hi,true);
+MORE.hospital=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);towerBlock(m,-1.6,-2.4,11.6,9,6,0xf4f2ea,0x6fa7cf,TX.stucco);flat(m,6,-.8,3.4,6.6,6,0xf4f2ea,0x3aa56b,TX.stucco);
+  m.box(-1.6,20.6,2.25,.9,2.6,.12,0xd9453f,10);m.box(-1.6,21.45,2.26,2.6,.9,.13,0xd9453f,10);sign_(m,'HOSPITAL',-1.6,3.9,3,.45,0xc0453f);
+  m.cyl(-1.6,20.4,-2.6,3.2,3.2,.12,24,0x59626c,0);m.box(-1.6,20.54,-2.6,2.6,.02,.4,0xf2c230);for(const s of[-1,1])m.box(-1.6+s*1.1,20.54,-2.6,.4,.02,2.6,0xf2c230);
+  m.rbox(4.8,.8,5.2,2.2,2,3.8,.25,0xf6f2e9,7);m.rbox(4.8,1.4,5.2,2.24,.35,3.82,.02,0xd9453f,7);for(const x of[3.8,5.8])for(const z of[4,6.4])m.torus([x,.55,z],0,.36,.17,12,8,0x1b1d21);bin(m,-7,4);m.tree(-6.8,6.2,1,0,hi)};
+MORE.wind=(m,hi)=>{pad(m,0x7aa856,TX.grass);m.cyl(0,.14,0,.9,.45,26,14,0xe9ecef,9);m.rbox(0,26,.4,1.1,1.1,2.4,.4,0xe9ecef,9);m.ball(0,26.55,1.8,.45,0xc8342c,12,1,1.2,7);
+  for(const a of[1.57,3.66,5.76]){const c=Math.cos(a),s=Math.sin(a);m.tube([0,26.55,1.7],[c*11,26.55+s*11,1.7],.55,.08,6,0xf6f7f8,9)}m.solid(0,0,2,2,26);m.box(4,.14,4,2.4,1.8,1.8,0x9aa2aa,0,TX.panel);m.fence(-6,6.6,6,6.6,0x8d949c,1.2)};
+MORE.bigpower=(m,hi)=>{pad(m,0x8d8a84,TX.concrete);flat(m,-2.4,-3,10,7,7.6,0x9aa2aa,0x39434f,TX.panel);for(const x of[4.6]){for(const z of[-4.6,1]){m.cyl(x,.14,z,2.5,1.7,6,18,0xd9d6cd,9);m.cyl(x,6.1,z,1.7,2,3.4,18,0xd9d6cd,9);m.ball(x,10.6,z,1.6,0xeef1f4,10,.7);m.ball(x+.5,12,z+.3,1.2,0xeef1f4,8,.7);m.solid(x,z,4.6,4.6,9)}}
+  for(let i=0;i<3;i++){const x=-6+i*2.4;m.box(x,.14,3.4,1.5,1.4,1.5,0x59626c,9);for(const s of[-.4,0,.4])m.cyl(x+s,1.54,3.4,.09,.09,.7,6,0xc9a27a,9);m.solid(x,3.4,1.6,1.6,2.3)}m.fence(-7.6,6,7.6,6,0x8d949c,1.8)};
+MORE.treatment=(m,hi)=>{pad(m,0x9d988d,TX.concrete);for(const[x,z]of[[-4,-3.6],[4,-3.6]]){m.cyl(x,.14,z,3.4,3.4,1.5,26,0xd9d4c8,0,TX.stone);m.cyl(x,1.65,z,3.05,3.05,.03,26,0x4fa8c8,3);m.tube([x-3,1.9,z],[x+3,1.9,z],.08,.08,6,0x8d949c,9);m.solid(x,z,6.6,6.6,1.7)}
+  flat(m,-3.4,4,7,4,4.4,0x4f93b8,0x2b323b,TX.panel,{bare:true});m.door(-3.4,.14,6.22,0x2f3b46,2.2,1.1);sign_(m,'WATER',-3.4,3,6.25,.45,0x1f4f7a);
+  for(const z of[2.6,4.6]){m.tube([1,.9,z],[7,.9,z],.45,.45,10,0x2f6fd0,9);for(const x of[2,4,6])m.box(x,.14,z,.2,.5,.5,0x59626c,9)}m.solid(4,3.6,6.4,3,1.4)};
+MORE.playground=(m,hi)=>{pad(m,0x66a046);m.box(0,.14,0,11,.03,11,0xd9b37a,0,TX.gravel);
+  for(const x of[-4,-.8]){m.tube([x,.14,-3],[x,2.8,-3],.09,.09,6,0xc8342c,7)}m.tube([-4,2.8,-3],[-.8,2.8,-3],.09,.09,6,0xc8342c,7);for(const x of[-3.1,-1.7]){m.tube([x,2.8,-3],[x,.8,-3],.02,.02,4,0x262c33);m.box(x,.72,-3,.55,.08,.3,0x1f5fa8,7)}
+  m.rbox(3,1.6,-2.4,2,.18,2,.04,0xf2c230,7);for(const s of[-.9,.9])for(const t of[-3.3,-1.5])m.cyl(3+s,.14,t,.09,.09,2.6,6,0x2f6fd0,7);m.roof(3,2.8,-2.4,2.2,2.2,.8,0xc8342c,{eave:.2});m.quad([2.5,1.6,-1.4],[3.5,1.6,-1.4],[3.5,.25,1.6],[2.5,.25,1.6],0x3aa56b,7);
+  m.torus([-2.6,.5,2.8],1,1.2,.14,18,6,0x3aa56b,7);m.cyl(-2.6,.14,2.8,.1,.1,.6,6,0x262c33,9);m.box(2.8,.6,3.4,3,.1,.3,0x8a5c36);m.box(2.8,.14,3.4,.3,.5,.3,0x59626c);m.solid(0,-2.6,9,2,2.8);
+  for(const x of[-6.6,6.6])m.tree(x,-6.4,1,0,hi);m.bench(-6,3,1.5708);m.bench(6,3,-1.5708)};
+MORE.cgarden=(m,hi)=>{pad(m,0x66a046);m.box(0,.14,0,1.6,.02,16,0xcdb996,0,TX.gravel);
+  for(const x of[-4.6,4.6])for(const z of[-5,-.4,4.2]){m.box(x,.14,z,5,.4,3,0x8a5c36,0,TX.wood);m.box(x,.5,z,4.6,.1,2.6,0x5d4630,0,TX.dirt);for(let i=0;i<10;i++){const X=x-1.9+(i%5)*.95,Z=z-.6+(i/5|0)*1.2;m.ball(X,.74,Z,.24,[0x5f8f3c,0x6faa46,0xc8342c,0xf2a63c,0x8a4a86][(i+(z>0?2:0))%5],6,.8)}}
+  m.box(6.4,.14,6.6,2,1.9,1.6,0x8d5f3c,0,TX.wood);m.roof(6.4,2.04,6.6,2,1.6,.7,0x39434f,{eave:.2});m.solid(0,0,14,13,.6)};
+MORE.sports=(m,hi)=>{pad(m,0x5f9a40);const W=0xf4f1ea;for(let x=-7;x<7;x+=2.8)m.box(x+.7,.145,0,1.4,.004,12,0x6aa648,0,TX.grass);
+  for(const z of[-6,6])m.box(0,.15,z,14,.01,.12,W);for(const x of[-7,0,7])m.box(x,.15,0,.12,.01,12,W);m.torus([0,.16,0],1,2,.06,24,4,W,0);
+  for(const s of[-1,1]){for(const z of[-1.6,1.6])m.tube([s*7,.14,z],[s*7,2.2,z],.07,.07,6,W,9);m.tube([s*7,2.2,-1.6],[s*7,2.2,1.6],.07,.07,6,W,9)}
+  for(let i=0;i<3;i++)m.box(0,.14+i*.35,-7.6+i*-.0+(2-i)*.35,10,.35,.5,0x9aa0a8,9);for(const x of[-7.4,7.4])m.cyl(x,.14,-7.4,.09,.09,6,6,0x9aa0a8,9)};
+MORE.recreation=(m,hi)=>{pad(m,0xbdb8ae,TX.paver);flat(m,0,-3,13,4.6,7,0x2f8f83,0x2b323b,TX.panel,{bare:true});for(let i=0;i<5;i++)m.window(-5+i*2.5,.6,.5,0,2,2.8,0x262c33,{glass:0x9fd0e8,simple:!hi});
+  m.door(0,.14,.52,0x2f3b46,2.4,1.6);sign_(m,'RECREATION',0,4,.6,.5,0x1f5f57);m.rbox(-3.4,.14,4.8,6,.3,4,.1,0xd9d4c8,0,TX.stone);m.box(-3.4,.45,4.8,5.4,.02,3.4,0x3fa8d8,3);m.solid(-3.4,4.8,6,4,.6);
+  m.box(4,.14,4.8,6,.02,4.6,0x3f7f5a,0,TX.asphalt);m.box(4,.16,4.8,.1,.9,4.6,0xf4f1ea);for(const x of[-7,7])m.tree(x,6.8,1,0,hi)};
+MORE.plaza=(m,hi)=>{pad(m,0xc9c2b4,TX.paver);for(const r of[5,3.4])m.torus([0,.17,0],1,r,.14,32,5,0xa8907a,0);
+  m.cyl(0,.14,0,2,2,.6,24,0xd9d4c8,0,TX.stone);m.cyl(0,.74,0,1.7,1.7,.03,24,0x4fa8c8,3);m.cyl(0,.74,0,.35,.25,2,10,0xd9d4c8,0,TX.stone);m.ball(0,3,0,.45,0x9fd0ee,10,1.3,1,11);m.solid(0,0,4,4,1);
+  for(const[x,z]of[[-6,-6],[6,-6],[-6,6],[6,6]]){m.tree(x,z,.9,0,hi);m.box(x,.14,z,1.6,.4,1.6,0x8d8578,0,TX.stone)}m.bench(0,-5.6,0);m.bench(0,5.6,3.1416);m.bench(-5.6,0,1.5708);m.bench(5.6,0,-1.5708)};
+const moreModel=(k,hi)=>{const m=new Model();m.seed=1200+k.length*7;MORE[k](m,hi);return m};
+const moreMesh=lazy(k=>built(h=>moreModel(k,h),'more_'+k));
+
 /* ===================== cockpit instruments: six dials that show what the aircraft is really doing ===================== */
 const dashCv=el('canvas',undefined,flyUI,'abs hide');dashCv.id='fDash';dashCv.setAttribute('aria-label','Flight instruments');
 const dialAt={spd:0,alt:0,vs:0,turn:0,slip:0,pitch:0,bank:0,hdg:0,rpm:0,lastH:null};
@@ -7627,8 +7718,11 @@ const WHY={power:['⚡ Residents are unhappy because there is not enough electri
   clinic:['🏥 Homes are out of reach of healthcare.','Build a clinic nearby.'],
   pollution:['🏭 Industrial pollution is affecting nearby houses.','Keep factories more than 2 tiles from homes.'],
   traffic:['🚦 Traffic congestion is reducing neighbourhood happiness.','Add roads and spread homes and shops out.'],
-  road:['🛣️ Some homes have no road into town.','Connect them to your road network.']};
-const HAS={park:'parks nearby',shop:'shops nearby',jobs:'enough jobs',power:'reliable power',water:'reliable water',fire:'fire cover',police:'police cover',clinic:'healthcare'};
+  road:['🛣️ Some homes have no road into town.','Connect them to your road network.'],
+  school:['🏫 Families have no school nearby.','Build a school.'],
+  full:['⏳ A service is overstretched.','Build another, or a larger one.'],
+  tax:['💸 Residents think taxes are too high.','Lower the tax rate in the city panel.']};
+const HAS={park:'parks nearby',shop:'shops nearby',jobs:'enough jobs',power:'reliable power',water:'reliable water',fire:'fire cover',police:'police cover',clinic:'healthcare',school:'schools'};
 const mood=h=>h>=75?'Happy':h>=60?'Content':h>=45?'Uneasy':h>=30?'Unhappy':'Very unhappy';
 const growth=h=>rateFor(h)>0?'moving in':rateFor(h)<0?'moving out':'staying put';
 function happinessPanel(note){
@@ -7657,7 +7751,9 @@ function happyLayer(u){const bands=TINTS.map(()=>[]);for(const h of cityInfo().h
 $('happy').style.pointerEvents='auto';$('happy').onclick=()=>openPanel({type:'happy'});
 
 /* ===================== progression: XP feedback, level-ups, locked previews, construction effects ===================== */
-const ABOUT={furnish:'Sofas, beds and tables to walk among.',cityhall:'Your office: walk in for the city’s figures.',villa:'A luxury home in imported hardwood and granite.',skytower:'A marble-clad tower on a specialty alloy frame.',starter:'A small first home. Cheap and quick.',brick:'A sturdy family home in brick.',family:'More room for a growing family.',large:'A wide two-storey home.',luxury:'A grand residence that pays far more tax.',
+const ABOUT={convenience:'A small shop for the first streets.',supermarket:'A big weekly shop with many jobs.',office:'Lots of jobs; pays well when there are workers.',hotel:'Visitors spend money here.',
+  wind:'Clean power without fuel.',bigpower:'Power for a whole district.',treatment:'Clean water for a whole district.',school:'Families want one nearby.',highschool:'A large school covering a wide area.',hospital:'Healthcare for a large part of the city.',
+  playground:'Somewhere for children to play.',cgarden:'Neighbours growing food together.',sports:'A pitch for match days.',plaza:'A square with a fountain.',recreation:'Pool and courts.',furnish:'Sofas, beds and tables to walk among.',cityhall:'Your office: walk in for the city’s figures.',villa:'A luxury home in imported hardwood and granite.',skytower:'A marble-clad tower on a specialty alloy frame.',starter:'A small first home. Cheap and quick.',brick:'A sturdy family home in brick.',family:'More room for a growing family.',large:'A wide two-storey home.',luxury:'A grand residence that pays far more tax.',
   duplex:'Two households on one plot.',town:'A terrace of townhouses.',aptS:'Small apartment block.',complex:'Several apartment wings around a court.',lowrise:'City apartments.',midrise:'A tall residential block.',highrise:'A skyline tower for over a hundred residents.',
   grocery:'Food and jobs close to home.',coffee:'A neighbourhood meeting place.',restaurant:'Sit-down dining.',clothing:'Fashion and jobs.',hardware:'Tools and supplies.',gas:'Keeps vehicles fuelled.',dealer:'Opens the showroom so you can buy cars.',parking:'Somewhere to leave vehicles.',mall:'A large shopping centre with many jobs.',
   lumber:'Makes timber, framing lumber and beams.',concrete:'Makes concrete, cement and blocks.',metal:'Makes fasteners, steel and rebar.',supply:'Makes windows, doors, drywall and roofing.',furniture:'Makes furniture and furnishings.',
@@ -8561,7 +8657,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='1b4632576b',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='12dc0c859c',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
