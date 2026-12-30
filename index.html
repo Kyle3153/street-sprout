@@ -44,7 +44,12 @@ body.desktop.flying #fPanel{top:166px}
 #mpTags{position:fixed;inset:0;pointer-events:none;z-index:6}.mptag{position:absolute;transform:translate(-50%,-100%);background:#b0238fe6;color:#fff;font:800 12px system-ui;padding:3px 8px;border-radius:9px;white-space:nowrap}
 #mpAsk{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:60;background:#14263af2;color:#fff;border:2px solid #ffd23f;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:92vw;font:700 15px system-ui}#mpAsk.hide{display:none}
 .mpcode{font:900 26px ui-monospace,monospace;letter-spacing:3px;text-align:center}
-body.mpv .build,body.mpv #stats,body.mpv #bAct,body.mpv #miniX{display:none!important}
+body.mpv .build,body.mpv #stats,body.mpv #miniX{display:none!important}
+#mpUI{position:fixed;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;display:flex;gap:8px;pointer-events:none}
+#mpUI button{pointer-events:auto;min-height:44px;padding:0 16px;white-space:nowrap}
+body.flying #mpUI,body.riding #mpUI{bottom:auto;top:118px}
+body.riding #play .walk{display:none!important}
+#mpLooks{flex-wrap:wrap;gap:4px}#mpLooks button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;min-width:0;font-size:11px}#mpLooks canvas{border-radius:8px;width:44px;height:72px}#mpLooks button.on{outline:3px solid #ffd23f}
 #mapUI{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden;color:#fff;font-weight:700}
 #mapUI>svg{position:absolute;inset:0;width:100%;height:100%}#mapUI line{stroke:#ffd23f;stroke-width:2.5;stroke-dasharray:8 7}
 .maptag{position:absolute;left:0;top:0;pointer-events:none;background:#10263fd9;color:#fff;border:2px solid #fff9;border-radius:10px;padding:3px 9px;font-size:12px;line-height:1.2;white-space:nowrap}
@@ -2033,7 +2038,8 @@ function placeCar(x,z){
   autos=autos.filter(a=>Math.hypot(a.x-car.x,a.z-car.z)>7);
 }
 function setMode(m){
-  if(mpGuest()&&mp.joined&&m!=='walk')return; /* visitors walk; they never get the builder */
+  if(mpGuest()&&mp.joined&&m==='build')m='walk'; /* visitors never get the city builder */
+  if(mpRide&&m!=='walk')return;
   if(wmap)closeMap();
   const was=mode;if(was!==m&&!title){fadeNow();if((was==='drive')!==(m==='drive')&&m!=='home'&&was!=='home')sfx('door')}
   me.vx=me.vz=0;camSm.on=false;glide.x=glide.z=0;if(was==='drive'&&m!=='drive'){car.vf=car.vl=car.steer=car.thr=0;parkCar()}
@@ -2194,6 +2200,7 @@ function camKick(dt){
   if(topView()&&!pts.size&&(glide.x||glide.z)){view.x+=glide.x*dt;view.z+=glide.z*dt;clampView();const k=Math.exp(-dt*6);glide.x*=k;glide.z*=k;if(Math.hypot(glide.x,glide.z)<2)glide.x=glide.z=0}
 }
 function camera(dt){
+  if(mpRide){look.idle+=dt;const c=mpRideCam(dt);if(c)return c}
   if(mode==='home'){const c=Math.cos(view.pitch)*view.dist,ly=Math.max(0,hooks.describe().level)*3+(hooks.describe().level<0?-3:0);
     return{eye:[view.x-Math.sin(view.yaw)*c,ly+Math.sin(view.pitch)*view.dist,view.z-Math.cos(view.yaw)*c],at:[view.x-Math.sin(view.yaw)*view.dist*.13,ly,view.z-Math.cos(view.yaw)*view.dist*.13],fov:.62,focus:[view.x,view.z],radius:30,wide:true}}
   if(topView()){const c=Math.cos(view.pitch)*view.dist;
@@ -2412,8 +2419,8 @@ function render(dt){
   if(!under){emitFx(near);
     for(const s of signals){const d=near(s.x,s.z);if(d>Math.min(far,200))continue;if(s.stop){emit(stopSign(),s.x,0,s.z,s.h,1.1);continue}emit(signalPole(),s.x,0,s.z,s.h,1.4);emit(signalLamp(light(s.tx,s.tz,s.ns)),s.x,0,s.z,s.h,1.4)}}
   for(const p of under?[]:peds){const d=near(p.x,p.z);if(d<Math.min(far*.6,230))emit(folk(p.look,d<90&&p.moving?1+((p.phase/7.7*8|0)&7):0,d>detail*.45?1:0),p.x,.2,p.z,p.h,1,p.color)}
-  if(mode==='walk'&&!first&&me.pose!==10)emit(avatarMesh('body',me.pose||footPose(me.moving,me.phase,me.speed||0,me.y,performance.now()/1000)),me.x,(me.pose?.05:hooks.floorAt?.(me.x,me.z)?.075:.115)+me.y+(me.base||0),me.z,me.h,1,null,me.pose?0:Math.max(0,(me.speed||0)-1.8)*.055); /* lean into a run */
-  hooks.emit(cam,near);if(!under)avEmit(cam,near);mpEmit(cam);
+  if(mode==='walk'&&!mpRide&&!first&&me.pose!==10)emit(avatarMesh('body',me.pose||footPose(me.moving,me.phase,me.speed||0,me.y,performance.now()/1000)),me.x,(me.pose?.05:hooks.floorAt?.(me.x,me.z)?.075:.115)+me.y+(me.base||0),me.z,me.h,1,null,me.pose?0:Math.max(0,(me.speed||0)-1.8)*.055); /* lean into a run */
+  hooks.emit(cam,near);if(!under)avEmit(cam,near);mpEmit(cam,near);
   stat.instances=0;stat.tris=0;for(const m of[...used,...glassUsed]){const n=m.list.length/12;stat.instances+=n;stat.tris+=n*m.count/3;upload(m)}
 
   const radius=cam.radius,step=radius*2/(shadowSize||1),lx=Math.round(fx/step)*step,lz=Math.round(fz/step)*step,
@@ -2479,7 +2486,7 @@ function frame(now){
   if(settings.time==='cycle')clock=(clock+dt/240)%1;
   tax+=dt;if(tax>5){tax=0;hooks.salary();hud()}
   cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
-  if(!mapFrozen()){if(mode==='walk')walk(dt);else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt)}hooks.frame(dt);
+  if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt)}hooks.frame(dt);
   stepFx(dt);if(!mapFrozen()&&!(topView()&&view.dist>2500)&&!(mode==='fly'&&flying&&(Math.abs(flying.x)>HALF+200||Math.abs(flying.z)>HALF+200||flying.y>150)))agents(dt,...(topView()||mode==='home'?[view.x,view.z]:mode==='drive'?[car.x,car.z]:mode==='fly'&&flying?[flying.x,flying.z]:[me.x,me.z]));
   render(dt);paintMap();stat.frames++;
   if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly')&&(mini+=dt)>.1){mini=0;drawMini();const a=mode==='walk'&&nearest();$('bAct').classList.toggle('hide',!a);if(a)$('bAct').textContent=(kbm?keyFor('walk','use')+' — ':'')+a.label}
@@ -3789,7 +3796,7 @@ function homeHit(px,pz,r,above){
   /* an open doorway is comfortably wide enough to walk through */
   const clearway=r<.5&&H.doors.some(d=>d.L===L&&isOpen(d.k)&&Math.abs(d.d?x-d.x:z-d.z)<.6&&Math.abs(d.d?z-d.z-.5:x-d.x-.5)<.32);
   for(let i=Math.floor(x-r-1);i<=Math.floor(x+r+1);i++)for(let j=Math.floor(z-r-1);j<=Math.floor(z+r+1);j++)for(const d of[0,1]){
-    const k=wkey(L,i,j,d),w=home.walls[k];if(clearway||!w)continue;if((w.t===1||w.t===3||w.t===5)&&isOpen(k))continue;
+    const k=wkey(L,i,j,d),w=home.walls[k];if(clearway||!w)continue;if((w.t===1||w.t===3||w.t===5)&&(otherHome||isOpen(k)))continue;
     const dx=x-clamp(x,i,i+(d?0:1)),dz=z-clamp(z,j,j+(d?1:0));if(dx*dx+dz*dz<(r+.08)**2)return true}
   for(const it of home.items){if(it.L!==L||extra(it.k).flat||extra(it.k).stairs)continue;const[w,d]=size(it),m=.08;
     const dx=x-clamp(x,it.x+m,it.x+w-m),dz=z-clamp(z,it.z+m,it.z+d-m);if(dx*dx+dz*dz<r*r)return true}
@@ -4000,6 +4007,7 @@ function drawEditor(){
     const pick=(k,label)=>btn(label,list,()=>{ed.tool=ed.tool===k?null:k;ed.pend=ed.sel=null;drawEditor()},ed.tool===k).dataset.tool=k;
     const cycle=(label,obj,key)=>btn(label+': '+obj[st[key]][0],list,()=>{const ks=Object.keys(obj);edit(()=>home.style[key]=ks[(ks.indexOf(home.style[key])+1)%ks.length])});
     if(ed.cat==='Build'){for(const[k,n,c]of BUILD)pick(k,n+(c?' $'+c:''));btn('🪜 Stairs $900',list,()=>startItem('stairs'))}
+    else if(ed.cat==='Cars'&&mpGuest()){el('span','Buy cars from “My stuff” when you are out of the editor.',list,'chip')}
     else if(ed.cat==='Cars'){for(const[k,v]of Object.entries(CARS))if(!v.npc)btn(`🚗 ${v.name} $${v.price.toLocaleString()}`,list,()=>buyCar(k)).dataset.car=k;btn('📋 Compare mpg and speed',list,showroom).id='bSpecs';el('span',home.cars.length+' owned · tap a car to repaint or move it',list,'chip')}
     else if(ed.cat==='Style'){
       cycle('Siding',SIDING,'siding');cycle('Roof',ROOFS,'roof');btn('Roof shape: '+st.shape,list,()=>edit(()=>home.style.shape=({hip:'gable',gable:'flat',flat:'hip'})[home.style.shape]));
@@ -4147,14 +4155,14 @@ function homeGhost(u){
 let lying=null;
 const carIndoors=()=>mode==='drive'&&!!H&&!!home&&H.indoor[0].has(Math.floor(car.x-ox())+','+Math.floor(car.z-oz()));
 function homeEmit(cam,near){
-  if(!home||!H)return;const X=ox(),Z=oz(),n=cells(),mid=[X+n/2,Z+n/2],dist=near(mid[0],mid[1]);
-  if(dist>Math.max(Q.draw,view.dist*3)&&mode!=='home')return;
-  const editing=mode==='home',within=!!inside()||carIndoors(),first_=first&&mode==='walk';
+  if(!home||!H)return;const other=otherHome;const X=ox(),Z=oz(),n=cells(),mid=[X+n/2,Z+n/2],dist=near(mid[0],mid[1]);
+  if(dist>Math.max(Q.draw,view.dist*3)&&(mode!=='home'||other))return;
+  const editing=!other&&mode==='home',within=!other&&(!!inside()||carIndoors()),first_=first&&mode==='walk';
   const myL=within?Math.round((me.base||0)/LH):1,top=editing?ed.level:within?myL:1;
   const cutaway=editing?ed.cut:within&&!first_,roofOn=editing?ed.roof&&ed.level>=0:!within||first_;
   for(const L of[-1,0,1]){const M_=H.levels[L];if(L>top&&!(first_&&within))continue;if(L<0&&top>=0)continue;if(top<0&&L>=0)continue;
     const cut=cutaway&&L===top;emit(M_.floor,0,0,0,0,1);emit(cut?M_.cut:M_.full,0,0,0,0,1);if(!cut&&M_.glass.count){put(M_.glass,0,0,0,0,1);glassUsed.add(M_.glass)}
-    for(const d of H.doors){if(d.L!==L)continue;const along=d.d===0,x=X+d.x,z=Z+d.z,o=open.get(d.k)?.amount||0,y=L*LH;
+    for(const d of other?[]:H.doors){if(d.L!==L)continue;const along=d.d===0,x=X+d.x,z=Z+d.z,o=open.get(d.k)?.amount||0,y=L*LH;
       if(d.garage){if(!cut)for(let i=0;i<5;i++){const sy=.02+i*.48+o*2.45;if(sy<2.2)emit(slat(),x+(along?.5:0),y+sy,z+(along?0:.5),along?0:-1.5708,1)}}
       else if(!cut)emit(d.gate?gateLeaf():doorLeaf(home.style.door),x+(along?.05:0),y,z+(along?0:.05),(along?0:-1.5708)-o*1.6,1)}}
   if(editing)emit(H.edge,0,0,0,0,1);
@@ -4165,8 +4173,8 @@ function homeEmit(cam,near){
       if(editing&&ed.pend?.from!==undefined&&home.items[ed.pend.from]===it)continue;
       const[w,d]=size(it);if(it.k==='ceiling'&&cutaway)continue;
       if(extra(it.k).ward)emitWardrobe(it,X+it.x+w/2,it.L*LH+.07,Z+it.z+d/2);else emit(itemMesh(it.k,home.style.counter,!!(extra(it.k).power&&it.on)),X+it.x+w/2,it.L*LH+.07,Z+it.z+d/2,it.r*1.5708,1,tint(it.c))}}
-  if(top>=0)for(const c of ownedCars()){const up=lifts.get(c)?.amount||0;if(up){emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim,{},.1+up*1.5)}else emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim)}
-  if(me.pose===10&&mode==='walk')emit(avatarMesh('lie'),me.x,(me.base||0)+.55,me.z,me.h,1,null);
+  if(top>=0&&!other)for(const c of ownedCars()){const up=lifts.get(c)?.amount||0;if(up){emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim,{},.1+up*1.5)}else emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim)}
+  if(!other&&me.pose===10&&mode==='walk')emit(avatarMesh('lie'),me.x,(me.base||0)+.55,me.z,me.h,1,null);
 }
 function homeLights(cam){
   const out=[];if(!home)return out;const night=sky().night,under=(mode==='home'&&ed.level<0)||(mode==='walk'&&me.base<-1);
@@ -4275,7 +4283,7 @@ function homeFrame(dt){
 
 /* ---------- plug into the city ---------- */
 Object.assign(hooks,{
-  emit:homeEmit,lights:homeLights,hit:homeHit,rebuild(){},act:actions,frame:homeFrame,cars:ownedCars,floorAt:(x,z)=>home&&home.floors['0:'+Math.floor(x-ox())+','+Math.floor(z-oz())],lifted:c=>!!lifts.get(c)?.amount,assist,facing,clear:(ax,az,bx,bz)=>sees(bx,bz,0,null,ax,az),ghost:homeGhost,edit:ET,
+  emit:homeEmit,lights:homeLights,hit:(...a)=>homeHit(...a)||[...mpHomes.values()].some(r=>withHome(r,()=>homeHit(...a))),rebuild(){},act:actions,frame:homeFrame,cars:ownedCars,floorAt:(x,z)=>home&&home.floors['0:'+Math.floor(x-ox())+','+Math.floor(z-oz())],lifted:c=>!!lifts.get(c)?.amount,assist,facing,clear:(ax,az,bx,bz)=>sees(bx,bz,0,null,ax,az),ghost:homeGhost,edit:ET,
   under:()=>!!home&&((mode==='home'&&ed.level<0)||(mode==='walk'&&(me.base||0)<-.5)),
   save:()=>({home,wallet}),
   load(d){home=d.home&&d.home.walls?d.home:null;wallet=Number.isFinite(d.wallet)?d.wallet:25000;car.own=null;autoOpened.clear();ed.undo=[];ed.redo=[];ed.lot=null;open.clear();lifts.clear();rebuildHome()},
@@ -4283,7 +4291,7 @@ Object.assign(hooks,{
   lotTap(x,z){if(!ed.lot)return false;lotTap(x,z);return true},
   inspect(x,z){const t=at(x,z);if(t==='lot'){openHomeMenu();return true}
     return false},
-  salary(){if(!sandbox)wallet+=Math.round(salaryPerMinute()/12)},atHome(){if(home&&home.spawn){goHome();return true}return false},
+  salary(){if(!sandbox&&!mpGuest())wallet+=Math.round(salaryPerMinute()/12)},atHome(){if(home&&home.spawn){goHome();return true}return false},
   mode(m){ui.classList.toggle('hide',m!=='home');if(m!=='walk'){me.pose=0;me.base=0}if(m!=='home')ed.lot=m==='build'?ed.lot:null},
   describe:()=>({home:home&&{s:home.s,walls:Object.keys(home.walls).length,floors:Object.keys(home.floors).length,items:home.items.length,cars:home.cars.map(c=>({x:c.x,z:c.z,h:c.h,type:c.type})),stored:home.stored.length,x:home.x,z:home.z},wallet,level:ed.level,pend:ed.pend&&{why:ed.pend.why,cost:ed.pend.cost},base:me.base,pose:me.pose,inside:!!inside(),at:home?[me.x-ox(),me.z-oz()]:null})
 });
@@ -4639,7 +4647,7 @@ const MPS=2.237,MILE=1609.34;
 for(const[k,v]of Object.entries(CFG.cars))if(CARS[k]){CARS[k].price=v.price;CARS[k].name=v.name;delete CARS[k].npc}
 let myCar=null; /* the car every city starts with */
 const newMyCar=(x=0,z=0,h=0)=>({type:'sedan',color:[.75,.07,.09],rim:0,x,z,h,starter:true});
-const allCars=()=>(myCar?[myCar]:[]).concat(home?home.cars:[]);
+const allCars=()=>mpv&&mpv.ready?mpv.cars:(myCar?[myCar]:[]).concat(home?home.cars:[]);
 const specOf=c=>CFG.cars[c&&c.type]||CFG.cars.sedan;
 const topSpeed=type=>Math.min(CFG.cars[type].mph,CFG.drive.maxMph)/MPS;
 const tankOf=c=>specOf(c).tank;
@@ -4824,7 +4832,7 @@ function showroom(){
     const shut=!carOpen(k);el('div',v.about||'',card,'note');card.prepend(thumbImg(k));
     const can=!shut&&!!home&&(sandbox||wallet>=v.price),b=btn(shut?'🔒 City level '+v.level:can?'Buy':!home?'No home yet':'Not enough money',card,()=>{if(buyVehicle(k))showroom()},can);b.disabled=!can;b.dataset.buy=k}
 }
-const carOpen=type=>sandbox||level()>=CFG.cars[type].level||city.kept.includes(type);
+const carOpen=type=>sandbox||!!mpv||level()>=CFG.cars[type].level||city.kept.includes(type);
 function buyVehicle(type){
   const price=CARS[type].price;if(!home||!carOpen(type)||(!sandbox&&wallet<price))return false;
   const s=findSpot(null);if(!s){toast('No free space in your garage or driveway');return false}
@@ -5698,7 +5706,7 @@ function payOwn(v,why,credit){v=Math.round(v);if(sandbox)return true;if(wallet>=
 /* ---------- aircraft ownership ---------- */
 const ownPlane=type=>av().planes.find(p=>p.type===type);
 const actPlane=()=>av().planes[av().active]||av().planes[0]||null;
-const planeOpen=type=>sandbox||level()>=AV.planes[type].level;
+const planeOpen=type=>sandbox||!!mpv||level()>=AV.planes[type].level;
 function standSpot(i){const f=portFrame();return f.at(i?22:-20,14,Math.PI)}
 function buyPlane(type){
   const d=AV.planes[type];if(!portOpen()||!planeOpen(type)||ownPlane(type))return false;
@@ -7546,7 +7554,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=1,MP_BUILD='081cf89df8',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=2,MP_BUILD='2eb51103f5',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -7583,39 +7591,40 @@ const b64=b=>{let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=8192)
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const mpKeys=async()=>{const k=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);return{priv:k.privateKey,pub:b64(await crypto.subtle.exportKey('raw',k.publicKey))}};
 const mpShared=async(priv,pub)=>crypto.subtle.deriveKey({name:'ECDH',public:await crypto.subtle.importKey('raw',unb64(pub),{name:'ECDH',namedCurve:'P-256'},false,[])},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-async function mpSeal(key,to,obj){const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));
-  mp.link.send({t:'e',from:mp.id,to,iv:b64(iv),c:b64(c)})}
+async function mpSeal(key,to,obj){const{link,id}=mp,iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));
+  link.send({t:'e',from:id,to,iv:b64(iv),c:b64(c)})}
 async function mpOpen(key,m){try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(m.iv)},key,unb64(m.c))))}catch(e){return null}}
 /* ---------- what a visitor is allowed to see ---------- */
 function mpWorld(){
   const c=clone(city);c.inv={};
-  if(c.av){const a=c.av;c.av={...newAv(),port:a.port,planes:a.planes.map(p=>({type:p.type,up:p.up,paint:p.paint,look:p.look,x:p.x,z:p.z,h:p.h,y:p.y,th:p.th,ph:p.ph,cond:p.cond,fuel:0,cargo:{}})),tut:{step:0,done:true,offered:true}}}
-  return{grid:packGrid(grid),city:c,home:home?clone(home):null,clock:+clock.toFixed(4),sandbox:false};
+  if(c.av){const a=c.av;c.av={...newAv(),port:a.port,planes:[],tut:{step:0,done:true,offered:true}}}
+  return{grid:packGrid(grid),city:c,home:home?{...clone(home),cars:[],stored:[]}:null,clock:+clock.toFixed(4),sandbox:false};
 }
-const mpWorldMark=()=>hash(JSON.stringify([packGrid(grid),city.b,city.land,home,city.av&&[city.av.port,city.av.planes.map(p=>[p.type,p.paint,p.look,Math.round(p.x),Math.round(p.z),p.y>0])]]));
+const mpWorldMark=()=>hash(JSON.stringify([packGrid(grid),city.b,city.land,home&&{...home,cars:0,stored:0},city.av&&city.av.port]));
 async function mpSendWorld(peer){
   const s=JSON.stringify(mpWorld()),n=Math.ceil(s.length/40000),id=mpRand(5);
   for(let i=0;i<n;i++){if(!mp||!mp.peers.has(peer.id))return;await mpSeal(peer.key,peer.id,{k:'w',id,i,n,d:s.slice(i*40000,(i+1)*40000)})}
 }
 /* ---------- where everyone is ---------- */
 const mpPose=()=>{const o=mode==='drive'?car:mode==='fly'&&flying?flying:me,walking=mode==='walk';
-  return{k:'p',x:+o.x.toFixed(2),z:+o.z.toFixed(2),y:+((walking?me.y:o.y)||0).toFixed(2),b:+((walking&&me.base)||0).toFixed(2),h:+(o.h||0).toFixed(3),m:walking&&me.moving?1:0,s:+((walking&&me.speed)||0).toFixed(1),md:walking?0:mode==='drive'?1:mode==='fly'?2:3}};
-function mpCleanPose(q){const n=(v,l)=>Number.isFinite(v)?clamp(v,-l,l):0;return{x:n(q.x,4e4),z:n(q.z,4e4),y:n(q.y,3000),b:n(q.b,200),h:n(q.h,1e4),m:!!q.m,s:n(q.s,20),md:n(q.md,3)|0}}
+  return{k:'p',x:+o.x.toFixed(2),z:+o.z.toFixed(2),y:+((walking?me.y:o.y)||0).toFixed(2),b:+((walking&&me.base)||0).toFixed(2),h:+(o.h||0).toFixed(3),m:walking&&me.moving?1:0,s:+((walking&&me.speed)||0).toFixed(1),
+    md:walking?(mpRide?4:0):mode==='drive'?1:mode==='fly'?2:3,v:mpVehicleNow(),pk:mpParked(),rd:mpRide?mpRide.id:null}};
+function mpCleanPose(q){const n=(v,l)=>Number.isFinite(v)?clamp(v,-l,l):0;return{x:n(q.x,4e4),z:n(q.z,4e4),y:n(q.y,3000),b:n(q.b,200),h:n(q.h,1e4),m:!!q.m,s:n(q.s,20),md:n(q.md,4)|0,v:mpCleanVehicle(q.v),rd:typeof q.rd==='string'?q.rd.slice(0,8):null}}
 function mpHear(peer,q){
   peer.seen=performance.now();const p=mpCleanPose(q),last=peer.buf[peer.buf.length-1];p.t=peer.seen;
-  if(last&&Math.hypot(p.x-last.x,p.z-last.z)>25)peer.buf.length=0;peer.buf.push(p);if(peer.buf.length>20)peer.buf.shift();
+  peer.parked=mpCleanParked(q.pk);if(last&&(Math.hypot(p.x-last.x,p.z-last.z)>(p.md===2?200:25)||p.md!==last.md))peer.buf.length=0;peer.buf.push(p);if(peer.buf.length>20)peer.buf.shift();
 }
 /* shown a fraction of a second late, between two real positions, so a late packet never makes anyone jump */
 function mpAt(peer,now){
   const b=peer.buf;if(!b.length)return null;const t=now-160;let i=b.length-1;while(i>0&&b[i-1].t>t)i--;
   const a=b[Math.max(0,i-1)],c=b[i],k=c.t===a.t?1:clamp((t-a.t)/(c.t-a.t),0,1),l=(u,v)=>u+(v-u)*k;
-  return{x:l(a.x,c.x),z:l(a.z,c.z),y:l(a.y,c.y),b:l(a.b,c.b),h:a.h+Math.atan2(Math.sin(c.h-a.h),Math.cos(c.h-a.h))*k,m:c.m,s:c.s,md:c.md};
+  return{x:l(a.x,c.x),z:l(a.z,c.z),y:l(a.y,c.y),b:l(a.b,c.b),h:a.h+Math.atan2(Math.sin(c.h-a.h),Math.cos(c.h-a.h))*k,m:c.m,s:c.s,md:c.md,v:c.v,rd:c.rd};
 }
 const mpMeshes=new Map();
 function mpMesh(peer,pose){const key=peer.id+':'+peer.avRev+':'+pose;let m=mpMeshes.get(key);if(!m)mpMeshes.set(key,m=makeMesh(avatarData(peer.avatar,pose,1)));return m}
 function mpDropMeshes(id){for(const[k,m]of mpMeshes)if(k.startsWith(id+':')){used.delete(m);freeMesh(m);mpMeshes.delete(k)}}
-function mpEmit(cam){
-  mpCam=cam;if(!mp)return;const now=performance.now();
+function mpEmit(cam,near){
+  mpCam=cam;if(!mp)return;const now=performance.now();mpVisitEmit(cam,near);
   for(const p of mp.peers.values()){if(!p.live||!p.avatar)continue;const q=mpAt(p,now);if(!q)continue;p.now=q;if(q.md!==0)continue;
     if(Math.hypot(q.x-cam.eye[0],q.z-cam.eye[2])>Math.max(Q.draw,300))continue;
     p.phase=(p.phase||0)+q.s*.033;
@@ -7643,7 +7652,7 @@ function mpStop(quiet){
   if(!mp)return;const s=mp;
   if(!quiet){for(const p of s.peers.values())if(p.key)mpSeal(p.key,p.id,{k:'bye'});}
   clearInterval(s.timer);for(const p of s.peers.values()){mpDropMeshes(p.id);p.tag&&p.tag.remove()}
-  mpAsk.classList.add('hide');setTimeout(()=>s.link&&s.link.close(),quiet?0:400);mp=null;document.body.classList.remove('mpv');
+  mpAsk.classList.add('hide');setTimeout(()=>s.link&&s.link.close(),quiet?0:400);mp=null;mpRide=null;mpHomeSent='';document.body.classList.remove('mpv','riding');mpUI.classList.add('hide');if(s.host)mpClearHomes();
 }
 function mpState(s){
   if(!mp)return;const was=mp.status;mp.status=s;
@@ -7663,7 +7672,7 @@ function mpTick(){
   }
   for(const p of mp.peers.values()){
     if(p.live&&now-p.seen>7000){p.live=false;toast(mp.host?p.name+' lost connection. Waiting…':'Connection to the host lost. Reconnecting…')}
-    if(mp.host&&now-p.seen>60000){mp.peers.delete(p.id);mpDropMeshes(p.id);p.tag&&p.tag.remove();toast(p.name+' left');mpRefresh()}
+    if(mp.host&&now-p.seen>60000){mp.peers.delete(p.id);mpDropMeshes(p.id);mpSetHome(p.id,null);p.tag&&p.tag.remove();toast(p.name+' left');mpRefresh()}
     if(!mp.host&&now-p.seen>7000&&now-(mp.helloAt||0)>3000)mpHello();
     if(!mp.host&&now-p.seen>60000)return mpFail('The connection to the host was lost.');
   }
@@ -7673,7 +7682,7 @@ function mpTick(){
     if(text!==mp.lastSent||now-mp.sentAt>1500){mp.lastSent=text;mp.sentAt=now;for(const p of mp.peers.values())if(p.key)mpSeal(p.key,p.id,q)}
   }
   if(mp.host&&mp.peers.size&&now-mp.worldAt>2000&&!paused){mp.worldAt=now;const m=mpWorldMark();if(mp.mark!==null&&m!==mp.mark)for(const p of mp.peers.values())if(p.key)mpSendWorld(p);mp.mark=m}
-  mpDrawTags();
+  mpDrawTags();mpVisitTick(now);
 }
 /* ---------- host ---------- */
 function mpHost(server,name){
@@ -7697,7 +7706,8 @@ async function mpHostMsg(m){
   const q=await mpOpen(p.key,m);if(!q||!mp)return;
   /* the whole list of things a visitor can ask of the host: say where they are, or leave */
   if(q.k==='p'){if(!p.live){p.live=true;toast(p.name+' is here');mpRefresh()}mpHear(p,q)}
-  else if(q.k==='bye'){mp.peers.delete(p.id);mpDropMeshes(p.id);p.tag&&p.tag.remove();toast(p.name+' left');mpRefresh()}
+  else if(q.k==='h')mpHostHome(p,q.home);
+  else if(q.k==='bye'){mp.peers.delete(p.id);mpDropMeshes(p.id);mpSetHome(p.id,null);p.tag&&p.tag.remove();toast(p.name+' left');mpRefresh()}
 }
 async function mpWelcome(p){
   mp.link.send({t:'ok',from:mp.id,to:p.id,pub:mp.keys.pub,name:mp.name,av:clone(avatar)});await mpSendWorld(p);mp.lastSent='';
@@ -7711,12 +7721,13 @@ function mpPrompt(){
     mp.keys=mp.keys||await mpKeys();const p={id:q.id,pub:q.pub,name:q.name,avatar:fixAvatar(q.av),avRev:1,buf:[],seen:performance.now(),live:false,key:await mpShared(mp.keys.priv,q.pub)};
     mp.peers.set(p.id,p);await mpWelcome(p);mpRefresh()},true).id='mpYes';
 }
-function mpRemove(id){const p=mp&&mp.peers.get(id);if(!p)return;mpSeal(p.key,p.id,{k:'bye',removed:1});mp.peers.delete(id);mpDropMeshes(id);p.tag&&p.tag.remove();mp.refused=5;mpRefresh()}
+function mpRemove(id){const p=mp&&mp.peers.get(id);if(!p)return;mpSeal(p.key,p.id,{k:'bye',removed:1});mp.peers.delete(id);mpDropMeshes(id);mpSetHome(id,null);p.tag&&p.tag.remove();mp.refused=5;mpRefresh()}
 /* ---------- visitor ---------- */
-function mpMyAvatar(){const e=library().find(x=>x.rec);return fixAvatar(e&&e.rec.state.avatar)}
+function mpMyAvatar(){const i=mpPick(),own=mpOwnAvatar();return i!==null&&i>=0?mpPreset(i):own?fixAvatar(own):mpPreset(0)}
 async function mpJoin(server,code,name){
   mpSetName(name);const keys=await mpKeys();
   session=null; /* from here nothing can be saved over anyone's city */
+  mpv=null;
   mpStart({host:false,server,code,name:mpName(name),keys,av:mpMyAvatar(),began:performance.now(),joined:false,asked:false});
   const p=screenBase('👥 Joining '+code,()=>{mpStop(true);mpLeaveCity()});el('div','Looking for the game…',p,'note').id='mpWhy';
 }
@@ -7740,18 +7751,19 @@ async function mpGuestMsg(m){
   else if(q.k==='bye')mpFail(q.removed?'The host removed you from the game.':'The host ended the game.');
 }
 function mpShow(state,hostPeer){
-  if(mp.joined){ /* the city changed: redraw it under the visitor's feet without moving them */
-    const at={x:me.x,z:me.z,h:me.h,base:me.base,y:me.y},av_=avatar;apply(state);setAvatar(av_);ensureStation();rebuild();resetAgents();Object.assign(me,at);return}
-  mp.myTime=settings.time;const spot=mp.spot;
-  restore(fixState({...state,player:null}));
+  const hostHome=state.home;
+  if(mp.joined){mpvUpdate(state);mpSetHome(hostPeer.id,hostHome);return} /* the city changed: redraw it around the visitor */
+  mp.myTime=settings.time;mpv=mpvLoad();
+  restore(fixState({...state,home:null,wallet:mpv.money,player:null}));
   setAvatar(mp.av);document.body.classList.add('mpv');sandbox=false;
-  title=false;closeMenu();mp.joined=true;mp.spot=spot;
+  title=false;closeMenu();mp.joined=true;
   const h=hostPeer.buf[hostPeer.buf.length-1],base=h||{x:wx(OFF+4),z:wx(MID)};
-  Object.assign(me,{x:base.x+1.6,z:base.z+1.6,h:0,y:0,vy:0,base:0,pose:0});look.yaw=me.h;look.pitch=.3;setMode('walk');toast('Visiting '+hostPeer.name+'’s city');
+  Object.assign(me,{x:base.x+1.6,z:base.z+1.6,h:0,y:0,vy:0,base:0,pose:0});look.yaw=me.h;look.pitch=.3;setMode('walk');
+  mpSetHome(hostPeer.id,hostHome);mpvBegin();toast('Visiting '+hostPeer.name+'’s city. Tap “My stuff” for cars, planes and a house.');
 }
 /* back to the visitor's own game, exactly as it was saved */
 function mpLeaveCity(why){
-  document.body.classList.remove('mpv');const t=mp&&mp.myTime;mpStop(true);
+  if(mpv)mpvEnd();document.body.classList.remove('mpv');const t=mp&&mp.myTime;mpStop(true);
   try{const s=JSON.parse(localStorage.getItem('streetsprout-v2:settings'));if(s&&s.time)settings.time=s.time}catch(e){}
   title=true;setMode('build');const latest=library().find(e=>e.rec);if(latest)openCity(latest.row.id);showTitle(why);
 }
@@ -7772,6 +7784,7 @@ function mpHostScreen(){
 function mpJoinScreen(code){
   const p=screenBase('👥 Join a friend',()=>showTitle());
   const name=mpField(p,'Your name',mpMyName(),'mpMe',14),c=mpField(p,'Invitation code',code||'','mpCode',6);c.autocapitalize='characters';
+  mpPicker(p);
   const server=mpServerFields(p);
   btn('Join',el('div',undefined,p,'line'),()=>{const s=server(),v=c.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v.length!==6)return toast('The code has 6 characters');if(!s)return toast('Ask your friend to send you the invite link');mpJoin(s,v,name.value)},true).id='mpGo';
 }
@@ -7796,6 +7809,235 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mp){mp.li
 function mpOffered(){return!settings.mpOff&&!window.claude}
 /* an invite link opens straight on the join screen */
 function mpFromLink(){const c=new URLSearchParams(location.hash.slice(1)).get('join');if(c&&mpOffered()){mpJoinScreen(c.toUpperCase().slice(0,6));return true}return false}
+
+/* ===================== visiting: a visitor's own money, vehicles and house, passenger seats, and seeing each other drive and fly =====================
+   Everything a visitor owns lives in the visitor's own browser. The host is only sent what is needed to draw it. */
+const MPV_KEY='streetsprout-mp:visitor',MPV_START=250000;
+var mpv=null,mpRide=null,otherHome=false;
+const mpHomes=new Map(); /* who -> {home, H} : other people's houses, drawn and solid but never saved */
+function withHome(rec,fn){const a=home,b=H,o=otherHome;home=rec.home;H=rec.H;otherHome=true;try{return fn()}finally{rec.H=H;rec.home=home;home=a;H=b;otherHome=o}}
+function mpSetHome(who,h){
+  const old=mpHomes.get(who);if(old){withHome(old,freeHouse);mpHomes.delete(who)}
+  if(!h)return;const rec={home:h,H:null};mpHomes.set(who,rec);withHome(rec,rebuildHome);
+}
+const mpClearHomes=()=>{for(const k of[...mpHomes.keys()])mpSetHome(k,null)};
+const mpFin=(v,l,d=0)=>Number.isFinite(v)?clamp(v,-l,l):d;
+const mpCarType=t=>Object.prototype.hasOwnProperty.call(CFG.cars,t)?t:'sedan';
+const mpColor=c=>Array.isArray(c)&&c.length===3?c.map(v=>clamp(+v||0,0,1)):CARPAINT[0].slice();
+/* a house as received from the other side: rebuilt field by field, and refused if it is too big */
+function mpCleanHome(h){
+  if(!h||typeof h!=='object'||JSON.stringify(h).length>150000)return null;
+  let q;try{q=fixHome({...h,cars:[],spawn:false})}catch(e){return null}
+  return q&&(q.s===2||q.s===3)&&q.items.length<=400?q:null;
+}
+/* ---------- the visitor's own things ---------- */
+function mpvLoad(){
+  let d={};try{d=JSON.parse(localStorage.getItem(MPV_KEY))||{}}catch(e){}
+  const cars=(Array.isArray(d.cars)?d.cars:[]).slice(0,8).map(c=>({type:mpCarType(c&&c.type),color:mpColor(c&&c.color),rim:mpFin(c&&c.rim,2)|0,fuel:Number.isFinite(c&&c.fuel)?c.fuel:undefined,x:0,z:0,h:0}));
+  if(!cars.length)cars.push({type:'sedan',color:[.1,.25,.62],rim:0,x:0,z:0,h:0});
+  return{money:Number.isFinite(d.money)?d.money:MPV_START,cars,planes:Array.isArray(d.planes)?d.planes.slice(0,2):[],house:d.house&&typeof d.house==='object'?d.house:null};
+}
+function mpvSave(){
+  if(!mpv||!mpv.ready)return;mpv.money=wallet;mpv.planes=city.av.planes;if(mpv.homeLive)mpv.house=home?{...home,cars:[],spawn:false}:null;
+  try{localStorage.setItem(MPV_KEY,JSON.stringify({money:mpv.money,cars:mpv.cars,planes:mpv.planes,house:mpv.house}))}catch(e){}
+}
+/* is there a free lot? searched outwards from a point */
+function mpFindLot(s,px,pz){
+  const cx=tileOf(px),cz=tileOf(pz);
+  for(let r=1;r<40;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;if(lotOK(cx+dx,cz+dz,s,[]))return{x:cx+dx,z:cz+dz}}
+  return null;
+}
+/* put the visitor's saved house on a free lot in this city */
+function mpvPlaceHouse(px,pz,want){
+  if(!mpv.house)return false;const s=mpv.house.s===3?3:2;
+  const at_=want&&lotOK(want.x,want.z,s,[])?want:mpFindLot(s,px,pz);if(!at_)return false;
+  let q;try{q=fixHome({...mpv.house,x:at_.x,z:at_.z,cars:[],spawn:false})}catch(e){return false}if(!q)return false;
+  home=q;setLot(q.x,q.z,q.s,'lot');for(let i=0;i<q.s;i++)for(let j=0;j<q.s;j++)delete city.b[(q.z+j)*N+q.x+i];rebuild();rebuildHome();return true;
+}
+/* cars are left beside the visitor, on the first clear patch */
+function mpParkBeside(c,px,pz,h){
+  for(let r=3;r<30;r+=1.5)for(let k=0;k<12;k++){const p={x:px+Math.sin(h+1.57+k*.524)*r,z:pz+Math.cos(h+1.57+k*.524)*r,h};if(spotFree(p,c)){c.x=p.x;c.z=p.z;c.h=h;return true}}
+  const s=safeSpot(px+4,pz);if(s){c.x=s.x;c.z=s.z;c.h=h;return true}return false;
+}
+/* called the first time the city arrives */
+function mpvBegin(){
+  wallet=mpv.money;myCar=mpv.cars[0];
+  mpv.cars.forEach((c,i)=>mpParkBeside(c,me.x+i*4,me.z,0));useCar(myCar);car.on=false;
+  city.av.planes=[];
+  for(const q of mpv.planes){if(!q||!AV.planes[q.type]||ownPlane(q.type)||!city.av.port)continue;const s=standSpot(q.type==='duo'?1:0);
+    city.av.planes.push({...q,x:s.x,z:s.z,h:s.h,y:0,v:0,g:0,th:0,ph:0,cargo:{}})}
+  city.av.active=0;mpv.homeLive=true;mpv.ready=true;
+  if(mpv.house&&!mpvPlaceHouse(me.x,me.z))mpv.homeLive=false; /* no room here: the saved house is left untouched */
+}
+/* a change in the host's city arrived: swap it in under the visitor without disturbing what they own or are doing */
+function mpvUpdate(state){
+  const keep={at:{x:me.x,z:me.z,h:me.h,base:me.base,y:me.y},av:avatar,planes:city.av.planes,active:city.av.active,own:car.own,car:{x:car.x,z:car.z,h:car.h,vf:car.vf,vl:car.vl,steer:car.steer,on:car.on},
+    home:mpv.homeLive?home:null,money:wallet,flying,clock};
+  apply({...state,home:null,wallet:keep.money});
+  city.av.planes=keep.planes;city.av.active=keep.active;myCar=mpv.cars[0];car.own=keep.own;Object.assign(car,keep.car);flying=keep.flying;wallet=keep.money;clock=keep.clock;
+  setAvatar(keep.av);ensureStation();rebuild();resetAgents();Object.assign(me,keep.at);
+  if(keep.home){const s=keep.home.s,was={x:keep.home.x,z:keep.home.z};mpv.house=keep.home;home=null;
+    if(!mpvPlaceHouse(me.x,me.z,was)){mpv.homeLive=false;rebuildHome();if(mode==='home')setMode('walk');toast('Your house has no room in this city for now. It is still saved.')}
+    else if(home.x!==was.x||home.z!==was.z)toast('Your house moved to a free lot')}
+  else rebuildHome();
+}
+function mpvEnd(){mpvSave();mpv=null;mpRide=null;mpClearHomes();document.body.classList.remove('riding');mpUI.classList.add('hide')}
+
+/* ---------- what each side tells the other about vehicles ---------- */
+const mpCarInfo=(c,i)=>({id:'c'+i,t:c.type,c:c.color,r:c.rim||0});
+const mpPlaneInfo=p=>({id:'p'+p.type,t:p.type,p:p.paint,l:p.look||null});
+function mpParked(){
+  const out=[];allCars().forEach((c,i)=>{if(!(mode==='drive'&&car.own===c))out.push({...mpCarInfo(c,i),x:+c.x.toFixed(1),z:+c.z.toFixed(1),y:0,h:+c.h.toFixed(2)})});
+  for(const p of city.av?.planes||[])if(!(mode==='fly'&&flying===p))out.push({...mpPlaneInfo(p),x:+p.x.toFixed(1),z:+p.z.toFixed(1),y:+p.y.toFixed(1),h:+p.h.toFixed(2)});
+  return out.slice(0,10);
+}
+function mpVehicleNow(){
+  if(mode==='drive'&&car.own)return{...mpCarInfo(car.own,allCars().indexOf(car.own)),sp:+car.vf.toFixed(1),st:+(car.steer||0).toFixed(2)};
+  if(mode==='fly'&&flying)return{...mpPlaneInfo(flying),pc:+flying.th.toFixed(3),rl:+flying.ph.toFixed(3),sp:+flying.v.toFixed(1),on:fc.on?1:0,ge:+fc.gear.toFixed(2)};
+  return null;
+}
+function mpCleanVehicle(v){
+  if(!v||typeof v.id!=='string'||v.id.length>8)return null;
+  if(v.id[0]==='p'){if(!AV.planes[v.t])return null;return{id:v.id,plane:1,t:v.t,p:clamp(v.p|0,0,PAINTS.length-1),l:v.l?fixLook(v.l):null,pc:mpFin(v.pc,1.6),rl:mpFin(v.rl,3.2),sp:mpFin(v.sp,130),on:!!v.on,ge:mpFin(v.ge,1,1)}}
+  return{id:v.id,t:mpCarType(v.t),c:mpColor(v.c),r:mpFin(v.r,2)|0,sp:mpFin(v.sp,60),st:mpFin(v.st,1)};
+}
+const mpCleanParked=list=>(Array.isArray(list)?list:[]).slice(0,10).map(v=>{const q=mpCleanVehicle(v);return q&&{...q,x:mpFin(v.x,4e4),z:mpFin(v.z,4e4),y:mpFin(v.y,3000),h:mpFin(v.h,1e4),sp:0}}).filter(Boolean);
+/* a vehicle of the other person's, where it is now */
+function mpTheirVehicle(peer,id,now){
+  const q=mpAt(peer,now);if(q&&q.v&&q.v.id===id&&(q.md===1||q.md===2))return{...q.v,x:q.x,z:q.z,y:q.y,h:q.h,live:1};
+  return peer.parked?.find(v=>v.id===id)||null;
+}
+function mpMyVehicle(id){
+  if(mode==='drive'&&car.own&&id==='c'+allCars().indexOf(car.own))return{id,t:car.own.type,x:car.x,z:car.z,y:0,h:car.h,pc:0,rl:0};
+  if(mode==='fly'&&flying&&id==='p'+flying.type)return{id,plane:1,t:flying.type,x:flying.x,z:flying.z,y:flying.y,h:flying.h,pc:flying.th,rl:flying.ph};
+  return mpParked().find(v=>v.id===id)||null;
+}
+/* someone's avatar sitting in a seat of a vehicle */
+function mpSeat(key,who,v,passenger){
+  const plane=!!AV.planes[v.t]&&(v.plane||v.id[0]==='p');let m=mpMeshes.get(key);
+  if(!m)mpMeshes.set(key,m=makeMesh(avatarData(who,plane?11:23,1,plane?2.18:+(CARS[v.t].roof-SEAT[v.t]-.05).toFixed(2))));
+  if(plane){const[px,,pz]=PLANE[v.t].eye,F=planeFrame(v.x,v.y,v.z,v.h,v.pc||0,v.rl||0);putAt(m,F.at([passenger?-px:px,.7,pz]),F.q,used)}
+  else{const lx=passenger?-.4:.4,lz=CARS[v.t].cab[3]-1.18,s=Math.sin(v.h),k=Math.cos(v.h);emit(m,v.x+k*lx+s*lz,.1+SEAT[v.t],v.z-s*lx+k*lz,v.h,1,null)}
+}
+function mpDrawVehicle(peer,v,driver,near){
+  const d=near(v.x,v.z);
+  if(v.plane){if(d>(v.live?5000:1500))return;emitPlane(v.t,lookOf({type:v.t,paint:v.p,look:v.l||undefined}),v.x,v.y,v.z,v.h,{pitch:v.pc||0,roll:v.rl||0,gear:v.live?v.ge:1,on:v.on,rpm:v.on?1:0,spin:time*30%6.283},d)}
+  else{if(d>Math.max(Q.draw,220))return;emitCar(v.t,v.x,v.z,v.h,v.c,d,v.r,{st:(v.st||0)*.4,spin:v.live?(peer.roll=(peer.roll||0)+v.sp*.05)%6.283:0,head:v.live&&sky().night>.4})}
+  if(driver&&d<90)mpSeat(peer.id+':'+peer.avRev+':d:'+v.id,peer.avatar,v,false);
+}
+/* everything of other people's: houses, parked and moving vehicles, and passengers */
+function mpVisitEmit(cam,near){
+  for(const rec of mpHomes.values())withHome(rec,()=>homeEmit(cam,near));
+  const now=performance.now();
+  for(const p of mp.peers.values()){if(!p.live||!p.avatar)continue;const q=mpAt(p,now);if(!q)continue;
+    if((q.md===1||q.md===2)&&q.v)mpDrawVehicle(p,{...q.v,x:q.x,z:q.z,y:q.y,h:q.h,live:1},true,near);
+    for(const v of p.parked||[])if(!(q.v&&q.v.id===v.id))mpDrawVehicle(p,v,false,near);
+    if(q.md===4&&q.rd){const v=mpMyVehicle(q.rd);if(v&&near(v.x,v.z)<90)mpSeat(p.id+':'+p.avRev+':r:'+v.id,p.avatar,v,true)}
+  }
+  if(mpRide){const p=mp.peers.get(mpRide.who),v=p&&mpTheirVehicle(p,mpRide.id,now);if(v&&near(v.x,v.z)<90)mpSeat('self:r:'+v.id,avatar,v,true)}
+  /* a visitor with no house still needs their own parked cars drawn */
+  if(mpGuest()&&!home)for(const c of allCars())if(!(mode==='drive'&&car.own===c))emitCar(c.type,c.x,c.z,c.h,c.color,near(c.x,c.z),c.rim);
+}
+
+/* ---------- riding as a passenger ---------- */
+function mpSeatNear(){
+  if(!mp||mode!=='walk'||me.pose||mpRide)return null;const now=performance.now();let best=null;
+  for(const p of mp.peers.values()){if(!p.live)continue;const q=mpAt(p,now),list=(p.parked||[]).slice();
+    if(q&&q.md===4)continue;
+    if(q&&q.v&&(q.md===1||q.md===2))list.push({...q.v,x:q.x,z:q.z,y:q.y,h:q.h});
+    for(const v of list){const d=Math.hypot(v.x-me.x,v.z-me.z),reach=v.plane?7:4.5;if(d<reach&&Math.abs((v.y||0)-me.y)<3&&Math.abs(v.sp||0)<2&&(!best||d<best.d))best={d,who:p.id,name:p.name,id:v.id,plane:v.plane}}}
+  return best;
+}
+function mpSitIn(s){mpRide={who:s.who,id:s.id,name:s.name};look.yaw=0;me.moving=false;me.y=me.vy=0;releaseAll();document.body.classList.add('riding');toast('You are riding with '+s.name)}
+function mpStandUp(force){
+  if(!mpRide)return false;const p=mp&&mp.peers.get(mpRide.who),v=p&&mpTheirVehicle(p,mpRide.id,performance.now());
+  if(!force&&v&&(v.y>1||Math.abs(v.sp||0)>1.5)){toast(v.plane?'Wait until you have landed and stopped':'Wait until the car stops');return false}
+  mpRide=null;document.body.classList.remove('riding');
+  const x=v?v.x:me.x,z=v?v.z:me.z,h=v?v.h:me.h,off=v&&v.plane?3.2:2.1;let s=null;
+  for(const k of[1,-1,1.5,-1.5]){const a=x-Math.cos(h)*off*k,b=z+Math.sin(h)*off*k;if(!solid(a,b,.36)){s={x:a,z:b};break}}
+  s=s||safeSpot(x,z)||{x,z};Object.assign(me,{x:s.x,z:s.z,y:0,vy:0,base:0,h});look.yaw=h;return true;
+}
+function mpRideCam(dt){
+  const p=mp&&mp.peers.get(mpRide.who),v=p&&mpTheirVehicle(p,mpRide.id,performance.now());
+  if(!v||!p.live){mpStandUp(true);toast('The ride ended');return null}
+  me.x=v.x;me.z=v.z;me.y=0;me.h=v.h;
+  if(look.idle>1.6){const k=ease(2,dt);look.yaw=turnTo(look.yaw,0,k)}
+  const yaw=v.h+look.yaw,d=v.plane?15:8,up=v.plane?3.6:2.8,y=v.y||0;
+  return{eye:[v.x-Math.sin(yaw)*d,Math.max(1,y+up),v.z-Math.cos(yaw)*d],at:[v.x+Math.sin(yaw)*3,y+1.3,v.z+Math.cos(yaw)*3],fov:1,focus:[v.x,v.z],radius:70,far:14000,fogFar:y>20?3600:undefined};
+}
+
+/* ---------- buttons and the visitor's menu ---------- */
+const mpUI=el('div',undefined,document.body,'hide');mpUI.id='mpUI';
+const bSeat=el('button','',mpUI,'on');bSeat.id='bSeat';
+const bStuff=el('button','🎒 My stuff',mpUI,'on');bStuff.id='bStuff';
+let seatOffer=null;
+bSeat.onclick=()=>{if(mpRide)mpStandUp();else if(seatOffer)mpSitIn(seatOffer)};
+bStuff.onclick=()=>mpStuff();
+function mpDrawUI(){
+  const on=!!mp&&!paused&&!title&&(mp.host?mp.peers.size>0:mp.joined);mpUI.classList.toggle('hide',!on);if(!on)return;
+  seatOffer=mpSeatNear();const text=mpRide?'🚪 Get out':seatOffer?'🪑 Ride with '+seatOffer.name:'';
+  bSeat.classList.toggle('hide',!text);if(text&&bSeat.textContent!==text)bSeat.textContent=text;
+  bStuff.classList.toggle('hide',!(mpGuest()&&mode==='walk'&&!mpRide));
+}
+function mpStuff(){
+  if(!mpGuest()||mode!=='walk'||mpRide)return;mpvSave();
+  const p=screenBase('🎒 My stuff',()=>closeMenu()),row=label=>{const r=el('div',undefined,p,'line');if(label)el('span',label,r);return r},go=fn=>()=>{closeMenu();fn()};
+  el('div','Your visitor money: $'+Math.round(wallet).toLocaleString()+'. It is yours alone and is saved on this device.',p,'note').id='mpMoney';
+  el('b','🚗 Your cars',p);
+  allCars().forEach((c,i)=>{const r=row(CARS[c.type].name);btn('Drive',r,go(()=>{mpParkBeside(c,me.x,me.z,me.h);takeWheel(c)}),true).dataset.mpdrive=i;btn('Bring here',r,go(()=>{mpParkBeside(c,me.x,me.z,me.h);toast('Your car is beside you')}))});
+  const shop=el('div',undefined,p,'line');shop.style.flexWrap='wrap';
+  for(const[k,v]of Object.entries(CFG.cars)){const b=btn(v.name+' $'+v.price.toLocaleString(),shop,()=>mpBuyCar(k));b.dataset.mpcar=k;b.disabled=wallet<v.price||mpv.cars.length>=6}
+  el('b','✈️ Your aircraft',p);
+  if(!city.av?.port)el('div','The host needs an airport before you can have a plane here.',p,'note');
+  else for(const[k,v]of Object.entries(AV.planes)){const own=ownPlane(k),r=row(v.short);
+    if(own){btn('Go to it',r,go(()=>atPlane(own)),true).dataset.mpfly=k}
+    else{const b=btn('Buy $'+v.price.toLocaleString(),r,()=>{if(buyPlane(k)){mpvSave();mpStuff()}});b.dataset.mpplane=k;b.disabled=wallet<v.price}}
+  el('b','🏡 Your house',p);
+  if(home&&mpv.homeLive){const r=row(home.s===2?'Small lot':'Large lot');btn('🔨 Build & decorate',r,go(enterEditor),true).id='mpEdit';btn('🚶 Go home',r,go(goHome)).id='mpGoHome'}
+  else if(mpv.house)el('div','Your saved house has no free lot in this city.',p,'note');
+  else{el('div','Build it on a free lot near where you are standing. It shows in this city while you visit.',p,'note');
+    for(const[s,label]of[[2,'Small lot'],[3,'Large lot']]){const b=btn(label+' · $'+LOT_PRICE[s].toLocaleString(),row(),()=>mpNewHouse(s),s===2);b.dataset.mplot=s;b.disabled=wallet<LOT_PRICE[s]}}
+}
+function mpBuyCar(k){
+  const price=CFG.cars[k].price;if(wallet<price||mpv.cars.length>=6)return;
+  const c={type:k,color:CARPAINT[mpv.cars.length%CARPAINT.length].slice(),rim:0,x:0,z:0,h:0,fuel:CFG.cars[k].tank};
+  if(!mpParkBeside(c,me.x,me.z,me.h))return toast('No room for it here. Try somewhere more open.');
+  mpv.cars.push(c);charge(price);fxEvent('money');mpvSave();toast(CARS[k].name+' is yours. It is parked beside you.');mpStuff();
+}
+function mpNewHouse(s){
+  const at_=mpFindLot(s,me.x,me.z);if(!at_){closeMenu();return toast('There is no free lot here. It needs empty tiles touching a road.')}
+  closeMenu();claim(at_.x,at_.z,s,LOT_PRICE[s]);mpv.homeLive=true;mpvSave();enterEditor();
+}
+/* the host draws the visitor's house; nothing about it enters the host's city or saves */
+let mpHomeSent='',mpVisitAt=0;
+function mpVisitTick(now){
+  mpDrawUI();if(!mpGuest()||!mp.joined||now-mpVisitAt<1000)return;mpVisitAt=now;mpvSave();
+  const text=JSON.stringify(home&&mpv.homeLive?{...home,cars:[],stored:[],used:undefined}:null),p=[...mp.peers.values()][0];
+  if(p&&p.key&&(text!==mpHomeSent||now-(p.homeAt||0)>15000)&&text.length<150000){mpHomeSent=text;p.homeAt=now;mpSeal(p.key,p.id,{k:'h',home:JSON.parse(text)})}
+}
+function mpHostHome(peer,raw){
+  const text=JSON.stringify(raw||null);if(text===peer.homeText)return;peer.homeText=text;const h=mpCleanHome(raw);
+  mpSetHome(peer.id,h&&lotOK(h.x,h.z,h.s,[])?h:null);
+}
+
+/* ---------- ready-made characters for visitors ---------- */
+const MP_PICK_KEY='streetsprout-mp:look';
+/* [name, which townsperson it is built from, top colour] */
+const MP_PRESETS=[['Jordan',0,0x2f6f8f],['Mia',1,0xb5483d],['Marcus',4,0x3f6b4a],['Ava',3,0xd8a43f],['Leo',5,0x6a4b7a],['Nina',11,0xc0533a]];
+function mpPreset(i){
+  const[,n,colour]=MP_PRESETS[i],a=clone(npcLook(n));if(a.wear.top)a.wear.top.c=colour;a.wear.extra=null;return fixAvatar(a);
+}
+const mpPick=()=>{let v=NaN;try{v=parseInt(localStorage.getItem(MP_PICK_KEY))}catch(e){}return Number.isInteger(v)&&v>=-1&&v<MP_PRESETS.length?v:null};
+const mpOwnAvatar=()=>library().find(x=>x.rec)?.rec.state.avatar;
+/* shown on the join screen: your own character (if you have a game here) or one of the ready-made ones */
+function mpPicker(p){
+  el('div','Choose your character',p,'note');const row=el('div',undefined,p,'line');row.id='mpLooks';
+  const own=mpOwnAvatar(),list=(own?[-1]:[]).concat(MP_PRESETS.map((q,i)=>i));let now=mpPick();if(now===null||!list.includes(now))now=list[0];
+  const choose=i=>{now=i;try{localStorage.setItem(MP_PICK_KEY,i)}catch(e){}for(const b of row.children)b.classList.toggle('on',+b.dataset.look===i)};
+  for(const i of list){const b=btn('',row,()=>choose(i));b.dataset.look=i;const c=el('canvas',undefined,b);c.width=64;c.height=104;el('span',i<0?'Mine':MP_PRESETS[i][0],b);
+    try{thumb(c,i<0?fixAvatar(own):mpPreset(i))}catch(e){}}
+  choose(now);
+}
 
 
 </script>
