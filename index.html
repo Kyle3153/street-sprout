@@ -1229,13 +1229,9 @@ function shopModel(k,hi){const m=new Model();m.seed=800+k.length*13;const c=CFG.
     for(const s of[-1,1]){m.rbox(x+s*(w/2-.14),.14,f+.06,.34,h,.16,.06,trimC);m.ball(x+s*(w*.5-.7),h-.42,f+.3,.13,0xffe4a8,8,.8,1,2);m.tube([x+s*(w*.5-.7),h-.3,f],[x+s*(w*.5-.7),h-.36,f+.3],.03,.03,5,darkC)}
     m.rbox(x,.14,f+.45,2.2,.07,.8,.02,0x3f444b,0,TX.carpet);
     m.window(x-w*.28,.6,f,0,ww,2.3,0x262c33,{glass:0x9fd0e8,simple:!hi});m.window(x+w*.28,.6,f,0,ww,2.3,0x262c33,{glass:0x9fd0e8,simple:!hi});m.door(x,.14,f,0x3c2f28,2.4,1.5)};
-  if(k==='gas'){front(-4.2,-4.4,6.8,5.6,4,cream,TX.stucco);planter(m,-6.4,-1.2,hi,1.6);bin(m,-.3,-1.2);skip(m,2,-6.4);for(const s of[-1,1])m.bush(s*7.2,7,.4,.14,hi);m.rbox(1.9,4.6,3,12,.55,8,.15,c,7);for(const x of[1.4,5.9])for(const q of[-1.25,1.25])m.box(x+q,.142,3,.1,.01,5.4,0xf2c230);for(const x of[-3.6,7.6])for(const z of[1,5])m.cyl(x,.14,z,.2,.2,4.5,10,cream);
-    for(const x of[-1,3.8]){m.rbox(x,.14,3,1,.18,3.2,.05,0x9a968d);for(const z of[2.3,3.7]){m.rbox(x,.3,z,.6,1.6,.55,.12,0xd9453f,7);m.box(x+.31,1.2,z,.02,.4,.34,0x9fd0e8,10)}m.solid(x,3,.9,3,2)}
-    m.tube([6.9,.14,-5],[6.9,7,-5],.16,.16,8,0x8d949c,9);m.rbox(6.9,6,-5,1.9,1.9,.3,.1,c);m.rbox(6.9,6.4,-4.83,1.3,.3,.04,.01,cream,10)}
+  if(k==='gas'||k==='dealer')intFar(m,k,c,hi);
   else if(k==='parking'){m.box(0,.14,0,15.4,.02,15.4,0x52575f,0,TX.asphalt);bays(m,-6.75,-3.6,5);bays(m,-6.75,4.6,5);
     m.tube([7.2,.14,7],[7.2,3.4,7],.07,.07,7,0x8d949c,9);m.rbox(7.2,3,7,1.2,1.2,.14,.05,c,7);m.box(7.0,3.15,7.09,.16,.9,.02,cream,10);m.box(7.25,3.75,7.09,.4,.15,.02,cream,10);m.box(7.25,3.4,7.09,.4,.15,.02,cream,10);m.box(7.45,3.52,7.09,.14,.3,.02,cream,10)}
-  else if(k==='dealer'){flat(m,-.4,-4,13.6,5,6.4,0xdfe5ea,c,TX.panel);m.rbox(-.4,4.2,-.72,6,.8,.14,.1,c,7);for(let i=0;i<8;i++)m.rbox(-2.5+i*.6,4.42,-.62,.36,.36,.03,.1,cream,10);planter(m,6.4,-.3,hi);planter(m,-7,-.3,hi,1);for(const x of[-5,-.4,4.2])m.window(x,.5,-.8,0,4,3.6,0x262c33,{glass:0x9fd0e8,simple:!hi});m.door(-2.7,.14,-.8,0x2f3b46,2.6,1.4);
-    bays(m,-6.9,4,5);for(const[x,col]of[[-5.5,0xc0453f],[-2.8,0x2f6fd0],[2.6,0xf2c230],[5.3,0xf6f2e9]])car_(m,x,4,col);m.tube([7.3,.14,.8],[7.3,7,.8],.1,.1,7,0x8d949c,9);m.rbox(6.6,6,.8,1.6,1,.07,.02,0xd9453f)}
   else if(k==='mall'){front(0,-2.4,15.2,10,8.4,cream,TX.stone);emblem(m,k,0,9.1,2.6,c);planter(m,-5,3,hi,2.4);planter(m,5,3,hi,2.4);m.rbox(0,8.6,-2.4,6,2.2,5,.8,0x9fd0e8,6);wins(m,0,4.6,2.62,14,6,hi,c);for(const x of[-6.6,6.6])m.tree(x,5.8,1,0,hi);m.bench(-2.8,5.8,0);m.bench(2.8,5.8,0)}
   else{const wall={grocery:0xe9dcb8,coffee:0xb6644c,restaurant:0xf1eee6,clothing:0xcbb3cf,hardware:0x9aa2aa}[k],big=k==='grocery'||k==='hardware',w=big?14:10.6,d=big?9:7.6,z=big?-2.8:-2;
     front(0,z,w,d,big?5.4:4.6,wall,k==='coffee'?TX.brick:TX.stucco);const f=z+d/2,n=Math.round((w-.6)/.7);emblem(m,k,0,(big?5.4:4.6)+.3,f-.05,c);
@@ -2087,6 +2083,7 @@ function carsAtHand(){return allCars().filter(c=>!hooks.lifted(c)).map(c=>[c,c.t
 function nearest(){
   if(me.auto)return null;
   const air=avNearest();if(air)return air;
+  if(intIn||intSit&&me.pose)return intAct();
   let best=hooks.act();
   if(!me.pose&&Math.abs(me.base||0)<.5)for(const[c,type,run]of carsAtHand())for(const s of[-1,1]){
     const w=CARS[type].wid/2+.35,x=c.x+Math.cos(c.h)*s*w,z=c.z-Math.sin(c.h)*s*w,d=Math.hypot(me.x-x,me.z-z);
@@ -2094,6 +2091,7 @@ function nearest(){
   if(best)return best;
   if(!me.pose&&fuelMode()!=='unlimited')for(const c of allCars())if(Math.hypot(me.x-c.x,me.z-c.z)<3.6&&atPump(c)&&fuelOf(c)<tankOf(c)-.05)return{label:'⛽ Refuel',run:()=>openFuel(c)};
   if(hooks.indoors())return null;
+  const shopThing=intAct();if(shopThing)return shopThing;
   /* only for a building you are standing right in front of and facing */
   const x=tileOf(me.x+Math.sin(me.h)*5),z=tileOf(me.z+Math.cos(me.h)*5),t=at(x,z),i=z*N+x;
   if(t&&t!=='road'&&t!=='lot'&&t!=='air'){
@@ -2131,7 +2129,7 @@ function walk(dt){
     const moved=Math.hypot(me.x-px,me.z-pz);me.moving=moved>dt*.15; /* legs follow the ground actually covered: no sliding, no running on the spot */
     if(mag>0)me.h=turnTo(me.h,Math.atan2(tx,tz),1-Math.exp(-dt*16));
     const half=Math.floor(me.phase/1.2);me.phase+=moved*1.3;
-    if(me.moving&&me.y===0&&Math.floor(me.phase/1.2)!==half){const t=at(tileOf(me.x),tileOf(me.z));sfx('step',hooks.indoors()?'floor':t==='road'?'road':surfaceAt(me.x,me.z)===2?'dirt':'grass')}
+    if(me.moving&&me.y===0&&Math.floor(me.phase/1.2)!==half){const t=at(tileOf(me.x),tileOf(me.z));sfx('step',hooks.indoors()||intIn?'floor':t==='road'?'road':surfaceAt(me.x,me.z)===2?'dirt':'grass')}
     const fl=hooks.stepTo(me.x,me.z);if(fl!==null)me.base=fl;if(Math.abs(me.x)>HALF||Math.abs(me.z)>HALF)me.base=isleHeightAt(me.x,me.z);hooks.setProbe(0);
   }else{me.moving=false;me.vx=me.vz=0}
   const air=me.y>0;
@@ -2233,6 +2231,7 @@ function camera(dt){
   else{const k=ease(mode==='drive'?22:18,dt),ky=ease(10,dt);camSm.x+=(o.x-camSm.x)*k;camSm.z+=(o.z-camSm.z)*k;camSm.y+=(y-camSm.y)*ky}
   o={x:camSm.x,z:camSm.z};y=camSm.y;
   if(mode==='walk'&&fieldRoomAt(me.x,me.z))return fieldCam(y,o,s,c);
+  if(mode==='walk'&&intIn)return intCam(y,o,s,c);
   if(mode==='walk'&&hooks.indoors()){const p2=Math.max(look.pitch,.85),c2=Math.cos(p2);return{eye:[o.x-s*c2*d,y+Math.sin(p2)*d,o.z-c*c2*d],at:[o.x,y-.5,o.z],fov:1,focus:[o.x,o.z],radius:30}}
   while(d>2&&solid(o.x-s*cp*d,o.z-c*cp*d,.2,y+sp*d))d-=.25;
   /* come in quickly when something is in the way, drift back out gently */
@@ -2415,6 +2414,7 @@ function render(dt){
     for(const s of ch.list){
       const dx=s.x-cam.eye[0],dz=s.z-cam.eye[2],d=Math.hypot(dx,dz,cam.eye[1]);
       if(overview){emit(impostor(s.t),s.x,0,s.z,s.rot,1);continue}
+      if(intHidden.size&&s.t==='shop'&&intHidden.has(s.x+','+s.z))continue; /* drawn by interiors.js, with its inside */
       if(d>far||(d>50&&!seen(s.x,s.z,14)))continue;
       /* flower beds and planted trees cost far more than they show from a distance */
       if(s.deco&&d>massAt*(s.deco==='trees'?2:1))continue;
@@ -2434,6 +2434,7 @@ function render(dt){
   if(!under){emitFx(near);
     for(const s of signals){const d=near(s.x,s.z);if(d>Math.min(far,200))continue;if(s.stop){emit(stopSign(),s.x,0,s.z,s.h,1.1);continue}emit(signalPole(),s.x,0,s.z,s.h,1.4);emit(signalLamp(light(s.tx,s.tz,s.ns)),s.x,0,s.z,s.h,1.4)}}
   for(const p of under?[]:peds){const d=near(p.x,p.z);if(d<Math.min(far*.6,230))emit(folk(p.look,d<90&&p.moving?1+((p.phase/7.7*8|0)&7):0,d>detail*.45?1:0),p.x,.2,p.z,p.h,1,p.color)}
+  intEmit(cam);
   if(mode==='walk'&&!mpRide&&!first&&me.pose!==10)emit(avatarMesh('body',me.pose||(mp&&mpMyPose())||footPose(me.moving,me.phase,me.speed||0,me.y,performance.now()/1000)),me.x,(me.pose?.05:hooks.floorAt?.(me.x,me.z)?.075:.115)+me.y+(me.base||0),me.z,me.h,1,null,me.pose?0:Math.max(0,(me.speed||0)-1.8)*.055); /* lean into a run */
   hooks.emit(cam,near);if(!under)avEmit(cam,near);mpEmit(cam,near);
   stat.instances=0;stat.tris=0;for(const m of[...used,...glassUsed]){const n=m.list.length/12;stat.instances+=n;stat.tris+=n*m.count/3;upload(m)}
@@ -2468,7 +2469,7 @@ function render(dt){
   const pts2=hooks.lights(cam);
   if(mode==='fly'&&flying&&fc.cockpit&&sk.night>.3){const e=planeFrame(flying.x,flying.y,flying.z,flying.h,flying.th,flying.ph).at([0,PLANE[flying.type].eye[1]+.25,PLANE[flying.type].eye[2]+.3]);pts2.push({p:e,r:1.7,c:[.5*sk.night,.34*sk.night,.2*sk.night],d:-100})}
   if(sk.night>.3&&Q.detail)for(const c of chunks.values())if(Math.hypot(c.x-fx,c.z-fz)<CM*1.2)for(const s of c.list)if(s.t==='road'){const d=Math.hypot(s.x-fx,s.z-fz);if(d<70)pts2.push({p:[s.x,6.6,s.z],r:19,c:[.7*sk.night,.52*sk.night,.27*sk.night],d})}
-  fieldLights(pts2,sk.night,fx,fz);
+  fieldLights(pts2,sk.night,fx,fz);intLights(pts2,sk.night,fx,fz);
   pts2.sort((a,b)=>a.d-b.d);const n=Math.min(8,pts2.length);gl.uniform1i(u.npl,n);
   if(n){gl.uniform4fv(u.pl,pts2.slice(0,n).flatMap(l=>[...l.p,l.r]));gl.uniform3fv(u.plc,pts2.slice(0,n).flatMap(l=>l.c))}
   gl.uniform1f(u.shadows,Q.shadow?1:0);gl.uniform1f(u.bias,shadowBias);gl.uniform1f(u.texel,1.4/(shadowSize||1));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadowTex);gl.uniform1i(u.shadowMap,0);gl.uniform1i(u.tex,1);
@@ -2501,7 +2502,7 @@ function frame(now){
   const real=(now-last)/1000||.016,dt=Math.min(.05,real);last=now;time+=dt;if(session)session.playtime+=Math.min(real,1);
   if(settings.time==='cycle')clock=(clock+dt/240)%1;
   tax+=dt;if(tax>5){tax=0;hooks.salary();hud()}
-  cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
+  intUpdate(dt);cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
   if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt)}hooks.frame(dt);
   stepFx(dt);if(!mapFrozen()&&!(topView()&&view.dist>2500)&&!(mode==='fly'&&flying&&(Math.abs(flying.x)>HALF+200||Math.abs(flying.z)>HALF+200||flying.y>150)))agents(dt,...(topView()||mode==='home'?[view.x,view.z]:mode==='drive'?[car.x,car.z]:mode==='fly'&&flying?[flying.x,flying.z]:[me.x,me.z]));
   render(dt);paintMap();stat.frames++;
@@ -4857,10 +4858,10 @@ function showroom(){
     const can=!shut&&!!home&&(freeSelf()||wallet>=v.price),b=btn(shut?'🔒 City level '+v.level:can?'Buy':!home?'No home yet':'Not enough money',card,()=>{if(buyVehicle(k))showroom()},can);b.disabled=!can;b.dataset.buy=k}
 }
 const carOpen=type=>freeOpt('cars')||!!mpv||level()>=CFG.cars[type].level||city.kept.includes(type);
-function buyVehicle(type){
+function buyVehicle(type,paint){
   const price=CARS[type].price;if(!home||!carOpen(type)||(!freeSelf()&&wallet<price))return false;
   const s=findSpot(null);if(!s){toast('No free space in your garage or driveway');return false}
-  charge(price);home.cars.push({type,color:CARPAINT[home.cars.length%CARPAINT.length].slice(),rim:0,x:s.x,z:s.z,h:s.h,fuel:CFG.cars[type].tank});
+  charge(price);home.cars.push({type,color:(paint||CARPAINT[home.cars.length%CARPAINT.length]).slice(),rim:0,x:s.x,z:s.z,h:s.h,fuel:CFG.cars[type].tank});
   toast(CARS[type].name+' delivered to your home with a full tank');fxEvent('money');saveNow();hud();return true;
 }
 
@@ -6790,7 +6791,7 @@ function audio(){
       bus={master,music:g(0),effects:g(1),ambient:g(1)};for(const k of['music','effects','ambient'])bus[k].connect(master);
       const len=ac.sampleRate*2,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;bus.noise=buf;
       const loop=(type,freq,out)=>{const s=ac.createBufferSource(),f=ac.createBiquadFilter(),v=g(0);s.buffer=buf;s.loop=true;f.type=type;f.frequency.value=freq;s.connect(f).connect(v).connect(out);s.start();return{v,f}};
-      bus.skid=loop('bandpass',1800,bus.effects);bus.road=loop('lowpass',500,bus.effects);bus.traffic=loop('lowpass',260,bus.ambient);bus.wind=loop('lowpass',700,bus.ambient);bus.surf=loop('lowpass',420,bus.ambient);
+      bus.skid=loop('bandpass',1800,bus.effects);bus.road=loop('lowpass',500,bus.effects);bus.traffic=loop('lowpass',260,bus.ambient);bus.wind=loop('lowpass',700,bus.ambient);bus.surf=loop('lowpass',420,bus.ambient);bus.room=loop('bandpass',130,bus.ambient);
       volumes()}
     return ac}catch(e){return null}
 }
@@ -6831,7 +6832,8 @@ function audioTick(dt){
   set(bus.surf,isl?.035+.025*Math.sin(ac.currentTime*.8):0);
   if(isl&&night<.5&&(gullT-=dt)<=0){gullT=2.5+Math.random()*6;const f=1500+Math.random()*500;for(let i=0;i<2+(Math.random()*3|0);i++)tone(f,i*.28,.24,.016,'triangle','ambient',f*.62)}
   const far=mode==='build'?clamp(1-(view.dist-60)/600,.15,1):1;
-  set(bus.traffic,Math.min(.14,hum*.03)*far);set(bus.wind,mode==='build'?.02*(1-far)+.008:.012);
+  set(bus.room,intIn?INTERIORS[intIn.k].sound*3:0);
+  set(bus.traffic,Math.min(.14,hum*.03)*far*(intIn?.25:1));set(bus.wind,mode==='build'?.02*(1-far)+.008:.012);
   const sp=mode==='drive'?Math.abs(car.vf):0;
   set(bus.road,Math.min(.07,sp*.003));
   set(bus.skid,mode==='drive'&&(car.burnout||sp>6&&(input.hand||Math.abs(car.vl)>1.3)||input.brake&&car.vf>9)?.09:0);
@@ -7574,7 +7576,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='b167aea73e',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='663936eaa9',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -8647,7 +8649,7 @@ function fieldCam(y,o,s,c){
   return{eye:[e.x,y+Math.max(7.6,Math.sin(p)*d),e.z],at:[o.x,y-.3,o.z],fov:1,focus:[o.x,o.z],radius:30}}
 
 /* ---------- block lettering ---------- */
-const AIRFONT={A:'01110 10001 11111 10001 10001',B:'11110 10001 11110 10001 11110',C:'01111 10000 10000 10000 01111',D:'11110 10001 10001 10001 11110',E:'11111 10000 11110 10000 11111',F:'11111 10000 11110 10000 10000',
+const AIRFONT={K:'10001 10010 11100 10010 10001',V:'10001 10001 10001 01010 00100',X:'10001 01010 00100 01010 10001',K:'10001 10010 11100 10010 10001',V:'10001 10001 10001 01010 00100',X:'10001 01010 00100 01010 10001',A:'01110 10001 11111 10001 10001',B:'11110 10001 11110 10001 11110',C:'01111 10000 10000 10000 01111',D:'11110 10001 10001 10001 11110',E:'11111 10000 11110 10000 11111',F:'11111 10000 11110 10000 10000',
   G:'01111 10000 10011 10001 01111',H:'10001 10001 11111 10001 10001',I:'11111 00100 00100 00100 11111',L:'10000 10000 10000 10000 11111',M:'10001 11011 10101 10001 10001',N:'10001 11001 10101 10011 10001',
   O:'01110 10001 10001 10001 01110',P:'11110 10001 11110 10000 10000',R:'11110 10001 11110 10010 10001',S:'01111 10000 01110 00001 11110',T:'11111 00100 00100 00100 00100',U:'10001 10001 10001 10001 01110',
   W:'10001 10001 10101 11011 10001',Y:'10001 01010 00100 00100 00100','1':'00100 01100 00100 00100 01110','2':'11110 00001 01110 10000 11111','3':'11110 00001 01110 00001 11110','4':'10010 10010 11111 00010 00010'};
@@ -8897,6 +8899,254 @@ function fieldLights(list,night,fx,fz){
   if(night<.3)return;
   for(const[x,z]of[[-70,40],[-20,40],[35,38],[87,42],[187,42],[-122,43],[-168,44],[-40,37]])add(x,4.2,z,17,.75*night);
   for(const x of[-93,-52,62,118])add(x,10,38,30,.8*night,[1,.93,.78]);
+}
+
+/* ===================== buildings you can walk into =====================
+   A building type that has an interior gets one entry in INTERIORS. All positions are lot-local metres (road on +z).
+   Far away, the city draws the ordinary exterior (shut doors, reflective windows). Close up, that one instance is
+   swapped for the walk-in version: see-through glass, sliding doors, furniture, people, and a roof that lifts away
+   while you are inside. Walls and furniture collision is part of the exterior model, so it is always there.
+   Nothing here touches what a building does for the city: income, coverage and costs still come from config. */
+const INTERIORS={
+  gas:{x0:-7.6,x1:4.8,z0:-7.7,z1:-1.4,h:3.6,door:.6,dw:2,
+    wall:0xefe6d2,tex:TX.stucco,holes:[[.5,6.2,.6,2.9],[9.6,2.4,.6,2.9]],floor:[0xe8e6e0,TX.tile],sound:.03,lights:[[-4,-3.2],[1.8,-4.4]]},
+  dealer:{x0:-7.7,x1:7.7,z0:-7.7,z1:.8,h:4.8,door:-.15,dw:2,
+    wall:0xe9edf1,tex:TX.stucco,holes:[[.4,5.8,.2,3.9],[8.9,6.1,.2,3.9]],floor:[0xe6e8ea,TX.marble],sound:.012,lights:[[-4,-3],[4,-3]]},
+};
+/* what stands inside: [x, z, width, depth, height] for anything you cannot walk through */
+const INT_FURN={
+  gas:[[-4.5,-2.7,4.2,.6,1.5],[-4.5,-4.1,4.2,.6,1.5],[1.2,-7.35,6.6,.6,2.4],[2.7,-3.2,.7,2.6,1.1],[4.45,-5.9,.6,2,1.6],[-6.5,-7.35,1.8,.6,2.6]],
+  dealer:[[-4.9,-2.2,3.2,3.6,1.3],[4.9,-2.2,3.2,3.6,1.3],[0,-3.9,4.2,2,1.3],[0,-6.4,3.6,1,1.1],[5.7,-6.1,1.8,.9,1],[-6.9,-6.9,1,1,1]]};
+/* indoor partitions, part of the walls: gas has a storeroom and a washroom at the back */
+const INT_PART={gas:[[-6.95,-5.4,1.3,.2],[-4.45,-5.4,1.1,.2],[-2.55,-5.4,.3,.2],[-4.4,-6.55,.2,2.3],[-2.4,-6.55,.2,2.3]],dealer:[[3.4,-6.95,.2,1.5],[3.4,-4.45,.2,.7],[4.3,-4.4,1.8,.2],[7,-4.4,1.4,.2]]};
+function intSolids(m,k){
+  const I=INTERIORS[k],{x0,x1,z0,z1,h,door,dw}=I,t=.34;
+  m.solid((x0+x1)/2,z0,x1-x0+t,t,h);m.solid(x0,(z0+z1)/2,t,z1-z0,h);m.solid(x1,(z0+z1)/2,t,z1-z0,h);
+  const a=door-dw/2,b=door+dw/2;m.solid((x0+a)/2,z1,a-x0,t,h);m.solid((b+x1)/2,z1,x1-b,t,h);
+  for(const[x,z,w,d,hh]of INT_FURN[k])m.solid(x,z,w,d,hh);
+  for(const[x,z,w,d]of INT_PART[k])m.solid(x,z,w,d,h);
+}
+
+/* ---------- the shell: walls, front sign and floor. glass=null gives the shut, far-off version ---------- */
+function intShell(m,k,glass,col,hi=true){
+  const I=INTERIORS[k],{x0,x1,z0,z1,h,door,dw}=I,w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+  const pane=glass||{box:(x,y,z,a,b,c,_,__)=>m.box(x,y,z,a,b,c,0x6d93ad,1)};
+  m.box(cx,0,cz,w+.5,.16,d+.5,0x9b978c,0,TX.concrete);m.box(cx,.14,cz,w-.2,.02,d-.2,I.floor[0],0,I.floor[1]);
+  const front=I.holes.concat([[door-dw/2-x0,dw,0,3,'door']]);
+  fieldWall(m,pane,x0,z1,x1,z1,h,I.wall,I.tex,front);
+  fieldWall(m,pane,x0,z0,x1,z0,h,I.wall,I.tex,[]);
+  for(const x of[x0,x1])fieldWall(m,pane,x,z0,x,z1,h,I.wall,I.tex,hi?[[d-3.4,2.4,1.1,h-1]]:[]);
+  for(const x of[x0,x1])for(const z of[z0,z1])m.box(x,0,z,.44,h+.15,.44,0x8d8578,0,TX.stone);
+  /* sign band, door frame and canopy */
+  m.box(cx,h-.55,z1+.22,w+.5,.95,.16,col,7);plate(m,k==='gas'?'SPROUT MART':'SPROUT MOTORS',k==='gas'?-3:cx,h-.34,z1+.36,k==='gas'?.34:.44,col,0xf6f2e9,1);
+  for(const s of[-1,1]){m.box(door+s*(dw/2+.06),.14,z1,.12,2.95,.42,0x2f3943,9);planter(m,door+s*(dw/2+.9),z1+.62,hi,.8)}
+  m.box(door,3.14,z1,dw+.24,.14,.42,0x2f3943,9);m.box(door,3.3,z1+.6,dw+1,.14,1.2,col,7);m.box(door,.15,z1+.55,dw+.4,.04,.9,0x3f444b,0,TX.carpet);
+}
+function intRoof(m,k,col){
+  const{x0,x1,z0,z1,h}=INTERIORS[k],w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+  if(k==='gas'){m.rbox(1.9,4.6,3,12,.55,8,.15,col,7);m.box(1.9,4.58,3,10,.04,6,0xfff4d0,2);lettering_(m,'FUEL',1.9,4.72,7.06,.34,0xf6f2e9);}
+  m.box(cx,h,cz,w+.5,.22,d+.5,0xf2f1ec);m.box(cx,h+.22,cz,w+.2,.12,d+.2,0x6d767e,0,TX.gravel);
+  for(const z of[z0-.2,z1+.2])m.box(cx,h+.22,z,w+.6,.34,.16,col,7);for(const x of[x0-.2,x1+.2])m.box(x,h+.22,cz,.16,.34,d+.3,col,7);
+  for(const x of[x0+2.5,x1-2.5]){m.rbox(x,h+.34,z0+1.8,1.7,.8,1.2,.1,0xc3c9ce,9);m.cyl(x-.35,h+1.14,z0+1.8,.34,.34,.07,12,0x454e57,9)}
+  /* ceiling panels, seen from indoors */
+  for(let x=x0+1.8;x<x1-1;x+=3.1)for(let z=z0+1.6;z<z1-.8;z+=2.6)m.box(x,h-.05,z,1.2,.05,.5,0xfff6dc,2);
+}
+/* the outdoor part of each lot, the same near and far */
+function intSite(m,k,col,hi){
+  if(k==='gas'){
+    planter(m,-7,-.5,hi,1);bin(m,5.6,-1.8);skip(m,6.3,-6.4);for(const s of[-1,1])m.bush(s*7.2,7,.4,.14,hi);
+    for(const x of[1.4,5.9])for(const q of[-1.25,1.25])m.box(x+q,.142,3,.1,.01,5.4,0xf2c230);for(const x of[-3.6,7.6])for(const z of[1,5])m.cyl(x,.14,z,.2,.2,4.5,10,0xf6f2e9);
+    for(const x of[-1,3.8]){m.rbox(x,.14,3,1,.18,3.2,.05,0x9a968d);for(const z of[2.3,3.7]){m.rbox(x,.3,z,.6,1.6,.55,.12,0xd9453f,7);m.box(x+.31,1.2,z,.02,.4,.34,0x9fd0e8,10);m.tube([x-.34,1.5,z],[x-.34,.6,z+.3],.04,.04,5,0x17181b)}m.solid(x,3,.9,3,2)}
+    m.tube([6.9,.14,-5],[6.9,7,-5],.16,.16,8,0x8d949c,9);m.rbox(6.9,6,-5,1.9,1.9,.3,.1,col);m.rbox(6.9,6.4,-4.83,1.3,.3,.04,.01,0xf6f2e9,10);
+  }else{
+    bays(m,-6.9,4,5);m.tube([7.3,.14,.8+.6],[7.3,7,.8+.6],.1,.1,7,0x8d949c,9);m.rbox(6.6,6,1.4,1.6,1,.07,.02,0xd9453f);
+    for(const x of[-7.6,7.6])m.bush(x,6.8,.4,.14,hi);
+  }
+}
+const lettering_=(m,t,x,y,z,s,c)=>fld_lettering(m,t,x,y,z,s,c,1);
+const INT_CARS=[['sedan',-5.5,4,0,0],['muscle',-2.8,4,0,6],['lux',2.6,4,0,3],['ppickup',5.3,4,0,7]];
+const SHOW_CARS=[['super',-4.9,-2.2,.75,0],['sport',4.9,-2.2,-.75,6],['suv',0,-3.9,1.5708,1]];
+/* what the city draws from a distance, and what you collide with */
+function intFar(m,k,col,hi){
+  intShell(m,k,null,col,hi);intRoof(m,k,col);intSite(m,k,col,hi);
+  const{door,z1,dw}=INTERIORS[k];for(const s of[-1,1]){m.box(door+s*dw/4,.16,z1,dw/2-.06,2.85,.07,0x7fa9c4,1);m.box(door+s*.07,1,z1+.06,.05,.6,.05,0xdfe3e6,9)}
+  if(k==='dealer')for(const[t,x,z,,c]of INT_CARS)car_(m,x,z,[0xc0453f,0x2f6fd0,0xf2c230,0xf6f2e9][INT_CARS.findIndex(q=>q[0]===t)]);
+  if(hi){intSolids(m,k);if(k==='dealer')for(const[,x,z]of INT_CARS)m.solid(x,z,1.9,4.4,1.4)}
+}
+
+/* ---------- furniture ---------- */
+function gondola(m,x,z,len,seed){
+  m.box(x,.16,z,len,.14,.62,0x3a424b,9);m.box(x,.3,z,len,1.2,.08,0xdfe2e5);
+  for(const s of[-1,1])for(const y of[.3,.7,1.1]){m.box(x,y,z+s*.18,len,.035,.3,0xf1f2f3,9);m.box(x,y-.02,z+s*.34,len,.07,.015,0xd9453f);
+    for(let u=-len/2+.18,i=seed;u<len/2-.1;u+=.27,i++){const c=[0xe4572e,0xf2b134,0x2f8f6a,0x3f7fb5,0xb05cc0,0xf1e3c0][(i*7+Math.round(y*5)+(s>0?2:0))%6];
+      if((i+Math.round(y*10))%5===0)m.cyl(x+u,y+.035,z+s*.2,.08,.08,.22,9,c,7);else m.rbox(x+u,y+.035,z+s*.2,.21,.2+((i*3)%4)*.035,.16,.035,c,0)}}
+  for(const s of[-1,1])m.box(x+s*len/2,.16,z,.06,1.42,.66,0x2f3943,9);
+}
+function cooler(m,glass,x,z,n){
+  for(let i=0;i<n;i++){const X=x+i*1.1;m.box(X,.16,z-.27,1.08,2.3,.08,0x1d2a38,9);for(const s of[-1,1])m.box(X+s*.53,.16,z,.05,2.3,.62,0x2f3943,9);m.box(X,2.3,z,1.08,.22,.64,0x2f3943,9);m.box(X,2.25,z+.1,.95,.04,.1,0xdff4ff,10);
+    for(const y of[.45,.95,1.45,1.9]){m.box(X,y-.03,z,1,.025,.52,0xc9ced3,9);for(let j=0;j<5;j++){const c=[0xd9453f,0x2f6fd0,0x3f9a4a,0xf2b134,0xf2efe8][(i*2+j+Math.round(y*4))%5];m.cyl(X-.36+j*.18,y,z+.05,.065,.065,.24,8,c,11);m.cyl(X-.36+j*.18,y+.24,z+.05,.025,.02,.08,6,0xf2efe8,7)}}
+    glass.box(X,.3,z+.31,1,1.98,.03,0x9fd0e8,6);m.box(X+.4,1,z+.35,.04,.7,.04,0xdfe3e6,9)}
+}
+function register(m,x,y,z){m.rbox(x,y,z,.45,.14,.4,.03,0x22262b,7);m.box(x+.05,y+.14,z-.05,.06,.18,.06,0x22262b);m.rbox(x+.05,y+.3,z,.06,.3,.42,.02,0x14181d,1);m.box(x+.015,y+.33,z,.01,.22,.34,0x2a6b8f,10);m.box(x-.2,y+.02,z+.3,.14,.08,.2,0x3a424b,7)}
+function intFurnish(m,glass,k){
+  const I=INTERIORS[k],col=CFG.shops[k]?.color??0x2f6fd0;
+  for(const[x,z,w,d]of INT_PART[k])m.box(x,.16,z,w,2.5,d,0xdfe6e8,0,TX.tile);
+  if(k==='gas'){
+    gondola(m,-4.5,-2.7,4.2,0);gondola(m,-4.5,-4.1,4.2,3);plate(m,'SNACKS',-4.5,1.9,-2.7,.2,0xd9453f,0xf6f2e9,1);
+    cooler(m,glass,-1.5,-7.35,6);plate(m,'COLD DRINKS',1.25,2.85,-7.45,.22,0x2f6fd0,0xf6f2e9,1);
+    /* checkout */
+    m.box(2.7,.16,-3.2,.7,.9,2.6,0x8a5f3c,0,TX.wood);m.box(2.7,1.06,-3.2,.86,.07,2.75,0x2f3943,11);m.box(2.34,.5,-3.2,.02,.25,2.4,col,7);register(m,2.75,1.13,-3.6);
+    for(let i=0;i<6;i++)m.rbox(2.55,1.13,-2.95+i*.18,.14,.1,.12,.02,[0xe4572e,0xf2b134,0x2f8f6a][i%3]);
+    m.box(4.55,.16,-3.2,.3,2.1,2.4,0x3a424b,9);for(const y of[.8,1.3,1.8])for(let i=0;i<9;i++)m.box(4.36,y,-4.25+i*.26,.1,.3,.2,[0xf2efe8,0xc8342c,0x1f5fa8,0x2f3943][(i+Math.round(y*3))%4]);
+    /* coffee and drinks */
+    m.box(4.45,.16,-5.9,.6,.86,2,0x6d4c35,0,TX.wood);m.box(4.45,1.02,-5.9,.66,.05,2.05,0xdfe3e6,11);
+    for(const z of[-6.55,-6.05]){m.rbox(4.45,1.07,z,.45,.55,.38,.06,0x14181d,7);m.box(4.2,1.35,z,.03,.14,.2,0x9fd0e8,10);m.cyl(4.18,1.07,z,.05,.06,.12,8,0xf2efe8)}
+    m.rbox(4.45,1.07,-5.25,.5,.7,.55,.08,0xc8342c,7);for(let i=0;i<3;i++)m.box(4.18,1.25,-5.42+i*.17,.04,.16,.08,[0x3f9a4a,0xf2b134,0x14181d][i],7);plate(m,'COFFEE',4.68,2.3,-5.9,.16,0x6d4c35,0xf2d489,1);
+    /* storeroom and washroom */
+    shelves(m,-6.5,-7.4,1.8,false);for(const[x,z,y]of[[-7.1,-6.4,.16],[-7.1,-5.9,.16],[-7.1,-6.4,.66],[-4.9,-7.2,.16]])m.rbox(x,y,z,.55,.5,.45,.03,0xb98a52,0,TX.wood);
+    m.rbox(-3.4,.16,-7.3,.5,.42,.62,.12,0xf4f6f7,11);m.box(-3.4,.55,-7.55,.48,.45,.16,0xf4f6f7,11);m.rbox(-2.75,.95,-6.2,.4,.14,.55,.06,0xf4f6f7,11);m.box(-2.52,1.35,-6.2,.03,.7,.6,0xbfe3ff,1);
+    plate(m,'WC',-3.4,2.75,-5.4,.2,0x1f3d5c,0xf6f2e9,1);plate(m,'STAFF',-5.9,2.75,-5.4,.2,0x1f3d5c,0xf6f2e9,1);
+    plate(m,'FRESH COFFEE',2.6,2.8,-7.5,.16,0xf2b134,0x2f3943,1);
+    m.rbox(1.9,.16,-2,1,.6,.5,.06,0xdfe3e6,9);m.box(1.9,.76,-2,.9,.05,.44,0x9fd0e8,11); /* ice cream chest */
+  }else{
+    for(const[,x,z,h]of SHOW_CARS){m.cyl(x,.16,z,2.45,2.45,.04,32,0x39434e,11);m.torus([x,.21,z],1,2.45,.045,36,5,0xf2c230,10);
+      const s=Math.sin(h),c=Math.cos(h),px=x+s*2.55+c*.9,pz=Math.min(z1Of(k)-.6,z+c*2.55-s*.9);m.cyl(px,.16,pz,.04,.04,.95,8,0x8d949c,9);m.rbox(px,1.1,pz,.5,.34,.05,.02,0x14181d,1);m.box(px,1.15,pz+.03,.42,.25,.01,0x2a6b8f,10)}
+    /* sales desk */
+    m.box(0,.16,-6.4,3.6,.95,.8,0x2f3f52,0,TX.panel);m.box(0,1.11,-6.4,3.9,.07,1,0xf2f1ec,11);m.box(0,.5,-5.98,3.4,.18,.02,col,7);screen(m,-1,1.18,-6.5,.75,1);screen(m,1.1,1.18,-6.5,.75,1);chair(m,-.6,-7.2,-1);chair(m,.9,-7.2,-1);
+    plate(m,'SALES',0,3.2,-7.45,.45,0x2f3f52,0xf6f2e9,1);screen(m,-3,2,-7.45,1.8,1);
+    /* customer lounge */
+    flat_(m,-5.8,-6.2,3.2,2.8,0x6d7f94,TX.carpet);sofa(m,-6,-7.1,2.4,false,0x3c5a78);sofa(m,-7.05,-5.5,1.8,true,0x3c5a78);lowTable(m,-5.6,-5.8,.5);plant(m,-7,-7);
+    /* office */
+    for(const[x,z,w,d]of INT_PART.dealer)m.box(x,2.66,z,w,.06,d,0x2f3943,9);
+    m.box(5.7,.9,-6.1,1.8,.07,.9,0x8a5f3c,0,TX.wood);for(const s of[-.8,.8])m.box(5.7+s,.16,-6.1,.08,.74,.8,0x2f3943,9);screen(m,5.5,.97,-6.3,.7,1);chair(m,5.7,-7,-1);chair(m,5.7,-5.2,1,0x8a949c);shelves(m,7.3,-6.4,1.8,true);plate(m,'OFFICE',5.7,2.9,-7.45,.22,col,0xf6f2e9,1);
+    for(const x of[-7,7])plant(m,x,.1);for(const x of[-7.45,7.45])screen(m,x,1.8,-2.5,.14,1);
+  }
+}
+const z1Of=k=>INTERIORS[k].z1;
+const flat_=(m,x,z,w,d,c,t)=>m.box(x,.16,z,w,.012,d,c,0,t);
+
+/* ---------- people ---------- */
+/* preset look, then either a spot [x,z,heading,pose] or a walking loop of points */
+const INT_PEOPLE={
+  gas:[{look:2,at:[3.6,-3.3,-1.5708,0]},{look:1,loop:[[1.2,-5.2],[-1.4,-4.8],[-1.4,-2],[-6.9,-2],[-1.4,-2],[1,-2.4]]}],
+  dealer:[{look:0,at:[0,-7.15,0,9]},{look:3,at:[-2.1,-1.4,-1.2,0]},{look:4,loop:[[2,-1.2],[2,-5.3],[-2.2,-5.3],[-2.2,-1.2]]}]};
+const intPeople=new Map();
+function intPerson(look,pose){const key=look+':'+pose;let m=intPeople.get(key);if(!m){m=makeMesh(avatarData(mpPreset(look),pose,0));intPeople.set(key,m)}return m}
+function loopAt(pts,dist){
+  let total=0;const L=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);total+=l;return l});
+  let d=dist%total,i=0;while(d>L[i]){d-=L[i];i++}
+  const p=pts[i],q=pts[(i+1)%pts.length],t=d/L[i];return[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,Math.atan2(q[0]-p[0],q[1]-p[1])];
+}
+
+/* ---------- streaming ---------- */
+const intCache={};
+function intMeshes(k){
+  if(intCache[k])return intCache[k];
+  const col=CFG.shops[k].color,m=new Model(),glass=new Model(),roof=new Model(),I=INTERIORS[k];
+  intShell(m,k,glass,col,true);intSite(m,k,col,true);intFurnish(m,glass,k);intRoof(roof,k,col);
+  const leaf=new Model(),pane=new Model(),w=I.dw/2;pane.box(0,.18,0,w-.08,2.82,.04,0x9fd0e8,6);
+  for(const s of[-1,1])leaf.box(s*(w/2-.04),.16,0,.07,2.88,.08,0x2f3943,9);leaf.box(0,.16,0,w,.09,.08,0x2f3943,9);leaf.box(0,2.95,0,w,.09,.08,0x2f3943,9);leaf.box(0,1.15,0,w-.1,.05,.09,0xdfe3e6,9);
+  const g=x=>{const q=makeMesh(x.d);q.noShadow=true;return q};
+  return intCache[k]={body:makeMesh(m.d),glass:g(glass),roof:withLamps(roof),leaf:makeMesh(leaf.d),pane:g(pane)};
+}
+/* lot-local to world and back; lots are only ever turned in quarter turns */
+function intFrame(i){
+  const r=(city.b[i]?.rot??sideOf(i))*Math.PI/2,c=Math.round(Math.cos(r)),s=Math.round(Math.sin(r)),X=wx(i%N),Z=wx(i/N|0);
+  return{r,at:(x,z)=>[X+c*x+s*z,Z-s*x+c*z],local:(x,z)=>{const a=x-X,b=z-Z;return[c*a-s*b,s*a+c*b]},X,Z};
+}
+const intLive=new Map(),intHidden=new Set(); /* tile -> state; "x,z" of exteriors being replaced */
+let intList=[],intScan=0,intIn=null,intT=0,intSit=null;
+const intOn=()=>mode==='walk'||mode==='drive';
+function intReset(){intLive.clear();intHidden.clear();intIn=null;intScan=0;intList=[];intSit=null}
+function intUpdate(dt){
+  intT+=dt;
+  if(!intOn()){if(intLive.size)intReset();return}
+  const p=mode==='drive'?car:me;
+  if((intScan-=dt)<=0){intScan=.4;const want=new Set();
+    for(const[i,k]of shopTiles())if(INTERIORS[k]&&!city.b[i].site){const d=Math.hypot(wx(i%N)-p.x,wx(i/N|0)-p.z);if(d<(intLive.has(i)?48:36))want.add(i)}
+    for(const i of intLive.keys())if(!want.has(i)){intLive.delete(i);intHidden.delete(wx(i%N)+','+wx(i/N|0))}
+    for(const i of want){const k=city.b[i].k;if(!intLive.has(i)||intLive.get(i).k!==k){intLive.set(i,{i,k,F:intFrame(i),open:0,want:false});intHidden.add(wx(i%N)+','+wx(i/N|0))}else intLive.get(i).F=intFrame(i)}}
+  intIn=null;
+  const walkers=mode==='walk'?[[me.x,me.z]]:[];if(mp&&mp.peers)for(const q of mp.peers.values())if(q.live&&q.now&&q.now.md===0)walkers.push([q.now.x,q.now.z]);
+  for(const s of intLive.values()){
+    const I=INTERIORS[s.k],[mx,mz]=s.F.local(me.x,me.z);
+    if(mode==='walk'&&mx>I.x0&&mx<I.x1&&mz>I.z0&&mz<I.z1){
+      intIn=s;
+      /* a save from before this building had walls could put you inside a shelf: step out to the door */
+      if(!me.pose&&solid(me.x,me.z,.12)){[me.x,me.z]=s.F.at(I.door,I.z1+1.4);me.vx=me.vz=0}
+    }
+    const near=walkers.some(([x,z])=>{const[a,b]=s.F.local(x,z);return Math.abs(a-I.door)<2&&Math.abs(b-I.z1)<2.4});
+    if(near!==s.want){s.want=near;if(Math.hypot(s.F.X-me.x,s.F.Z-me.z)<20)intWhoosh()}
+    s.open=clamp(s.open+(near?dt*2.6:-dt*1.8),0,1);
+  }
+  if(intSit&&(!me.pose||mode!=='walk'))intSit=null;
+}
+function intWhoosh(){if(settings.sound===false||!audio()||!bus)return;try{hiss(0,.45,.07,900,.8)}catch(e){}}
+function intEmit(cam){
+  for(const s of intLive.values()){
+    const M_=intMeshes(s.k),I=INTERIORS[s.k],F=s.F,d=Math.hypot(F.X-cam.eye[0],F.Z-cam.eye[2]);
+    emit(M_.body,F.X,0,F.Z,F.r,1);put(M_.glass,F.X,0,F.Z,F.r,1);glassUsed.add(M_.glass);
+    if(!(intIn===s&&!first)){emit(M_.roof,F.X,0,F.Z,F.r,1);if(M_.roof.lamps)emit(M_.roof.lamps,F.X,0,F.Z,F.r,1)}
+    const e=s.open*s.open*(3-2*s.open);
+    for(const side of[-1,1]){const[x,z]=F.at(I.door+side*(I.dw/4+e*I.dw*.46),I.z1-(side>0?.06:0));emit(M_.leaf,x,0,z,F.r,1);put(M_.pane,x,0,z,F.r,1);glassUsed.add(M_.pane)}
+    if(s.k==='dealer'){for(const[t,x,z,h,c]of INT_CARS){const[a,b]=F.at(x,z);emitCar(t,a,b,h+F.r,CARPAINT[c],d,0,{},.16)}
+      for(const[t,x,z,h,c]of SHOW_CARS){const[a,b]=F.at(x,z);emitCar(t,a,b,h+F.r,CARPAINT[c],d,0,{},.22)}}
+    if(d<40)for(const n of INT_PEOPLE[s.k]){
+      let x,z,h,pose;if(n.at){[x,z,h,pose]=n.at;if(!pose)pose=(intT+n.look*1.7)%5>3.4?21:0}
+      else{const dist=intT*.55+n.look*3,[a,b,hh]=loopAt(n.loop,dist);x=a;z=b;h=hh;pose=1+((dist/2*8|0)&7)}
+      const[a,b]=F.at(x,z);emit(intPerson(n.look,pose),a,pose===9?.12:.16,b,h+F.r,1,null)}
+  }
+}
+function intLights(list,night,fx,fz){
+  for(const s of intLive.values()){if(Math.hypot(s.F.X-fx,s.F.Z-fz)>30)continue;const I=INTERIORS[s.k],k=.12+.65*night;
+    for(const[x,z]of I.lights){const[a,b]=s.F.at(x,z);list.push({p:[a,I.h-.5,b],r:11,c:[k,k*.9,k*.7],d:Math.hypot(a-fx,b-fz)-(intIn===s?20:0)})}}
+}
+/* looking down into the open-topped room from a camera that stays inside its walls */
+function intCam(y,o,s,c){
+  const F=intIn.F,I=INTERIORS[intIn.k],p=Math.max(look.pitch,.8),d=9,h=Math.cos(p)*d,[a,b]=F.local(o.x-s*h,o.z-c*h),e=F.at(clamp(a,I.x0+.45,I.x1-.45),clamp(b,I.z0+.45,I.z1-.45));
+  if(Math.hypot(e[0]-o.x,e[1]-o.z)<.7)e[0]=o.x-s*.7,e[1]=o.z-c*.7;
+  return{eye:[e[0],y+Math.max(I.h+1.6,Math.sin(p)*d),e[1]],at:[o.x,y-.4,o.z],fov:1,focus:[o.x,o.z],radius:30};
+}
+
+/* ---------- what you can do there ---------- */
+const INT_SEATS={dealer:[[-6.5,-6.9,0],[-5.6,-6.9,0],[-6.85,-5.5,1.5708]]};
+function intAct(){
+  if(intSit&&me.pose)return{label:'Stand up',run:stand};
+  if(me.pose)return null;
+  let best=null;const fx=me.x+Math.sin(me.h)*.7,fz=me.z+Math.cos(me.h)*.7;
+  const offer=(s,x,z,r,label,run)=>{const[a,b]=s.F.at(x,z),d=Math.hypot(fx-a,fz-b);if(d<r&&(!best||d<best.d))best={d,label,run}};
+  for(const s of intLive.values()){
+    if(intIn&&intIn!==s)continue;
+    if(s.k==='gas'&&intIn===s&&fuelMode()!=='unlimited'){
+      const c=allCars().find(c=>{const at_=atPump(c);return at_&&at_.i===s.i&&fuelOf(c)<tankOf(c)-.05});
+      if(c)offer(s,2.3,-3.3,1.7,'⛽ Pay for fuel',()=>openFuel(c))}
+    if(s.k==='dealer'){
+      for(const[t,x,z]of intIn?SHOW_CARS:INT_CARS)offer(s,x,z,intIn?2.9:2.6,'🔍 Inspect '+CFG.cars[t].name,()=>carCard(t));
+      if(intIn){offer(s,0,-5.6,1.7,'🚘 Browse all cars',showroom);
+        for(const[x,z,h]of INT_SEATS.dealer)offer(s,x,z,.9,'Sit',()=>{const[a,b]=s.F.at(x,z);me.back=[me.x,me.z];me.x=a;me.z=b;me.h=h+s.F.r;me.pose=9;intSit=s})}
+    }
+  }
+  return best;
+}
+/* one car on display: everything about it, and buying it through the usual showroom rules */
+function carCard(k,pick){
+  releaseAll();const v=CFG.cars[k],c=$('show');c.textContent='';c.classList.remove('hide');const box=el('div',undefined,c,'panel'),guest=mpGuest();
+  const head=el('div',undefined,box,'line');el('span',v.name,head,'head');btn('✕',head,()=>c.classList.add('hide')).id='showX';
+  let col=pick??0;box.appendChild(thumbImg(k));
+  const own=(guest?mpv.cars:home?home.cars:[]).filter(x=>x.type===k).length,stars=(n,lo,hi)=>'●'.repeat(clamp(Math.round(1+(n-lo)/(hi-lo)*4),1,5));
+  const note=t=>el('div',t,box,'note');
+  note(`Price $${v.price.toLocaleString()} · your money ${freeSelf()&&!guest?'∞':fmtCash(wallet)}`);
+  note(`Top ${Math.min(v.mph,CFG.drive.maxMph)} mph · 0–40 in ${v.t40} s · braking ${stars(v.brake,9,16)} · cornering ${stars(v.grip,6,12.5)}`);
+  note(`${v.mpg} mpg · ${v.tank} gal tank · range ${Math.round(rangeMiles(k,v.tank))} mi`);
+  note((own?`You own ${own} of these`:'You do not own one yet')+` · needs city level ${v.level}`);
+  note('Paint colour');const row=el('div',undefined,box,'line');row.id='carCols';row.style.flexWrap='wrap';
+  CARPAINT.forEach((p,i)=>{const b=btn('',row,()=>carCard(k,i));b.dataset.col=i;b.style.cssText=`width:34px;height:34px;min-width:34px;padding:0;background:rgb(${p.map(x=>x*255|0).join(',')});border:${i===col?'4px solid #ffd23f':'2px solid #0003'}`;b.setAttribute('aria-label','Colour '+(i+1))});
+  const shut=!guest&&!carOpen(k),money=(freeSelf()&&!guest)||wallet>=v.price,can=!shut&&money&&(guest||!!home);
+  const b=btn(shut?'🔒 City level '+v.level:!money?'Not enough money':!can?'You need your own home first':'Buy',box,()=>{
+    if(guest){const n=mpv.cars.length;mpBuyCar(k);if(mpv.cars.length>n){mpv.cars[n].color=CARPAINT[col].slice();mpvSave();c.classList.add('hide')}}
+    else if(buyVehicle(k,CARPAINT[col]))c.classList.add('hide')},can);
+  b.id='carBuy';b.disabled=!can;
+  note(guest?'Your car is parked beside you.':'Delivered to your home with a full tank.');
 }
 
 
