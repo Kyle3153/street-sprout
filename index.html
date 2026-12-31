@@ -58,7 +58,7 @@ body.desktop.flying #fGlide{top:130px}
 #mapGlideBtn.hide{display:none}.maptag.reach{outline:3px solid #4fd1ff}#fPanel button{width:76px;height:48px;padding:0;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 #fPanel button small{font-size:9px}#fPanel button.on{outline:3px solid #ffd23f}
 body.desktop.flying #fPanel{top:166px}
-@media (max-height:360px){#fPanel{grid-template-columns:repeat(5,58px);top:110px}#fPanel button{width:58px;height:44px}}
+@media (max-height:430px){#fPanel{grid-template-columns:repeat(4,76px)}}@media (max-height:360px){#fPanel{grid-template-columns:repeat(6,56px);top:110px}#fPanel button{width:56px;height:44px}}
 #mpTags{position:fixed;inset:0;pointer-events:none;z-index:6}.mptag{position:absolute;transform:translate(-50%,-100%);background:#b0238fe6;color:#fff;font:800 12px system-ui;padding:3px 8px;border-radius:9px;white-space:nowrap}
 #mpAsk{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:60;background:#14263af2;color:#fff;border:2px solid #ffd23f;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:92vw;font:700 15px system-ui}#mpAsk.hide{display:none}
 .mpcode{font:900 26px ui-monospace,monospace;letter-spacing:3px;text-align:center}
@@ -10984,6 +10984,8 @@ function leave(){
   btn('Leave without saving',r,go);
   btn('Save and leave',r,async()=>{if(await save())go();else confirmScreen('Saving failed','Leaving now will lose your latest changes.','Leave anyway',go,()=>showPause())},true);
 }
+/* shown in Settings only; the changelog and restore guide use the same number */
+const GAME_VERSION='0.9.0';
 function showSettings(back){
   const p=screenBase('Settings',back),again=()=>{const y=p.scrollTop;showSettings(back);p.scrollTop=y};
   const row=label=>{const r=el('div',undefined,p,'line');if(label)el('span',label,r);return r};
@@ -11024,6 +11026,7 @@ function showSettings(back){
     settings.tilt=!settings.tilt;store.set(PREFIX+'settings',settings);again()},settings.tilt);
   if(document.documentElement.requestFullscreen)btn('⛶ Fullscreen',row('Display'),()=>{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape'));q&&q.catch(()=>{})});
   btn('Advanced settings ›',row(),()=>advancedScreen(()=>showSettings(back))).id='advOpen';
+  el('p','Street Sprout version '+GAME_VERSION+' · save format '+SAVE_V,p,'sub').id='gameVersion';
 }
 $('bMenu').onclick=()=>showPause();
 $('bPause').onclick=()=>showPause();
@@ -11336,7 +11339,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='a1e48229e6',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='a9c419d7f0',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -15458,7 +15461,7 @@ const QUALS=[['approach','Approach','Fly down to the deck and stay lined up unti
 /* temporary developer overrides */
 const MILX={city:null,clear:false,air:true,sea:true,rep:null,qual:false,work:false,grace:0};
 const milX=()=>MILX.city===city&&typeof Dev!=='undefined'&&Dev.on()&&!mpv?MILX:null;
-const fixMil=m=>{const o={rep:0,q:{},open:false,say:0,done:0},n=(v,a,b)=>Number.isFinite(v)?clamp(v,a,b):0;if(!m||typeof m!=='object')return o;o.rep=n(m.rep,0,999);o.open=!!m.open;o.done=n(m.done,0,1e6)|0;o.may=n(m.may,0,1e15);for(const[k]of QUALS)if(m.q?.[k])o.q[k]=true;return o};
+const fixMil=m=>{const o={rep:0,q:{},open:false,say:0,done:0},n=(v,a,b)=>Number.isFinite(v)?clamp(v,a,b):0;if(!m||typeof m!=='object')return o;o.rep=n(m.rep,0,999);o.open=!!m.open;o.done=n(m.done,0,1e6)|0;o.may=n(m.may,0,1e15);if(Number.isFinite(m.tk)&&Array.isArray(m.took)){o.tk=m.tk;o.took=m.took.filter(x=>typeof x==='string').slice(0,20).map(x=>x.slice(0,40))} /* work already taken stays taken after a reload */for(const[k]of QUALS)if(m.q?.[k])o.q[k]=true;return o};
 const milRec=()=>city.mil||(city.mil=fixMil());
 /* earned standing, and standing with overrides */
 const milRep=()=>milX()?.rep??milRec().rep;
