@@ -5517,14 +5517,15 @@ function splitLine(pick,rings,z0,z1,a,edges,w,col,mat=0){
 }
 /* ---------- the Twin's oval cabin windows are real holes ----------
    The skin leaves a patch of cells out around each one, and the patch is refilled with everything but the oval. */
-const TWIN_PORTS=[.8,.06,-.4,-.86,-1.32,-1.78],PORT_A=1.13,PORT_HZ=.165,PORT_HA=.24;
-const portPatch=(z,a)=>Math.abs(a)>4*ASEG&&Math.abs(a)<7*ASEG&&TWIN_PORTS.some(c=>Math.abs(z-c)<.2);
+/* one for each row of seats: front (in the door) and rear */
+const TWIN_PORTS=[.66,-.47],PORT_A=1.13,PORT_HZ=.2,PORT_PATCH=.24,PORT_HA=.24;
+const portPatch=(z,a)=>Math.abs(a)>4*ASEG&&Math.abs(a)<7*ASEG&&TWIN_PORTS.some(c=>Math.abs(z-c)<PORT_PATCH);
 /* a point of the fuselage, flat between the same angles the skin is built on */
 function skinPt(rings,z,a,off){const R=ringAt(rings,z),k=Math.floor(a/ASEG+1e-6),t=a/ASEG-k;return lerp3(sect(R,k*ASEG,off),sect(R,(k+1)*ASEG,off),clamp(t,0,1))}
 const portPow=v=>Math.sign(v)*Math.pow(Math.abs(v),.72),portOval=(zc,s,t,k=1)=>[zc+portPow(Math.cos(t))*PORT_HZ*k,s*(PORT_A+portPow(Math.sin(t))*PORT_HA*k)];
 /* the edge of the patch, each point paired with the point of the oval on the way to it from the middle */
 function portEdge(zc,s){
-  const lo=4*ASEG,hi=7*ASEG,c=[[zc+.2,lo],[zc+.2,hi],[zc-.2,hi],[zc-.2,lo]],out=[];
+  const lo=4*ASEG,hi=7*ASEG,c=[[zc+PORT_PATCH,lo],[zc+PORT_PATCH,hi],[zc-PORT_PATCH,hi],[zc-PORT_PATCH,lo]],out=[];
   for(let e=0;e<4;e++){const p=c[e],q=c[(e+1)%4];for(let j=0;j<6;j++){const z=p[0]+(q[0]-p[0])*j/6,a=p[1]+(q[1]-p[1])*j/6,u=(z-zc)/PORT_HZ,v=(a-PORT_A)/PORT_HA,
     t=Math.atan2(Math.sign(v)*Math.pow(Math.abs(v),1/.72),Math.sign(u)*Math.pow(Math.abs(u),1/.72));out.push({edge:[z,s*a],t})}}
   return out}
@@ -5559,7 +5560,7 @@ const CABIN_AFT={solo:-1.5,sparrow:-1.95,duo:-2.05,atlas:-3.32},CABIN_FLOOR=.93;
 function aircraftModel(type,paintIx,hi){
   if(type==='atlas')return atlasModel(paintIx,hi);
   if(type==='falcon')return falconModel(paintIx,hi);
-  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,CABIN_AFT[type],...(twin?TWIN_PORTS.flatMap(z=>[z-.2,z+.2]):[])]);
+  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,CABIN_AFT[type],...(twin?TWIN_PORTS.flatMap(z=>[z-PORT_PATCH,z+PORT_PATCH]):[])]);
   const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),liner=new Model(),furn=new Model(),parts={};
   const part=(k,at,fn)=>{const m=new Model();fn(m);parts[k]={at,m}};
   /* paint scheme: a two tone belly and a sweeping side stripe */
@@ -9798,7 +9799,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='5c424dc478',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='de950fc457',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
