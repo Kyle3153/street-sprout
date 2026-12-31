@@ -504,7 +504,7 @@ void main(){
    col*=mix(vec3(.86,.93,.88),vec3(1.14,1.07,.86),smoothstep(.25,.75,a*.6+c*.4))*(.91+.18*b);}
  else if(fancy>0.&&T==2&&n.y>.6)col*=.9+.13*vnoise(W.xz*.13+5.)+.08*vnoise(W.xz*.9);
  float ao=1.;
- if(M!=8&&M!=3){if(abs(n.y)<.6)ao=mix(.66,1.,smoothstep(0.,1.4,L.y));if(n.y<-.5)ao=.6;}
+ if(M!=8&&M!=3){if(abs(n.y)<.6)ao=mix(.66,1.,smoothstep(0.,1.4,L.y));ao=min(ao,mix(1.,.6,smoothstep(.3,.68,-n.y)));}
  float sh=1.;
  if(shadows>0.){vec3 q=S.xyz/S.w*.5+.5;float inNear=0.;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){sh=0.;
    for(int i=0;i<12;i++){float a=float(i)*2.4,r=sqrt(float(i)+.5)*.75;sh+=texture(shadowMap,vec3(q.xy+vec2(cos(a),sin(a))*r*texel,q.z-bias));}sh/=12.;vec2 ed=abs(q.xy*2.-1.);inNear=1.-smoothstep(.86,.99,max(ed.x,ed.y));}
@@ -11336,7 +11336,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='c643c4b10e',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='f4b6f5ccf7',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -15242,39 +15242,186 @@ function fortModel(){
 }
 const fortMesh=lazy(()=>withLamps(fortModel()));
 const fortFar=lazy(()=>simple(m=>{const d=MIL.fort,n=48,P=(k,i)=>[Math.cos(i/n*6.28319)*d.rx*k,1,Math.sin(i/n*6.28319)*d.rz*k];for(let i=0;i<n;i++){m.tri([0,1.2,0],P(1,i+1),P(1,i),0x74904f);m.quad(P(1,i),P(1,i+1),P(1.12,i+1),P(1.12,i),0xb7ad92)}m.box(0,1.3,-30,1700,1,60,0x41454c);m.box(0,1.3,88,1120,1,80,0x9ba0a4);m.box(0,1.3,-147,1120,1,78,0x9ba0a4)}));
+/* ---------- the carrier's hull as one smooth skin ---------- */
+/* half-width of the deck edge at a distance along the ship: side 1 is port */
+const cvEdge=(s,z)=>{const P=CV.out.filter(p=>p[0]*s>0).sort((a,b)=>a[1]-b[1]);if(z<=P[0][1])return Math.abs(P[0][0]);for(let i=0;i<P.length-1;i++)if(z<=P[i+1][1]){const k=(z-P[i][1])/(P[i+1][1]-P[i][1]);return Math.abs(P[i][0]+(P[i+1][0]-P[i][0])*k)}return Math.abs(P[P.length-1][0])};
+/* rows from the keel to the deck: height, how far forward the stem reaches, how full the bow is, width at the stem */
+const CV_ROW=[[-5,143,1.7,.3],[-1.7,146,1.8,.3],[-.7,147,1.8,.35],[3.5,150.5,2.05,.7],[9.4,157,2.6,3.2],[13.1,162,0,0],[14.98,163,0,0]];
+function cvPoint(s,t,j){const[y,zb,p,end]=CV_ROW[j],z=t>0?t*zb:t*162;if(j>4)return[s*cvEdge(s,t>0?t*163:t*162)*(j===5?.975:1),y,t>0?t*(j===5?162.4:163):z];
+  const u=clamp((t-.3)/.7,0,1),aft=t<-.68?Math.pow((-.68-t)/.32,1.6):0;return[s*((20+(j>2?.5:0))*(1-aft*(j>3?.1:.26))*(1-Math.pow(u,p))+end*u),y,z]}
+/* the skin's distance from the middle at a height, for hanging things on it */
+const cvSkin=(s,z,y)=>{let j=0;while(j<CV_ROW.length-2&&y>CV_ROW[j+1][0])j++;const a=CV_ROW[j],b=CV_ROW[j+1],k=clamp((y-a[0])/(b[0]-a[0]),0,1),A=cvPoint(s,z/(z>0?a[1]:162),j)[0],B=cvPoint(s,z/(z>0?b[1]:162),j+1)[0];return A+(B-A)*k};
+function cvHull(m){
+  const T_=[...new Set([...CV.out.map(p=>+(p[1]/(p[1]>0?163:162)).toFixed(4)),...Array.from({length:61},(_,i)=>+(i/30-1).toFixed(4))])].sort((a,b)=>a-b),C=[0x7a3a32,0x23282c,0x8d979e,0x98a2a8,0x7a848b,0x4a5359];
+  const put=(q,n,s,col,t)=>{const c=cross(V(q[1],q[0]),V(q[2],q[0]));if(c[0]*n[0][0]+c[1]*n[0][1]+c[2]*n[0][2]<0){q.reverse();n.reverse()}m.quadN(...q,...n,col,7,t)};
+  for(const s of[1,-1])for(let j=0;j<CV_ROW.length-1;j++){const N_=i=>{const a=cvPoint(s,T_[Math.max(0,i-1)],j),b=cvPoint(s,T_[Math.min(T_.length-1,i+1)],j),u=cvPoint(s,T_[i],j),v=cvPoint(s,T_[i],j+1),n=norm(cross(V(b,a),V(v,u)));return n[0]*s<0?n.map(q=>-q):n};
+    for(let i=0;i<T_.length-1;i++)put([cvPoint(s,T_[i],j),cvPoint(s,T_[i+1],j),cvPoint(s,T_[i+1],j+1),cvPoint(s,T_[i],j+1)],[N_(i),N_(i+1),N_(i+1),N_(i)],s,C[j],0)}
+  for(const t of[-1,1])for(let j=0;j<CV_ROW.length-1;j++){const q=[cvPoint(1,t,j),cvPoint(-1,t,j),cvPoint(-1,t,j+1),cvPoint(1,t,j+1)],n=[0,0,t];put(q,[n,n,n,n],1,C[j],0)}
+}
+/* a block whose top may be a different size from its foot: [x0,z0,x1,z1] */
+function deckLoft(m,A,y0,B,y1,col,mat=0,t=0,top=true){const a=[[A[0],y0,A[1]],[A[2],y0,A[1]],[A[2],y0,A[3]],[A[0],y0,A[3]]],b=[[B[0],y1,B[1]],[B[2],y1,B[1]],[B[2],y1,B[3]],[B[0],y1,B[3]]];for(let i=0;i<4;i++){const j=(i+1)%4;m.quad(a[j],a[i],b[i],b[j],col,mat,t)}if(top)m.quad(b[3],b[2],b[1],b[0],col,mat,t);else m.quad(a[0],a[1],a[2],a[3],col,mat,t)}
+/* a thin square bar, and a handrail along points at one height */
+function thinBar(m,a,b,w,col,mat=9){const f=norm(V(b,a)),s=norm(cross(f,Math.abs(f[1])<.9?[0,1,0]:[1,0,0])),u=cross(s,f),P=(p,i,j)=>[0,1,2].map(k=>p[k]+(s[k]*i+u[k]*j)*w/2),K=[[-1,-1],[1,-1],[1,1],[-1,1]];for(let i=0;i<4;i++){const[c,d]=[K[i],K[(i+1)%4]];m.quad(P(a,...c),P(a,...d),P(b,...d),P(b,...c),col,mat)}}
+function handrail(m,pts,y,step=2.2,h=1.05,col=0xb4bcc2){for(let i=0;i<pts.length-1;i++){const[a,b]=[pts[i],pts[i+1]],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l/step));for(let k=0;k<n+(i===pts.length-2?1:0);k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;thinBar(m,[x,y,z],[x,y+h,z],.06,col)}for(const q of[h,h*.55])thinBar(m,[a[0],y+q,a[1]],[b[0],y+q,b[1]],.045,col)}}
+const ringPts=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1],[x0,z0]];
+/* scenery standing on deck: kind, x, z, heading, footprint */
+CV.park=[['duo',-21,-129,1.25,11,11,4],['duo',-21,-112,1.25,11,11,4],['atlas',-22,-80,1.2,15,13,5],['helo',-19,112,0,4.4,16,5],['crane',-30,79,0,4,11,8]];CV.tower.push(...CV.park.map(p=>[p[1],p[2],p[4],p[5],p[6]]));
+/* deck paint shared by the near and the far view */
+const cvPaint=m=>(x0,z0,x1,z1,w,c,y=.075)=>{const D=MIL.ship.deck,l=Math.hypot(x1-x0,z1-z0),a=(z1-z0)/l*w/2,b=-(x1-x0)/l*w/2;m.quad([x0+a,D+y,z0+b],[x0-a,D+y,z0-b],[x1-a,D+y,z1-b],[x1+a,D+y,z1+b],c)};
+const cvAlong=(s,o)=>{const L=CV.land,sn=Math.sin(L.a),cs=Math.cos(L.a);return[L.x+sn*s+cs*o,L.z+cs*s-sn*o]};
 function carrierModel(){
-  const m=new Model();m.seed=707;const D=MIL.ship.deck,HU=0x7c868d,HD=0x5e686f,O=CV.out,n=O.length,under=O.map(([x,z])=>[x*(Math.abs(z)>140?.8:.62),z*.985]),wl=O.map(([x,z])=>[z>70?x*.75*Math.max(.04,1-(z-70)/88):x*.46,z*(z>0?.93:.95)]);
-  const wall=(A,ya,B,yb,c)=>{for(let i=0;i<n;i++){const j=(i+1)%n,a=[A[i][0],ya,A[i][1]],b=[A[j][0],ya,A[j][1]],q=[B[j][0],yb,B[j][1]],e=[B[i][0],yb,B[i][1]];m.quad(b,a,e,q,c,7)}};
-  wall(wl,-5,wl,-.2,0x7a3a32);wall(wl,-.2,under,9,HU);wall(under,9,O,13.2,HD);wall(O,13.2,O,D-.02,0x4a5359);
+  const m=new Model();m.seed=707;const D=MIL.ship.deck,O=CV.out,n=O.length;cvHull(m);
   for(let i=0;i<n;i++){const j=(i+1)%n;m.tri([0,D,0],[O[j][0],D,O[j][1]],[O[i][0],D,O[i][1]],0x43484e,0,TX.asphalt)}
   /* painted lines: a quad from one point to another, w wide */
-  const ln=(x0,z0,x1,z1,w,c,y=.075)=>{const l=Math.hypot(x1-x0,z1-z0),a=(z1-z0)/l*w/2,b=-(x1-x0)/l*w/2;m.quad([x0+a,D+y,z0+b],[x0-a,D+y,z0-b],[x1-a,D+y,z1-b],[x1+a,D+y,z1+b],c)};
-  const L=CV.land,sn=Math.sin(L.a),cs=Math.cos(L.a),q=(s,o)=>[L.x+sn*s+cs*o,L.z+cs*s-sn*o],WH=0xf1efe6,YE=0xf2c230;
+  const ln=cvPaint(m),q=cvAlong;
+  const WH=0xf1efe6,YE=0xf2c230;
   ln(...q(2,0),...q(228,0),24,0x393d43,.04);for(const o of[-12,12])ln(...q(2,o),...q(o>0?210:228,o),.9,WH);for(let s=6;s<224;s+=14)ln(...q(s,0),...q(s+8,0),.6,YE);for(let i=-5;i<=5;i++)if(i)ln(...q(4,i*2.1),...q(20,i*2.1),1,WH);
   for(const s of CV.wires)for(const o of[-14.5,14.5]){const[a,b]=q(s,o);m.rbox(a,D,b,1.1,.5,1.1,.12,0x2b3036,9)}
   /* catapult tracks, lifts and deck edge */
-  for(const[x0,x1]of[[-9,-9],[9,7]]){ln(x0,40,x1,156,1.2,0x2a2d31,.06);ln(x0,40,x1,156,.25,0x8d949b,.085)}for(const[x,z,w,d]of[[-32,96,14,.4],[-34,-30,.4,.4]])0;
+  for(const[x0,x1]of[[-9,-9],[9,7]]){ln(x0,40,x1,156,1.2,0x2a2d31,.06);ln(x0,40,x1,156,.25,0x8d949b,.085)}
   for(const[x,z]of[[-31,-58],[-31,-98],[36,-60]]){for(const[a,b,c,d]of[[-7,-9,7,-9],[7,-9,7,9],[7,9,-7,9],[-7,9,-7,-9]])ln(x+a,z+b,x+c,z+d,.5,YE)}
-  for(let i=0;i<n;i++){const j=(i+1)%n,l=Math.hypot(O[j][0]-O[i][0],O[j][1]-O[i][1]),k=Math.max(1,Math.round(l/12));for(let t=0;t<k;t++){const x=O[i][0]+(O[j][0]-O[i][0])*t/k,z=O[i][1]+(O[j][1]-O[i][1])*t/k;m.ball(x*.985,D+.1,z*.99,.2,0x4aa3ff,6,1,1,10);if(l>30)m.box(x*1.012,D-1.6,z,.9,.12,6,0x59636d,9)}}
+  for(let i=0;i<n;i++){const j=(i+1)%n,l=Math.hypot(O[j][0]-O[i][0],O[j][1]-O[i][1]),k=Math.max(1,Math.round(l/12));for(let t=0;t<k;t++){const x=O[i][0]+(O[j][0]-O[i][0])*t/k,z=O[i][1]+(O[j][1]-O[i][1])*t/k;m.ball(x*.985,D+.1,z*.99,.2,0x4aa3ff,6,1,1,10);}}
   /* parking lines forward and the deck office */
   for(let i=0;i<5;i++)ln(-24+i*.5,100+i*11,-12,106+i*11,.35,YE);
   /* the island: stepped decks, a glazed bridge, funnel, mast and boards */
-  const S=0x8d979e,S2=0x79838a,G=0x5fa4d4;m.box(-31,D,34,11,9,42,S,7);m.box(-31.500,D+9,36,10,4.6,30,S2,7);m.box(-31,D+13.6,42,9.4,3.6,18,S,7);m.box(-31,D+17.2,42,10.6,.5,19.500,0x59636d);
-  m.box(-31,D+10.4,51.200,9.6,2,.5,G,1);m.box(-26.400,D+10.4,36,.3,2,28,G,1);m.box(-31,D+14.4,51.200,9,2,.4,G,1);m.box(-26.200,D+14.4,42,.3,2,17,G,1);m.rbox(-32,D+13.6,24,6,6.4,9,.6,S2,7);m.rbox(-32,D+20,24,5,1,8,.4,0x2b3036);
-  m.box(-31,D,64,8,9,12,S,7);m.box(-31,D+9,64,8.6,.4,12.6,0x59636d);m.box(-30,D,4,9,7,12,S,7);m.box(-30,D+7,4,9.6,.4,12.6,0x59636d);
+  const S=0x8d979e,S2=0x79838a,G=0x5fa4d4;m.rbox(-31,D,34,11,9,42,.35,S,7);deckLoft(m,[-36.300,20.6,-26.300,51],D+9,[-36.6,20.6,-26.3,51.2],D+10.3,S2,7);deckLoft(m,[-36.6,21,-26.3,51.200],D+10.3,[-37.1,21,-25.75,51.75],D+12.3,G,1);deckLoft(m,[-37.200,20.4,-25.6,51.9],D+12.300,[-36.4,20.6,-26.400,51.3],D+13.6,S2,7);
+  deckLoft(m,[-35.6,32.8,-26.4,51],D+13.6,[-35.8,33,-26.100,51.200],D+14.5,S,7);deckLoft(m,[-35.8,33,-26.1,51.2],D+14.500,[-36.3,33,-25.6,51.7],D+16.500,G,1);deckLoft(m,[-36.4,32.3,-25.500,51.9],D+16.5,[-36.300,32.300,-25.7,51.700],D+17.7,0x59636d,7);deckLoft(m,[-35,19.5,-29,28.5],D+13.6,[-34.4,20.5,-29.600,27.7],D+20.300,S2,7);deckLoft(m,[-34.700,20.2,-29.300,28],D+20.300,[-34.7,20.2,-29.3,28],D+21,0x2b3036);
+  m.rbox(-31,D,64,8,9.4,12,.3,S,7);m.rbox(-30,D,4,9.2,7.4,12,.3,S,7);
   m.tube([-31,D+17.7,40],[-31,D+31,40],.7,.35,12,S2,9);for(const[y,w]of[[22,6],[25.5,4.4]]){m.box(-31,D+y,40,.25,.25,w,S2,9);for(const s of[-1,1])m.ball(-31,D+y+.4,40+s*w/2,.35,0xe9ecef,9)}m.ball(-31,D+31.3,40,.35,0xff4a3a,8,1,1,10);m.ball(-31,D+19,47,1.7,0xe9ecef,16,1);m.ball(-31,D+21,18,1.3,0xe9ecef,14);
-  turnedPart(m,-25.35,D,34,Math.PI/2,t=>plate(t,'CV HORIZON',0,6.4,0,1.1,S,0xffffff,1));turnedPart(m,-36.65,D,34,-Math.PI/2,t=>plate(t,'CV HORIZON',0,6.4,0,1.1,S,0xffffff,1));
+  for(const s of[1,-1])turnedPart(m,-31+s*5.62,D,32,s*Math.PI/2,t=>plate(t,'CV HORIZON',0,6.5,0,1.35,0x2f4a55,0xffffff,1));
   turnedPart(m,-25.400,D,12,Math.PI/2,t=>{t.box(0,0,.02,1.6,2.5,.1,0x24303a,1);plate(t,'DECK OFFICE',0,3.2,.1,.32,0x2f5f6b,0xffffff,1)});for(let z=18;z<54;z+=7)m.box(-25.42,D+1,z,.1,1.1,1.1,G,1);
   /* tugs, chocks, fire carts */
   for(const[x,z,c]of[[-22,-20,YE],[-22,-28,YE],[-21,72,0xb5483d]]){m.rbox(x,D+.35,z,1.5,.8,2.6,.2,c,7);m.box(x,D+1.1,z-.5,1.2,.5,.9,0x2b3f55,1);for(const a of[-.7,.7])for(const b of[-.9,.9])m.box(x+a,D,z+b,.3,.6,.6,0x17181b)}
   for(let i=0;i<4;i++)crateStack(m,-21+(i%2)*1.6,D+.01,80+(i>>1)*2);
   /* landing lens on the port side */
-  m.box(43.500,D,-72,1.6,2.4,.6,0x2b3036);for(const s of[-1,1])for(let i=0;i<4;i++)m.box(43.500+s*(1.500+i*.7),D+1.300,-72.400,.4,.3,.1,0x3df07a,10);
+  for(const s of[-1,1])for(let i=0;i<4;i++)m.box(43.500+s*(1.500+i*.7),D+1.300,-72.400,.4,.3,.1,0x3df07a,10);
   /* pontoon and the lift tower up to the deck */
   m.box(-30.500,-1,-12,7,.75,56,0xa7abb0,0,TX.concrete);for(let z=-38;z<=14;z+=6.5)m.torus([-33.900,-.6,z],0,.42,.17,12,6,0x1b1d21);m.box(LIFT[0]+1.500,-.25,LIFT[1],2.600,D+2.2,3,0x9aa3a9,7);m.box(LIFT[0]-.1,-.2,LIFT[1],.2,2.5,1.8,0x24303a,1);for(const z of[-34,-6,10])postLamp(m,-28.400,-.25,z,3.4);fuelPump(m,-28.600,-.25,3,Math.PI/2,'DIESEL',0xe0b23c);fuelPump(m,-28.600,-.25,8,Math.PI/2,'GASOLINE',0xc0453f);for(const z of[-34,-24,-14,-2,6,13])bollard(m,-33.300,-.25,z,.14);
   return m;
 }
 const carrierMesh=lazy(()=>withLamps(carrierModel()));
+/* everything too small to see from far away: drawn only when you are near */
+function carrierDetail(){
+  const m=new Model();m.seed=711;const D=MIL.ship.deck,O=CV.out,n=O.length,ln=cvPaint(m),q=cvAlong,YE=0xf2c230,WH=0xf1efe6,RD=0xc0453f,DK=0x2b3036,ST=0x8d979e,G2=0x59636d,GL=0x5fa4d4;
+  /* deck plating: seams, tie-down points, scuffs and tyre marks */
+  for(let z=-150;z<=155;z+=9){const a=cvEdge(1,z)-.6,b=cvEdge(-1,z)-.6;ln(a,z,-b,z,.07,0x34393e,.022)}for(let x=-36;x<=44;x+=9)for(let z=-155;z<150;z+=9)if(inPoly(O,x,z)&&inPoly(O,x,z+9))ln(x,z,x,z+9,.07,0x34393e,.022);
+  for(let x=-37.500;x<=44;x+=4.5)for(let z=-154;z<=156;z+=4.5)if(inPoly(O,x*1.03,z*1.01)){const[s,o]=[landLocalFlat(x,z)[0],landLocalFlat(x,z)[1]];if(s>0&&s<228&&Math.abs(o)<12.500)continue;m.quad([x-.16,D+.03,z+.16],[x+.16,D+.03,z+.16],[x+.16,D+.03,z-.16],[x-.16,D+.03,z-.16],0x23272b,9);ln(x-.13,z,x+.13,z,.05,0x9aa3a9,.04)}
+  for(let i=0;i<46;i++){const s=34+m.rnd()*62,o=(m.rnd()-.5)*9+(i%2?1.8:-1.8);ln(...q(s,o),...q(s+9+m.rnd()*24,o+(m.rnd()-.5)*.8),.28+m.rnd()*.2,0x2a2d31,.05+i*.0002)}
+  for(let i=0;i<40;i++){const x=(m.rnd()-.5)*76,z=(m.rnd()-.5)*300;if(inPoly(O,x*1.1,z*1.04))ln(x,z,x+(m.rnd()-.5)*3,z+2+m.rnd()*7,.5+m.rnd()*1.2,i%3?0x3d4248:0x4a4f55,.018)}
+  /* the foul line: red and white beside the landing strip */
+  for(let s=2;s<226;s+=3)ln(...q(s,-13.4),...q(s+3,-13.4),.4,(s/3|0)%2?RD:WH,.078);
+  /* catapults: slotted tracks, shuttles, blast shields and launch marks */
+  for(const[x0,x1]of[[-9,-9],[9,7]]){for(const d of[-.55,.55])ln(x0+d,40,x1+d,156,.12,YE,.09);for(let k=0;k<14;k++)ln(x0+(x1-x0)*k/14-.5,40+k*8.3,x0+(x1-x0)*k/14+.5,40+k*8.3,.12,0x8d949b,.09);m.rbox(x0,D+.03,42,.7,.22,1.7,.1,YE,9);ln(x0-4.200,30,x0+4.2,30,6.6,0x5b636a,.05);for(const z of[26.7,33.3])ln(x0-4.2,z,x0+4.200,z,.25,YE,.08);for(const d of[-4.2,0,4.2])ln(x0+d,26.7,x0+d,33.3,.2,d?YE:0x3a4046,.08);for(const s of[-1,1])ln(x0+s*7.500,38,x0+s*7.5,60,.18,WH,.08)}
+  /* three deck-edge lifts: a gap all round, hazard stripes and guard posts */
+  for(const[x,z]of CV_LIFTS){for(const s of[-1,1]){ln(x-7.1,z+s*9.1,x+7.1,z+s*9.1,.16,0x15181b,.09);ln(x+s*7.1,z-9.1,x+s*7.1,z+9.1,.16,0x15181b,.09);for(let k=-6;k<6;k++)ln(x+k*1.15+.2,z+s*8.300,x+k*1.15+.9,z+s*8.3,.7,k%2?0x1b1d21:YE,.085)}
+    for(const a of[-5,5])for(const b of[-6,0,6])m.quad([x+a-.4,D+.05,z+b+.4],[x+a+.4,D+.05,z+b+.4],[x+a+.4,D+.05,z+b-.4],[x+a-.4,D+.05,z+b-.4],0x353a3f,9)}
+  /* the ship's number on the bow and at the stern */
+  const num=(t,cx,cz,W,H,w)=>[...t].forEach((ch,i)=>{const u=(i-(t.length-1)/2)*(W+2),p=(a,b,c,d)=>ln(cx-u-a,cz+b,cx-u-c,cz+d,w,WH,.082),h=W/2,v=H/2;for(const g of SEG[ch]){if(g==='a')p(-h-w/2,v,h+w/2,v);if(g==='g')p(-h,0,h,0);if(g==='d')p(-h-w/2,-v,h+w/2,-v);if(g==='f')p(-h,0,-h,v);if(g==='b')p(h,0,h,v);if(g==='e')p(-h,-v,-h,0);if(g==='c')p(h,-v,h,0)}});
+  num('108',0,132,3.2,10,1);
+  /* round the edge: safety nets, a walkway below with rails, hose points, rafts and aerials */
+  let along=0;for(let i=0;i<n;i++){const A=O[i],B=O[(i+1)%n],l=Math.hypot(B[0]-A[0],B[1]-A[1]),tx=(B[0]-A[0])/l,tz=(B[1]-A[1])/l;let ox=tz,oz=-tx;if((A[0]+B[0])/2*ox+(A[1]+B[1])/2*oz<0){ox=-ox;oz=-oz}
+    const k=Math.max(1,Math.round(l/3));for(let c=0;c<k;c++){const a=c/k*l,b=(c+1)/k*l,P=(d,o,y)=>[A[0]+tx*d+ox*o,y,A[1]+tz*d+oz*o],mx=A[0]+tx*(a+b)/2,mz=A[1]+tz*(a+b)/2;if(CV_LIFTS.some(([x,z])=>Math.sign(x)===Math.sign(mx)&&Math.abs(z-mz)<10)||Math.abs(ox)>.6&&mx<0&&Math.abs(mz-LIFT[1])<4)continue;
+      /* net frame and mesh */
+      for(const d of[a,b])thinBar(m,P(d,0,D-.35),P(d,1.5,D-.05),.07,G2);thinBar(m,P(a,1.5,D-.05),P(b,1.5,D-.05),.07,G2);for(let r=1;r<5;r++)thinBar(m,P(a,r*.3,D-.35+r*.06),P(b,r*.3,D-.35+r*.06),.022,0x3a4046);for(let r=1;r<5;r++){const d=a+(b-a)*r/5;thinBar(m,P(d,0,D-.35),P(d,1.5,D-.05),.022,0x3a4046)}
+      /* walkway under it */
+      if(l>25){const y=D-2.6;for(const f of[0,1])m.quad(...(f?[P(a,0,y),P(b,0,y),P(b,1.3,y),P(a,1.3,y)]:[P(a,1.3,y),P(b,1.3,y),P(b,0,y),P(a,0,y)]),0x4b545b,9);thinBar(m,P(a,1.3,y+1),P(b,1.3,y+1),.05,0xaab3b9);thinBar(m,P(a,1.3,y+.5),P(b,1.3,y+.5),.04,0xaab3b9);thinBar(m,P(a,1.3,y),P(a,1.3,y+1),.06,0xaab3b9);thinBar(m,P(a,.1,y-1.300),P(a,1.3,y),.09,0x4b545b);
+        const j=(along++)%9,at=P((a+b)/2,.35,y);if(j===2||j===3){for(const h of[.35,1]){const p=P(a+.5,.45,y+h),r=P(b-.5,.45,y+h);m.tube(p,r,.3,.3,10,0xeef1f3,7);m.tube(p.map((v,z)=>v+(r[z]-v)*.48),p.map((v,z)=>v+(r[z]-v)*.52),.31,.31,10,0xe08a2e)}}else if(j===6){m.rbox(at[0],y+.1,at[2],.55,.95,.55,.06,RD,7)}else if(j===8&&Math.abs(ox)>.6)thinBar(m,P((a+b)/2,1.2,y),P((a+b)/2,5.2,y+8),.06,0xd9dde0)}}}
+  /* hangar bays under the lifts: a deep lit opening in the side with doors and guide rails */
+  for(const[x,z]of CV_LIFTS){const s=Math.sign(x),X=cvEdge(s,z)-1.2,y0=5.200,y1=D-1.1,F=0x666f76,face=s*(X-3);const wallX=(xx,za,zb,ya,yb,c,mat=0)=>{const a=[xx,ya,za],b=[xx,ya,zb],e=[xx,yb,zb],f=[xx,yb,za];s>0?m.quad(b,a,f,e,c,mat):m.quad(a,b,e,f,c,mat)};
+    for(const k of[-1,1]){m.box(s*(20+(X-20)/2),y0-.8,z+k*9.300,X-20,y1-y0+.8,.7,F,7);m.box(s*(X+.1),y0-2,z+k*7.6,.5,D-y0+1.6,.5,G2,9);for(const h of[7,9,11,13])m.box(s*(X+.42),h,z+k*7.6,.12,.2,.8,YE,7)}
+    m.box(s*(20+(X-20)/2),y0-.8,z,X-20,.8,18.600,F,7);m.box(s*(20+(X-20)/2),y1,z,X-20,.5,18.6,F,7);wallX(s*(X-9),z-9,z+9,y0,y1,0x39434b);for(let i=-2;i<=2;i++){m.box(s*(X-4),y1-.18,z+i*3.600,5,.1,.5,0xfff0c8,10);wallX(s*(X-8.9),z+i*3.6-1.300,z+i*3.6+1.300,y0+.2,y1-1.5,i%2?0x4b565e:0x55616a)}
+    m.quad([s*(X-9),y0+.02,z+(s>0?9:-9)],[s*X,y0+.02,z+(s>0?9:-9)],[s*X,y0+.02,z-(s>0?9:-9)],[s*(X-9),y0+.02,z-(s>0?9:-9)],0x6a7177,0);for(const k of[-5,-4])m.box(s*(X-5),y0+.02,z+k*1.3,1.1,1.100,1.1,0xb98a55,0,TX.wood);m.rbox(s*(X-5.5),y0+.3,z+5,2.4,.8,1.4,.2,YE,7);for(let i=0;i<10;i++)m.box(s*(X+.02),y0-.75,z-8.1+i*1.8,.06,.6,.9,i%2?0x1b1d21:YE)}
+  /* hull: struts under the overhang, plating stains, portholes, ladders, boats, anchors, marks */
+  for(const s of[-1,1])for(let z=-140;z<=88;z+=7.6){if(CV_LIFTS.some(([x,b])=>Math.sign(x)===s&&Math.abs(b-z)<10.500)||cvEdge(s,z)<25)continue;const e=cvEdge(s,z);thinBar(m,[s*20.3,6.200,z],[s*(e-1.5),13,z],.45,0x6b757c,7);thinBar(m,[s*20.3,9.6,z],[s*(e-7),12.600,z],.3,0x6b757c,7)}
+  for(const s of[-1,1]){for(let z=-138;z<118;z+=5.2){if(CV_LIFTS.some(([x,b])=>Math.sign(x)===s&&Math.abs(b-z)<10.5))continue;for(const y of[4.4,7.2]){const x=cvSkin(s,z,y);m.torus([x,y,z],0,.24,.05,10,5,0x59636d,9);m.box(x,y-.17,z,.08,.34,.34,(z*7+y*3|0)%4?0x24303a:0xffe2a0,(z*7+y*3|0)%4?1:2)}}
+    for(let i=0;i<26;i++){const z=-145+m.rnd()*285,y=2+m.rnd()*6.500,h=.8+m.rnd()*2.6,x=cvSkin(s,z,y)+s*.03,x2=cvSkin(s,z,y-h)+s*.03,w=.08+m.rnd()*.16,P=[[x,y,z-w],[x,y,z+w],[x2,y-h,z+w*.5],[x2,y-h,z-w*.5]];if(s>0)P.reverse();m.quad(...P,i%3?0x6b6f70:0x86624e)}
+    /* anchor in its pocket, with chain, and draught marks at both ends */
+    {const z=132,y=7.6,x=cvSkin(s,z,y);m.torus([x+s*.1,y+.6,z],0,.75,.2,14,7,G2,9);thinBar(m,[x+s*.3,y+.6,z],[x+s*.25,y-2.2,z],.34,DK);thinBar(m,[x+s*.3,y-2.1,z-1.4],[x+s*.3,y-2.1,z+1.4],.36,DK);for(const k of[-1,1])thinBar(m,[x+s*.35,y-2.1,z+k*1.3],[x+s*.45,y-1,z+k*1.55],.3,DK)}
+    for(const z of[124,-146])for(let i=0;i<7;i++){const y=-.4+i*.62,x=cvSkin(s,z,y)+s*.04;m.box(x,y,z,.05,.3,.22,WH);if(i%2)m.box(x,y,z+.4,.05,.3,.12,WH)}
+    /* the number, painted on the plates themselves */
+    '108'.split('').forEach((ch,i)=>{const cz=108-(i-1)*4.6*s,W=2.5,H=4.4,cy=6.55,w=.62,bar=(u0,v0,u1,v1)=>{const k=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>{const z=cz-u*s,y=cy+v;return[cvSkin(s,z,y)+s*.3,y,z]});m.quad(k[0],k[1],k[2],k[3],WH)},h=W/2,q=w/2,V_=H/2;
+      for(const g of SEG[ch]){if(g==='a')bar(-h-q,V_-q,h+q,V_+q);if(g==='g')bar(-h,-q,h,q);if(g==='d')bar(-h-q,-V_-q,h+q,-V_+q);if(g==='f')bar(-h-q,0,-h+q,V_);if(g==='b')bar(h-q,0,h+q,V_);if(g==='e')bar(-h-q,-V_,-h+q,0);if(g==='c')bar(h-q,-V_,h+q,0)}});
+    /* rescue boats on davits */
+    for(const z of s>0?[22,34]:[88]){const x=cvSkin(s,z,8)+s*1.6;for(const k of[-2.2,2.2]){thinBar(m,[x-s*1.6,10.600,z+k],[x,10.8,z+k],.18,G2);thinBar(m,[x,10.8,z+k],[x,8.7,z+k],.06,DK)}m.rbox(x,7.2,z,2,1,6.6,.45,0xe08a2e,7);m.rbox(x,8,z-.4,1.5,.7,3.6,.3,0xf1efe6,7);m.box(x,8.25,z+1.5,1.4,.35,.06,GL,1)}
+    /* accommodation ladder */
+    {const z0=s>0?-8:26,X=20.900;for(let i=0;i<18;i++)m.box(s*(X+.4),7.300-i*.45,z0+i*.62,1,.08,.4,0xaab3b9,9);for(const e of[-.1,.9]){thinBar(m,[s*(X+e),7.3,z0],[s*(X+e),-.35,z0+10.600],.12,0xaab3b9);thinBar(m,[s*(X+e),8.3,z0],[s*(X+e),.65,z0+10.6],.05,0xaab3b9)}m.box(s*(X+.4),-.6,z0+11.4,1.4,.16,1.8,0xaab3b9,9);m.box(s*(X+.4),7.25,z0-1,1.4,.16,2,0xaab3b9,9)}}
+  /* stern: open work deck, name, rails and lamps */
+  {const Z=-162.15;m.quad([-11,4.6,Z],[11,4.6,Z],[11,8.6,Z],[-11,8.6,Z],0x2a3138);for(let i=-2;i<=2;i++){m.box(i*4.4,8.3,Z-.03,1.6,.16,.05,0xfff0c8,10);m.box(i*5.4,4.6,Z-.1,.4,4,.2,0x7c868d,7)}m.box(0,4.3,Z-.8,23,.3,1.8,0x6b757c,9);handrail(m,[[-11.4,Z-1.6],[11.4,Z-1.600]],4.6,1.9);
+    turnedPart(m,0,0,Z-.15,Math.PI,t=>{plate(t,'CV HORIZON',0,10.700,0,1.3,0x6b757c,WH,1)});for(const s of[-1,1]){m.box(s*17,11,Z-.1,.5,.5,.2,s>0?0xff4a3a:0x3df07a,10);bollard(m,s*8,4.6,Z-.7,.16);m.cyl(s*14.500,D,-160.500,.08,.06,3.4,6,0xaab3b9,9)}m.box(0,D-.7,Z-.05,20,.5,.1,0x1b1d21);for(let i=-4;i<=4;i++)m.box(i*2.200,D-.65,Z-.12,.7,.35,.06,0x3df07a,10)}
+  /* landing lens platform, wire anchors, and two jib lights */
+  m.box(43.2,D-.4,-72,4.5,.2,8,0x59636d,9);handrail(m,ringPts(41.4,-76,45.200,-68),D,1.9);m.rbox(43.500,D,-72,1.7,3.4,.5,.1,DK);for(let i=0;i<5;i++)m.box(43.5,D+.8+i*.45,-72.300,.6,.34,.08,i===2?0xffb347:0x6b4a1f,i===2?10:0);for(const s of[-1,1])m.ball(43.5+s*1.2,D+2.9,-72.2,.2,0xff4a3a,8,1,1,10);
+  for(const s of CV.wires)for(const o of[-14.5,14.5]){const[a,b]=q(s,o);m.torus([a,D+.42,b],1,.34,.1,12,6,0x8b9299,9);ln(...q(s-1.2,o*.96),...q(s+1.200,o*.96),.7,YE,.08)}
+  carrierIsland(m);
+  /* deck gear: tow bars, chocks, fire bottles, tool carts, a sweeper */
+  for(let i=0;i<9;i++){const x=-22.500+(i%3)*1.4,z=-42+(i/3|0)*1.300;m.box(x,D,z,.5,.26,.3,i%2?YE:RD)}for(const z of[-46,-47.2])m.tube([-24,D+.2,z],[-19.500,D+.2,z],.07,.07,6,YE,7);
+  for(const[x,z]of[[-23.600,16],[-23.6,52],[-24,-33],[-23.500,96]]){for(const k of[-.32,.32])m.tube([x+k,D+.25,z],[x+k,D+1.35,z],.2,.18,10,RD,7);m.box(x,D+.1,z,1.2,.12,.6,DK,9);thinBar(m,[x-.5,D+.2,z+.3],[x-.5,D+1.3,z+.6],.05,DK)}
+  for(const[x,z,c]of[[-23.6,60,0x2f6f9f],[-23.6,63,0xb5483d],[-23.6,24,0x5f7a4a]]){m.rbox(x,D+.3,z,1.1,.8,1.7,.08,c,7);m.box(x,D+1.1,z,1.2,.06,1.8,0x9aa3a9,9);for(const a of[-.45,.45])for(const b of[-.6,.6])m.tube([x+a-.05,D+.15,z+b],[x+a+.05,D+.15,z+b],.15,.15,8,0x17181b)}
+  return m;
+}
+const landLocalFlat=(a,b)=>{const L=CV.land,sn=Math.sin(L.a),cs=Math.cos(L.a),u=a-L.x,v=b-L.z;return[sn*u+cs*v,cs*u-sn*v]};
+const CV_LIFTS=[[-31,-58],[-31,-98],[36,-60]];
+/* the island up close: glazing bars, galleries, ladders, doors, pipes, lamps, dishes, aerials and flags */
+function carrierIsland(m){
+  const D=MIL.ship.deck,S=0x8d979e,S2=0x79838a,RL=0xb4bcc2,DK=0x2b3036,WH=0xf1efe6;
+  /* doors, vents and pipes on the deck side and behind */
+  for(const[z,o]of[[20,0],[33.5,1],[47,0],[61,2],[66,0]]){const x=z>57?-27:-25.5;turnedPart(m,x,D,z,Math.PI/2,t=>{t.rbox(0,.12,.05,1,2.1,.12,.12,o?0x6b757c:0x59636d,7);t.torus([0,1.2,.13],2,.16,.03,10,5,WH,9);t.box(0,2.35,.1,.5,.16,.14,0xffe7a0,10)})}
+  for(let i=0;i<5;i++){const z=22+i*7;m.box(-25.42,D+3.3,z,.14,1.2,1.8,0x59636d,9);for(let k=0;k<4;k++)m.box(-25.33,D+3.45+k*.27,z,.06,.08,1.6,0x3a4046)}
+  for(const z of[15.2,53])m.tube([-25.32,D,z],[-25.32,D+8.6,z],.09,.09,6,0x6b757c,7);for(const y of[2.7,5.2])m.tube([-25.3,D+y,14],[-25.3,D+y,54],.06,.06,6,y>3?0xb5483d:0x6b757c,7);
+  /* galleries with rails at three heights, joined by ladders */
+  for(const[y,x0,z0,x1,z1]of[[9,-36.500,13,-25.5,55],[13.600,-36.3,21.2,-26.7,51.2],[17.8,-36.2,32.4,-25.8,51.6]])handrail(m,ringPts(x0,z0,x1,z1),D+y,2.3,1.05,RL);
+  handrail(m,ringPts(-35,58,-27,70),D+9.4,2.3,1.05,RL);handrail(m,ringPts(-34.600,-2,-25.4,10),D+7.4,2.3,1.05,RL);
+  for(const[x,z,y0,y1]of[[-25.3,56,0,9],[-36.7,18,0,9],[-26.4,19.5,9,13.6],[-26.2,30.4,13.600,17.6]]){for(const k of[-.25,.25])thinBar(m,[x,D+y0,z+k],[x,D+y1+1,z+k],.05,RL);for(let y=y0+.3;y<y1;y+=.42)thinBar(m,[x,D+y,z-.25],[x,D+y,z+.25],.035,RL)}
+  /* bars between the bridge windows */
+  for(const[y,h,x0,z0,x1,z1,f]of[[10.3,2,-36.600,21,-26.300,51.200,.55],[14.5,2,-35.8,33,-26.100,51.2,.5]]){const go=(ax,az,bx,bz,ox,oz)=>{const l=Math.hypot(bx-ax,bz-az),n=Math.round(l/1.5);for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;thinBar(m,[x+ox*.03,D+y,z+oz*.03],[x+ox*(f+.03),D+y+h,z+oz*(f+.03)],.12,S2,7)}};go(x1,z0,x1,z1,1,0);go(x0,z1,x1,z1,0,1);go(x0,z0,x0,z1,-1,0)}
+  /* the flying control room, hung out over the deck */
+  deckLoft(m,[-26.700,24,-23.900,31],D+13.8,[-26.7,23.6,-23.300,31.4],D+15,S,7,0,false);deckLoft(m,[-26.7,23.6,-23.300,31.4],D+15,[-26.7,23.3,-22.800,31.700],D+16.8,0x5fa4d4,1);deckLoft(m,[-26.9,23.1,-22.600,31.9],D+16.8,[-26.9,23.1,-22.6,31.9],D+17.1,DK);for(let i=0;i<=5;i++)thinBar(m,[-23.28,D+15,23.6+i*1.56],[-22.78,D+16.8,23.3+i*1.68],.11,S2,7);for(const z of[25,30])thinBar(m,[-25.5,D+11,z],[-24,D+13.8,z],.2,S2,7);
+  /* lit boards, floodlights over the deck */
+  turnedPart(m,-25.32,D,60.500,Math.PI/2,t=>0);for(const s of[1,-1])turnedPart(m,-31+s*4.12,D,64,s*Math.PI/2,t=>plate(t,'108',0,5.4,0,1.9,0x2f4a55,WH,1));for(let z=16;z<=54;z+=6.3){m.box(-25,D+8.500,z,.9,.35,.7,DK,9);m.box(-24.700,D+8.42,z,.5,.08,.5,0xfff0c8,10)}
+  /* funnel: grilles and pipes */
+  for(let i=0;i<7;i++)m.box(-32,D+20.300,21+i*1,4.4,.75,.12,0x15181b);for(const z of[22,24,26])m.tube([-32,D+20.8,z],[-32,D+22.4,z],.55,.5,12,0x3a4046,9);for(const s of[-1,1])for(let k=0;k<5;k++)m.box(-32+s*3.03,D+14.500+k*.8,24,.08,.4,6,0x59636d);
+  /* flat radar faces, domes and dishes */
+  for(const[x,z,r]of[[-31,55,0],[-36.55,47,-Math.PI/2],[-25.45,49.500,Math.PI/2]])turnedPart(m,x,D,z,r,t=>{t.rbox(0,5.4,.1,3.4,3,.24,.3,0x9aa3a9,7);t.rbox(0,5.65,.2,2.9,2.500,.12,.2,0x6b757c)});
+  for(const[x,y,z,r]of[[-29,9.4,60,1],[-33,9.4,67,1.25],[-28.500,7.4,1,.9],[-32.5,7.4,7,1.2],[-34.5,13.600,46,.8]]){m.cyl(x,D+y,z,r*.55,r*.45,.7,12,S2);m.ball(x,D+y+.6+r*.75,z,r,0xeef1f3,16)}
+  /* lattice mast with yards, lamps, dishes and wires */
+  {const y0=D+17.7,y1=D+30,C=[-31,40],w0=1.9,w1=.6,P=(k,i,j)=>{const w=w0+(w1-w0)*k;return[C[0]+i*w,y0+(y1-y0)*k,C[1]+j*w]},K=[[-1,-1],[1,-1],[1,1],[-1,1]];for(let i=0;i<4;i++){const a=K[i],b=K[(i+1)%4];thinBar(m,P(0,...a),P(1,...a),.16,S2);for(let s=0;s<6;s++){thinBar(m,P(s/6,...a),P((s+1)/6,...b),.08,S2);thinBar(m,P(s/6,...a),P(s/6,...b),.08,S2)}}
+    for(const[y,w]of[[22,6],[25.5,4.4],[28,3]]){for(const s of[-1,1]){thinBar(m,[-31,D+y+.9,40],[-31,D+y+.1,40+s*w/2],.07,S2);m.ball(-31,D+y-.2,40+s*w*.4,.16,y>26?0xffe7a0:0xff4a3a,7,1,1,10)}thinBar(m,[-31-w*.4,D+y,40],[-31+w*.4,D+y,40],.16,S2)}
+    for(const[y,s]of[[21,1],[24,-1]]){m.tube([-31,D+y,40+s*1.5],[-31,D+y,40+s*2.6],.1,.1,6,S2);m.tube([-31,D+y,40+s*2.5],[-31,D+y,40+s*3],.25,1,16,0xdfe3e6,7)}for(const s of[-1,1])thinBar(m,[-31,D+26,40+s*2],[-31,D+9.6,s>0?69:-1],.03,DK);
+    /* signal flags on the halyard and the ensign */
+    [0xc0453f,0xf2c230,0x2f6fd0,0xf1efe6,0x3f7a58].forEach((c,i)=>{const k=.12+i*.075,y=D+26-16.4*k,z=42+27*k;for(const f of[0,1]){const Q=[[-31,y-.1,z],[-31,y-1,z],[-30.3,y-1.1,z+1.1],[-30.3,y-.2,z+1.1]];if(f)Q.reverse();m.quad(...Q,c)}});
+    for(let i=0;i<5;i++){const a=i*.55,b=a+.55,w=v=>Math.sin(v*2.2)*.22;for(const f of[0,1]){const Q=[[-31+w(a),D+29.900,38-a],[-31+w(a),D+28.300,38-a],[-31+w(b),D+28.3,38-b],[-31+w(b),D+29.9,38-b]];if(f)Q.reverse();m.quad(...Q,i%2?0xf1efe6:0x2f5f6b)}}}
+  for(const[x,z,h]of[[-35.6,14,7],[-26.200,14,6],[-35.6,54,8],[-34,69,6],[-28,69,5]])thinBar(m,[x,D+9,z],[x+.4,D+9+h,z],.06,0xd9dde0);
+  /* searchlights on the bridge wings */
+  for(const[x,z]of[[-26.8,52],[-35.8,52]]){m.cyl(x,D+13.7,z,.12,.12,.8,8,S2);m.tube([x,D+14.8,z-.3],[x,D+14.8,z+.35],.36,.42,14,DK,9);m.tube([x,D+14.8,z+.35],[x,D+14.8,z+.38],.36,.36,14,0xfff0c8,10)}
+}
+/* what stands on deck besides the parked aircraft */
+const deckCraneMesh=lazy(()=>simple(m=>{const Y=0xf2c230,K=0x1b1d21;m.rbox(0,.8,0,2.8,1.5,7.5,.25,Y,7);for(const s of[-1,1])for(const z of[-2.6,2.6]){m.tube([s*1.05,.85,z],[s*1.55,.85,z],.85,.85,18,K);m.tube([s*1.54,.85,z],[s*1.58,.85,z],.42,.42,12,0x9aa3a9,9)}m.rbox(.55,2.3,2.2,1.5,1.6,1.7,.15,Y,7);m.box(.55,2.75,3.070,1.2,.9,.06,0x5fa4d4,1);m.box(1.32,2.75,2.2,.06,.9,1.2,0x5fa4d4,1);m.rbox(-.3,2.3,-1.600,2,1.4,2.6,.15,0x3a4046);
+  for(const s of[-.45,.45]){thinBar(m,[s-.3,3.2,-.6],[s*.5-.3,7.800,5],.2,Y,7);for(let i=0;i<7;i++){const a=i/7,b=(i+1)/7,P=(k,q)=>[q*(1-k*.5)-.3,3.2+4.6*k,-.6+5.6*k];thinBar(m,P(a,s),P(b,-s),.08,Y,7)}}thinBar(m,[-.3,7.7,4.9],[-.3,4,4.900],.05,K);m.torus([-.3,3.8,4.9],0,.2,.06,10,5,0x59636d,9);for(let i=0;i<6;i++)for(const s of[-1,1])m.box(s*1.42,1.1,-3+i*1.2,.04,.5,.55,i%2?K:Y);m.box(.55,3.95,2.2,.35,.25,.35,0xffb347,10)}));
+/* a parked naval transport helicopter: scenery only, unarmed, of our own design */
+const heloMesh=lazy(()=>simple(m=>{const A=0x737f87,B=0x8b969d,K=0x22272b,G=0x2c4454,WH=0xd5dade;
+  /* body from rings: [z, height of middle, half width, half height] */
+  const R=[[4.9,1.55,.12,.14],[4.65,1.56,.5,.42],[4.1,1.62,.86,.72],[3.3,1.74,1.06,.95],[2.3,1.84,1.14,1.06],[.5,1.85,1.16,1.08],[-1.6,1.85,1.14,1.06],[-2.9,1.98,.9,.86],[-4.1,2.2,.52,.55],[-6.2,2.42,.32,.36],[-8.1,2.62,.22,.27]],N=22,pt=(r,a)=>{const s=Math.sin(a),c=Math.cos(a),q=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);return[q(s)*r[2],r[1]+q(c)*r[3],r[0]]},nn=(k,a)=>{const e=.01,u=pt(R[k],a+e),v=pt(R[k],a-e),f=pt(R[Math.max(0,k-1)],a),g=pt(R[Math.min(R.length-1,k+1)],a),n=norm(cross(V(u,v),V(f,g))),o=[Math.sin(a),Math.cos(a),0];return n[0]*o[0]+n[1]*o[1]<0?n.map(x=>-x):n};
+  for(let k=0;k<R.length-1;k++)for(let i=0;i<N;i++){const a=i/N*6.28319,b=(i+1)/N*6.28319,Q=[pt(R[k],a),pt(R[k],b),pt(R[k+1],b),pt(R[k+1],a)],L=[nn(k,a),nn(k,b),nn(k+1,b),nn(k+1,a)],c=cross(V(Q[1],Q[0]),V(Q[2],Q[0]));if(c[0]*L[0][0]+c[1]*L[0][1]+c[2]*L[0][2]<0){Q.reverse();L.reverse()}const up=Math.cos((a+b)/2),glass=k>0&&k<3&&up>-.12&&up<.93;m.quadN(...Q,...L,glass?G:up<-.45?B:A,glass?1:0)}
+  /* windscreen posts, cabin doors, windows and steps */
+  for(const s of[-1,1]){thinBar(m,[s*.36,2.02,4.58],[s*.42,2.68,3.35],.09,A,0);thinBar(m,[s*.88,1.62,4.050],[s*1.06,1.76,2.32],.09,A,0);thinBar(m,[s*.9,2.2,3.3],[s*.96,2.55,2.35],.09,A,0);m.rbox(s*1.15,1,-.1,.06,1.55,1.9,.03,0x67737b,0);for(const z of[-.6,.4])m.rbox(s*1.185,1.75,z,.03,.55,.6,.08,G,1);thinBar(m,[s*1.18,2.62,-1.2],[s*1.18,2.62,1.9],.06,K);m.box(s*1.1,.72,2.6,.3,.06,.5,K,9);m.box(s*1.155,1.5,-1.75,.03,.42,.42,K);
+    /* engines beside the rotor, intakes and exhausts */
+    m.rbox(s*.62,2.72,-.1,.8,.72,3.1,.28,A,0);m.tube([s*.62,3.08,1.42],[s*.62,3.08,1.62],.27,.3,14,K,9);m.tube([s*.7,3.06,-1.6],[s*.98,3.1,-2.15],.25,.23,12,K,9);
+    /* stub wing, main leg and wheel */
+    m.tube([s*.95,1.15,1.35],[s*1.5,.5,1.3],.09,.08,8,K,9);m.tube([s*1.5,1.05,1.3],[s*1.5,.45,1.3],.08,.07,8,WH,9);m.tube([s*1.42,.36,1.3],[s*1.64,.36,1.3],.36,.36,16,0x15181a);m.tube([s*1.64,.36,1.3],[s*1.66,.36,1.3],.17,.17,10,WH,9);
+    /* stabiliser, lamps and markings */
+    m.rbox(s*.95,2.66,-7.7,1.5,.09,.85,.04,A);m.ball(s*1.2,2.2,2.1,.07,s>0?0xff4a3a:0x3df07a,7,1,1,10);turnedPart(m,s*.5,0,-4.9,s*Math.PI/2+s*.09,t=>fld_lettering(t,'108',0,2.15,.02,.34,WH,1))}
+  m.rbox(0,2.85,-.2,.9,.62,3.4,.25,B,0);
+  /* fin, tail rotor and tail wheel */
+  for(const f of[0,1]){const x=f?.09:-.09,Q=[[x,2.45,-7.4],[x,2.5,-8.5],[x,4.35,-9.35],[x,4.35,-8.700]];if(f)Q.reverse();m.quad(...Q,A)}for(const[a,b]of[[[2.45,-7.4],[4.35,-8.7]],[[4.35,-8.7],[4.35,-9.35]],[[4.350,-9.35],[2.5,-8.5]]])for(const f of[0,1]){const Q=[[-.09,...a],[.09,...a],[.09,...b],[-.09,...b]];if(f)Q.reverse();m.quad(...Q,A)}
+  m.tube([.09,4,-8.95],[.34,4,-8.95],.13,.1,10,K,9);for(let i=0;i<4;i++){const a=.4+i*1.5708;thinBar(m,[.32,4,-8.95],[.32,4+Math.cos(a)*1.35,-8.95+Math.sin(a)*1.35],.13,K,0)}m.ball(0,4.42,-9.05,.09,0xff4a3a,7,1,1,10);m.tube([0,1.75,-4],[0,.5,-4.7],.11,.09,10,WH,9);m.tube([0,1.9,-4.9],[0,.75,-4.6],.06,.06,8,K,9);for(const s of[-1,1]){m.tube([s*.09,.27,-4.75],[s*.2,.27,-4.75],.27,.27,14,0x15181a);thinBar(m,[s*.06,.6,-4.65],[s*.06,.27,-4.75],.06,K)}
+  /* rotor head with its four blades folded back along the tail for parking */
+  m.cyl(0,3.4,.2,.24,.16,.55,12,K,9);m.cyl(0,3.92,.2,.42,.38,.16,14,K,9);for(const[x,a]of[[.34,.13],[-.34,-.13],[.2,.045],[-.2,-.045]]){const L=7.7,y=Math.abs(a)>.1?4.02:4.1,e=[x+Math.sin(a)*L,y-.32,.1-Math.cos(a)*L];m.tube([x*.5,y,.2],[x,y,-.25],.075,.075,8,WH,9);for(const f of[0,1]){const w=.24,h=f?.035:-.035,Q=[[x-w,y+h,-.3],[x+w,y+h,-.3],[e[0]+w,e[1]+h,e[2]],[e[0]-w,e[1]+h,e[2]]];if(!f)Q.reverse();m.quad(...Q,K)}thinBar(m,[x,y,-.3],e,.07,K,0)}
+  /* tie-down straps and chocks */
+  for(const s of[-1,1]){thinBar(m,[s*1.5,.5,1.3],[s*2.05,.03,2.1],.035,0xf2c230);thinBar(m,[s*1.5,.5,1.3],[s*2.05,.03,.5],.035,0xf2c230);for(const z of[.85,1.75])m.box(s*1.53,0,z,.34,.2,.16,0xf2c230)}thinBar(m,[0,3.95,-9],[0,2.900,-5],.02,K);
+}));
+const detailMesh=lazy(()=>{const g=withLamps(carrierDetail());g.noShadow=true;return g});
+function deckPark(f,e){
+  if(e>1500)return;const y=MIL.ship.deck;for(const[k,x,z,h]of CV.park){const q=f.at(x,z);if(k==='helo'||k==='crane')emit((k==='helo'?heloMesh:deckCraneMesh)(),q.x,y,q.z,f.r+h,1,null);else emitPlane(k,lookOf({type:k,paint:k==='atlas'?6:8}),q.x,y,q.z,f.r+h,{gear:1,damage:0,pitch:0,roll:0,door:0},Math.max(e*.6,20))}
+}
 const radarMesh=lazy(()=>simple(m=>{m.box(0,0,0,.4,.5,.4,0x59636d,9);m.box(0,.5,0,6.4,1.5,.3,0xc9d0d4,9);for(let i=-3;i<=3;i++)m.box(i*.9,.55,-.2,.08,1.4,.3,0x59636d,9)}));
 /* a wire in two halves, from its sheaves to the hook, or straight across */
 const cableMesh=lazy(()=>simple(m=>m.tube([0,0,0],[0,0,1],.045,.045,6,0xb9c0c5,9)));
@@ -15286,9 +15433,9 @@ function cable(a,b){const l=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);if(l<.05)r
 function milEmit(cam,near){
   const f=milFrames(),top=topView(),show=(q,x,z,r)=>{emit(q,x,0,z,r,1,null);if(q.lamps)emit(q.lamps,x,0,z,r,1,null)};
   const d=near(f.fort.x,f.fort.z);if(top&&d>=5000)emit(fortFar()[1]||fortFar(),f.fort.x,0,f.fort.z,0,clamp(view.dist/18000,1,1.7),null);else if(d<9000){show(fortMesh(),f.fort.x,f.fort.z,0);if(d<4200)emitPapi((x,z)=>f.fort.at(x,z),0,MIL.fort.rz0,MIL.fort.rw/2,MIL.fort.ww);if(d<900)emitSock(f.fort.x-300,5.45,f.fort.z+68)}
-  const e=near(f.ship.x,f.ship.z);if(e<9000||top){show(carrierMesh(),f.ship.x,f.ship.z,f.ship.r);
+  const e=near(f.ship.x,f.ship.z);if(e<9000||top){show(carrierMesh(),f.ship.x,f.ship.z,f.ship.r);if(!top&&e<(Q.detail?1500:650))show(detailMesh(),f.ship.x,f.ship.z,f.ship.r);if(!top)deckPark(f.ship,e);
     if(e<2600&&!top){const q=f.ship.at(-31,45);emit(radarMesh()[0]||radarMesh(),q.x,MIL.ship.deck+17.8,q.z,time*1.1%6.283,1,null);wiresEmit();
-      if(e<420)for(const[x,z,l,t]of[[-23,-16,8,0],[-22,70,9,1.6],[-22,24,10,3]]){const w=Math.sin(time*.25+t)*4,g=f.ship.at(x,z+w);emit(folk(l,Math.abs(Math.cos(time*.25+t))>.25?1+((time*8+t|0)&7):0,e>90?1:0),g.x,MIL.ship.deck+.02,g.z,f.ship.r+(Math.cos(time*.25+t)>0?0:Math.PI),1,null)}}}
+      if(e<420)for(const[x,z,l,t]of[[-23,-16,8,0],[-20,66,9,1.6],[-21,24,10,3],[-15,-96,8,4.2],[-14,-121,10,2.2],[-14,98,9,5]]){const w=Math.sin(time*.25+t)*4,g=f.ship.at(x,z+w);emit(folk(l,Math.abs(Math.cos(time*.25+t))>.25?1+((time*8+t|0)&7):0,e>90?1:0),g.x,MIL.ship.deck+.02,g.z,f.ship.r+(Math.cos(time*.25+t)>0?0:Math.PI),1,null)}}}
   if(d<700&&!top)for(const[x,z,l,t]of[[14,148,8,0],[-40,146,9,2],[90,146,10,4],[-280,120,8,1]]){const w=Math.sin(time*.2+t)*6;emit(folk(l,Math.abs(Math.cos(time*.2+t))>.25?1+((time*8+t|0)&7):0,0),f.fort.x+x+w,.09,f.fort.z+z,Math.cos(time*.2+t)>0?1.57:-1.57,1,null)}
 }
 function wiresEmit(){
