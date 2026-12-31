@@ -359,6 +359,7 @@ body.cockpit #fAB{bottom:auto;top:222px}body.cockpit #fABx{right:8px;bottom:auto
 #fStick{left:max(18px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#ffffff26;border:3px solid #ffffff99;pointer-events:auto;touch-action:none}
 #fStick div{position:absolute;left:36px;top:36px;width:54px;height:54px;border-radius:50%;background:#ffffffe0;box-shadow:0 3px 8px #0007;pointer-events:none}
 #fThr{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:64px;height:min(180px,46vh);border-radius:16px;background:#10243acc;border:2px solid #ffffff88;pointer-events:auto;touch-action:none;overflow:hidden}
+#fThr.ft{height:min(200px,50vh)}#fThr em{display:none}#fThr.ft em{display:block;position:absolute;left:0;right:0;top:0;height:20%;background:repeating-linear-gradient(135deg,#e8731f66 0 6px,#e8731f33 6px 12px);border-bottom:2px solid #ffd23f;color:#fff;font:800 11px/58px system-ui;text-align:center;font-style:normal;pointer-events:none}#fThr.ft span{top:24%}#fThr.ab em{background:#e8731f}#fThr i{z-index:1}
 #fThr b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#57d477,#1c8a3e);opacity:.75;pointer-events:none}
 #fThr i{position:absolute;left:6px;right:6px;height:20px;border-radius:8px;background:#fff;box-shadow:0 2px 6px #0008;pointer-events:none}
 #fThr span{position:absolute;top:4px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;color:#fff;pointer-events:none}
@@ -5390,6 +5391,12 @@ function wingSkin(m,stations,col,mat=7,upright=false){
     for(let j=0;j<S[i].length;j++){const k=(j+1)%S[i].length;m.quadN(turn(S[i][j]),turn(S[i+1][j]),turn(S[i+1][k]),turn(S[i][k]),nrm(i,j),nrm(i+1,j),nrm(i+1,k),nrm(i,k),c,mat)}}
   for(const i of[0,S.length-1]){const s=S[i],c=typeof col==='function'?col(stations[i][0]):col;for(let j=1;j<s.length-1;j++)m.tri(turn(s[0]),turn(s[j]),turn(s[j+1]),c,mat)}
 }
+/* a low wing runs into the body: what is inside the fuselage is only drawn from outside, so it cannot show in the cabin.
+   Cuts the first span of the wing at the side of the body and returns the outer part */
+function rootCut(inner,stations,rings,col){
+  const[A,B]=stations,W=Math.max(...rings.map(r=>r[2])),s=Math.sign(B[0]),t=clamp((W-Math.abs(A[0]))/(Math.abs(B[0])-Math.abs(A[0])),0,1),C=A.map((v,i)=>v+(B[i]-v)*t);
+  wingSkin(inner,[A,C],col);return[C,...stations.slice(1)];
+}
 /* a rounded tip: a few shrinking sections past the last station */
 function tipped(stations,len,up=0){
   const l=stations[stations.length-1],s=Math.sign(l[0]-stations[0][0])||1,[x,y,z,c,t]=l;
@@ -5440,17 +5447,17 @@ function lettering(m,rings,text,z0,y,h,col){
 /* the angle round a cross section that sits at a given height */
 const angleAt=(R,y)=>{const cs=clamp((y-R[1])/R[3],-.985,.985);return Math.acos(Math.sign(cs)*Math.pow(Math.abs(cs),1.25))};
 /* a rounded window laid on the skin: a chrome rim with dark glass inside */
-function porthole(m,rings,z,a,hz,ha){
+function porthole(m,rings,z,a,hz,ha,inside){
   const n=planeLow?8:20,pow=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);
   const oval=(k,dz,da,off)=>{const t=k/n*6.283185,aa=a+pow(Math.sin(t))*da;return sect(ringAt(rings,z+pow(Math.cos(t))*dz),aa,off)};
-  for(const[dz,da,off,col,mat]of[[hz+.035,ha+.05,.009,0xc9ced4,9],[hz,ha,.016,0x1b2b3d,11]])
+  for(const[dz,da,off,col,mat]of inside?[[hz+.04,ha+.055,.009,0x3b424b,0],[hz,ha,-.004,0x6c93b4,0]]:[[hz+.035,ha+.05,.009,0xc9ced4,9],[hz,ha,.016,0x1b2b3d,11]])
     for(let k=0;k<n;k++)for(let r=0;r<3;r++){const f=r/3,g=(r+1)/3,A=oval(k,dz*f,da*f,off),B=oval(k,dz*g,da*g,off),C=oval(k+1,dz*g,da*g,off),D=oval(k+1,dz*f,da*f,off),up=sect(ringAt(rings,z),a,1),mid=sect(ringAt(rings,z),a,0),nm=norm(V(up,mid));
       m.quadN(A,B,C,D,nm,nm,nm,nm,col,mat)}
 }
 /* a crisp painted line along both sides of the fuselage. height(z) is its middle */
-function cheat(pick,rings,z0,z1,height,w,col,off=.011){
-  const n=planeLow?14:70;
-  for(const side of[1,-1])for(let i=0;i<n;i++){const za=z0+(z1-z0)*i/n,zb=z0+(z1-z0)*(i+1)/n,pt=(z,dy)=>{const R=ringAt(rings,z),taper=Math.min(1,(Math.abs(z-z0)+.02)/.5,(Math.abs(z1-z)+.02)/.5);return sect(R,side*angleAt(R,height(z)+dy*w*taper),off)};
+function cheat(pick,rings,z0,z1,height,w,col,off=.011,cuts=[]){
+  const n=planeLow?14:70,zs=[...Array.from({length:n+1},(_,i)=>z0+(z1-z0)*i/n),...cuts.filter(z=>z>Math.min(z0,z1)&&z<Math.max(z0,z1))].sort((p,q)=>(p-q)*Math.sign(z1-z0));
+  for(const side of[1,-1])for(let i=0;i<zs.length-1;i++){const za=zs[i],zb=zs[i+1];if(Math.abs(zb-za)<.002)continue;const pt=(z,dy)=>{const R=ringAt(rings,z),taper=Math.min(1,(Math.abs(z-z0)+.02)/.5,(Math.abs(z1-z)+.02)/.5);return sect(R,side*angleAt(R,height(z)+dy*w*taper),off)};
     const A=pt(za,.5),B=pt(zb,.5),C=pt(zb,-.5),D=pt(za,-.5),m=pick((za+zb)/2,side),R=ringAt(rings,za),nm=norm([A[0],(A[1]+D[1])/2-R[1],0]);
     m.quadN(A,B,C,D,nm,nm,nm,nm,col,7)}
 }
@@ -5471,6 +5478,40 @@ function wingStar(m,stations,x,u,r,col){
 function pod(m,x,y,rows,col,n){const R=smoothRows(rows,planeLow?1:3),t=new Model();skin(R,n,(z,a)=>({to:t,col:typeof col==='function'?col(z,a):col,mat:7}));for(let i=0;i<t.d.length;i+=13){t.d[i]+=x;t.d[i+1]+=y}m.d.push(...t.d)}
 /* a streamlined strut: an oval cross section, long fore and aft */
 function strut(m,p,q,w,d,col){for(const[dz,r]of[[d*.3,w],[0,w*1.2],[-d*.3,w*.7]])m.tube([p[0],p[1],p[2]+dz],[q[0],q[1],q[2]+dz],r,r,7,col,7)}
+/* ---------- the inside of the body: the same cross sections as the outside, a few centimetres in ----------
+   open(z, a) says what is not wall there: 'win', 'door' or null. With only(z, a) it makes the inside face of a door.
+   Because both faces come from one set of rings and one test, windows and doorways always line up. */
+const LINE_IN=.035;
+function cabinSkin(m,rings,front,aft,open,col,only){
+  const n=32,ang=k=>k/n*6.283185-3.141593,kind=(i,k)=>{if(i<0||i>=rings.length-1)return undefined;const z=(rings[i][0]+rings[i+1][0])/2;if(z>front||z<aft)return undefined;const a=ang(((k%n)+n)%n+.5);return open(z,a)||null};
+  const wall=(i,k)=>{if(kind(i,k)===undefined)return false;if(!only)return kind(i,k)===null;const z=(rings[i][0]+rings[i+1][0])/2,a=ang(k+.5);return only(z,a)&&kind(i,k)!=='win'};
+  const inward=(i,a)=>skinNormal(rings,i,a).map(v=>-v);
+  for(let i=0;i<rings.length-1;i++)for(let k=0;k<n;k++){
+    if(!wall(i,k))continue;const A=rings[i],B=rings[i+1],a=ang(k),b=ang(k+1);
+    m.quadN(sect(A,a,-LINE_IN),sect(B,a,-LINE_IN),sect(B,b,-LINE_IN),sect(A,b,-LINE_IN),inward(i,a),inward(i+1,a),inward(i+1,b),inward(i,b),col((A[0]+B[0])/2,(a+b)/2),0);
+    /* a surround wherever a wall meets a window or a doorway: it also closes the thickness of the body */
+    const edge=(j,l)=>only?kind(j,l)==='win':!!kind(j,l),bar=(p,q)=>m.tube(p,q,.02,.02,4,0x2b3038,0),O=-.018;
+    if(edge(i,k-1))bar(sect(A,a,O),sect(B,a,O));if(edge(i,k+1))bar(sect(A,b,O),sect(B,b,O));
+    if(edge(i-1,k))bar(sect(A,a,O),sect(A,b,O));if(edge(i+1,k))bar(sect(B,a,O),sect(B,b,O));
+  }
+}
+/* a floor that reaches both walls, following the taper of the body */
+function cabinFloor(m,rings,front,aft,y,col){
+  const half=R=>{const c=clamp((y-R[1])/(R[3]-LINE_IN),-1,1),a=Math.acos(Math.sign(c)*Math.pow(Math.abs(c),1.25));return(R[2]-LINE_IN)*Math.pow(Math.abs(Math.sin(a)),.8)};
+  const zs=[front,...rings.map(r=>r[0]).filter(z=>z<front&&z>aft),aft];
+  for(let i=0;i<zs.length-1;i++){const p=half(ringAt(rings,zs[i])),q=half(ringAt(rings,zs[i+1])),up=[0,1,0];
+    m.quadN([-p,y,zs[i]],[p,y,zs[i]],[q,y,zs[i+1]],[-q,y,zs[i+1]],up,up,up,up,col,13)}
+}
+/* a wall across the body at z, facing into the cabin. top cuts it off (a firewall under the windscreen) */
+function bulkhead(m,rings,z,face,col,top=99){
+  const R=ringAt(rings,z),n=32,nm=[0,0,face],pt=k=>{const p=sect(R,k/n*6.283185-3.141593,-LINE_IN+.006);return[p[0],Math.min(top,p[1]),z]},c=[0,Math.min(top,R[1]),z];
+  for(let k=0;k<n;k++){const p=pt(k),q=pt(k+1);m.quadN(c,p,q,q,nm,nm,nm,nm,col,0);m.tube(p,q,.022,.022,4,0x4a5058,0)}
+}
+/* a line along the side of the body, split so that the part on a door belongs to the door and moves with it */
+function splitLine(pick,rings,z0,z1,a,edges,w,col,mat=0){
+  const zs=[z0,...edges.filter(z=>z<z0&&z>z1).sort((p,q)=>q-p),z1];
+  for(let i=0;i<zs.length-1;i++)skinLine(pick((zs[i]+zs[i+1])/2),rings,[[zs[i],a],[zs[i+1],a]],w,col,mat);
+}
 /* ---------- the aircraft ---------- */
 const PLANE={
   solo:{rings:[[3.36,1.3,.3,.28],[3.2,1.3,.4,.37],[2.75,1.3,.49,.44],[2.1,1.32,.56,.5],[1.6,1.45,.62,.68],[1.05,1.57,.66,.83],[.45,1.58,.66,.84],[-.35,1.58,.65,.83],[-1.2,1.53,.52,.68],[-2.3,1.55,.31,.42],[-3.4,1.62,.17,.26],[-4.35,1.7,.05,.11]],
@@ -5484,11 +5525,12 @@ const PLANE={
 const ASEG=Math.PI/16,CABIN_TOP=2*ASEG,SILL=7*ASEG,WIN_TOP=3*ASEG,DOOR_LOW=12*ASEG,WIND_A=6*ASEG;
 /* add a cross section at each given z */
 function withCuts(rings,zs){const out=rings.slice();for(const z of zs)if(z<rings[0][0]&&z>rings[rings.length-1][0]&&!out.some(r=>Math.abs(r[0]-z)<.004))out.push(ringAt(rings,z));return out.sort((a,b)=>b[0]-a[0])}
+const CABIN_AFT={solo:-1.5,sparrow:-1.95,duo:-2.05,atlas:-3.32},CABIN_FLOOR=.93;
 function aircraftModel(type,paintIx,hi){
   if(type==='atlas')return atlasModel(paintIx,hi);
   if(type==='falcon')return falconModel(paintIx,hi);
-  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85]);
-  const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),parts={};
+  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,CABIN_AFT[type]]);
+  const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),liner=new Model(),furn=new Model(),parts={};
   const part=(k,at,fn)=>{const m=new Model();fn(m);parts[k]={at,m}};
   /* paint scheme: a two tone belly and a sweeping side stripe */
   const paint=(z,a)=>Math.cos(a)<-.82?0xc9ced4:base;
@@ -5505,6 +5547,7 @@ function aircraftModel(type,paintIx,hi){
   if(sp){ /* the locker door hinges along its front edge */
     const hz=-1.32,R=ringAt(rings,-1.45),o=[-R[2],R[1],hz],dm=new Model();
     skin(rings,n,(z,a)=>inBag(z,a)?{to:dm,col:paint(z,a),mat:7}:null,.004);
+    cabinSkin(dm,rings,P.wind[1],CABIN_AFT[type],()=>null,()=>0x8a8378,inBag);
     for(let i=0;i<dm.d.length;i+=13){dm.d[i]-=o[0];dm.d[i+1]-=o[1];dm.d[i+2]-=o[2]}parts.bagdoor={at:o,m:dm};
     body.rbox(-.04,1.22,-1.59,.06,.72,.62,.01,0x2a2e35);body.rbox(-.22,1.16,-1.6,.36,.05,.56,.01,0x40464f);body.rbox(-.25,1.21,-1.52,.26,.22,.26,.06,0x7a4a2a);body.rbox(-.23,1.21,-1.76,.22,.16,.18,.05,0x2f4a63)}
   /* doors: the same skin, hinged at the front edge */
@@ -5512,30 +5555,41 @@ function aircraftModel(type,paintIx,hi){
     const dm=new Model(),dg=new Model();
     skin(rings,n,(z,a)=>{if(a*s<0||!inDoor(z,a))return null;return windowAt(z,a)?{to:dg,col:0x55799a,mat:6}:{to:dm,col:paint(z,a),mat:7}},.004);
     const z0=P.door[1],z1=P.door[0];
+    cabinSkin(dm,rings,P.wind[1],CABIN_AFT[type],(z,a)=>windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>SILL?0x8a8378:0xd8d3c6,(z,a)=>a*s>0&&inDoor(z,a));
+    /* inside the door: armrest, pull and latch, which swing with it */
+    {const R=ringAt(rings,z1+.45),x=s*(R[2]-.08);dm.rbox(x,1.2,z1+.45,.06,.07,.46,.02,0x1d2127);dm.tube([x,1.45,z1+.25],[x,1.45,z1+.45],.018,.018,6,0xc9ced4,9)}
     skinLine(dm,rings,[[z0,s*CABIN_TOP],[z1,s*CABIN_TOP],[z1,s*DOOR_LOW],[z0,s*DOOR_LOW],[z0,s*CABIN_TOP]],.011,0x3a3f46);
     if(!twin)skinLine(dm,rings,[[z0-.02,s*SILL],[z1+.02,s*SILL]],.014,0x3a3f46);
     {const h=sect(ringAt(rings,z1+.2),s*1.55,.035);dm.tube(h,[h[0],h[1],h[2]+.16],.022,.022,6,0xc9ced4,9)}
     for(const m of[dm,dg])for(let i=0;i<m.d.length;i+=13){m.d[i]-=o[0];m.d[i+1]-=o[1];m.d[i+2]-=o[2]}
     parts['door'+(s>0?'L':'R')]={at:o,m:dm};parts['pane'+(s>0?'L':'R')]={at:o,m:dg}}
+  cabinSkin(liner,rings,P.wind[1],CABIN_AFT[type],(z,a)=>inDoor(z,a)||inBag(z,a)?'door':windowAt(z,a)?'win':null,(z,a)=>{const b=Math.abs(a);return b>1.75*1.25?0x55524c:b>SILL?0x8f887c:0xd8d3c6});
+  cabinFloor(liner,rings,P.wind[1]-.02,CABIN_AFT[type],CABIN_FLOOR,0x33373d);
+  bulkhead(liner,rings,CABIN_AFT[type],1,0x9a9387);bulkhead(liner,rings,P.wind[1]-.015,-1,0x262b33,P.eye[1]-.3);
+  if(twin)for(const s of[1,-1]){const inner=rings.map(r=>[r[0],r[1],r[2]-.06,r[3]-.06]);for(const z of[.06,-.4,-.86,-1.32,-1.78])porthole(liner,inner,z,s*1.13,.165,.24,true)}
+  const doorOf_=(z,side)=>z>P.door[0]&&z<P.door[1]&&doorSides.includes(side)?parts['door'+(side>0?'L':'R')].rel:body;
+  for(const s of doorSides)parts['door'+(s>0?'L':'R')].rel=new Model();
   /* windscreen and window frames */
   for(const s of[1,-1]){skinLine(body,rings,[[P.wind[1],0],[P.wind[1],s*WIND_A],[P.wind[0],s*WIND_A],[P.wind[0],0]],.022,0x2c3138);
-    skinLine(body,rings,[[P.side[1],s*WIN_TOP],[side0,s*WIN_TOP],[side0,s*SILL],[P.side[1],s*SILL],[P.side[1],s*WIN_TOP]],.016,0x2c3138);
+    for(const a of[WIN_TOP,SILL])splitLine(z=>doorOf_(z,s),rings,P.side[1],side0,s*a,P.door,.016,0x2c3138);
+    for(const z of[P.side[1],side0])skinLine(doorOf_(z,s),rings,[[z,s*WIN_TOP],[z,s*SILL]],.016,0x2c3138);
     /* panel joints on the cowling and tail cone */
     skinLine(nose,rings,[[P.wind[1]+.35,0],[P.wind[1]+.35,s*2.9]],.005,0x8b9097);skinLine(body,rings,[[P.side[0]-.55,0],[P.side[0]-.55,s*2.9]],.005,0x8b9097);
     skinLine(nose,rings,[[P.wind[1]+.05,s*1.6],[rings[0][0]-.3,s*1.6]],.005,0x8b9097)}
   skinLine(body,rings,[[P.wind[1],0],[P.wind[0],0]],.012,0x2c3138);
   /* windows and lines that cross a door travel with it */
-  const onSide=(z,side)=>z>P.door[0]&&z<P.door[1]&&doorSides.includes(side)?parts['door'+(side>0?'L':'R')].rel:body;
-  for(const s of doorSides)parts['door'+(s>0?'L':'R')].rel=new Model();
-  if(twin)for(const s of[1,-1])for(const z of[.68,.2,-.28,-.76,-1.24,-1.7])porthole(onSide(z,s),rings,z,s*1.13,.165,.24);
+  const bagLines=sp?new Model():null,onSide=(z,side)=>sp&&side<0&&z>-1.85&&z<-1.32?bagLines:doorOf_(z,side);
+  if(twin)for(const s of[1,-1])for(const z of[.8,.06,-.4,-.86,-1.32,-1.78])porthole(onSide(z,s),rings,z,s*1.13,.165,.24);
   if(SK.style!==3){const gold=SK.stripe===0xe9a23b||SK.stripe===0xf7d75a?0x22303f:0xd2a032,mid=twin?1.3:sp?1.34:1.27,
       rise=z=>{const k=clamp((-.6-z)/(twin?3.4:3),0,1);return SK.style===1?0:k*k*(twin?.42:.36)},
       drop=z=>clamp((z-(twin?2.6:1.9))/2.2,0,1)*.08,line=o=>z=>mid+o+rise(z)-drop(z),a=twin?-4.05:-3.7,b=twin?4.75:3.05,pick=(z,side)=>z>P.wind[1]?nose:onSide(z,side);
-    cheat(pick,rings,a,b,line(0),SK.style===2?.07:.14,SK.stripe);
-    cheat(pick,rings,a+.2,b+.1,line(SK.style===2?-.13:-.12),SK.style===2?.07:.035,SK.style===2?SK.stripe:gold);
-    cheat(pick,rings,a+.5,b-.25,line(.115),.028,gold)}
+    const cuts=[...P.door,-1.32,-1.85];
+    cheat(pick,rings,a,b,line(0),SK.style===2?.07:.14,SK.stripe,.011,cuts);
+    cheat(pick,rings,a+.2,b+.1,line(SK.style===2?-.13:-.12),SK.style===2?.07:.035,SK.style===2?SK.stripe:gold,.011,cuts);
+    cheat(pick,rings,a+.5,b-.25,line(.115),.028,gold,.011,cuts)}
   for(const s of doorSides){const d=parts['door'+(s>0?'L':'R')],o=d.at,x=d.rel.d;for(let i=0;i<x.length;i+=13){x[i]-=o[0];x[i+1]-=o[1];x[i+2]-=o[2]}d.m.d.push(...x);delete d.rel}
-  lettering(body,rings,'KY-'+(SK.reg||(twin?'HRN':sp?'SPW':'LRK')),twin?-2.15:-1.45,twin?1.9:1.72,twin?.24:.22,0x22303f);
+  if(bagLines){const b=parts.bagdoor,o=b.at,x=bagLines.d;for(let i=0;i<x.length;i+=13){x[i]-=o[0];x[i+1]-=o[1];x[i+2]-=o[2]}b.m.d.push(...x)}
+  lettering(body,rings,'KY-'+(SK.reg||(twin?'HRN':sp?'SPW':'LRK')),twin?-2.15:sp?-2.02:-1.45,twin?1.9:1.72,twin?.24:.22,0x22303f);
   /* aerials on the roof and tail, a beacon mount and step */
   const top=z=>{const r=ringAt(rings,z);return r[1]+r[3]};
   for(const[z,h]of[[-.75,.26],[-2.1,.18]]){const y=top(z);body.quad([0,y-.02,z+.1],[0,y+h,z-.14],[0,y+h,z-.24],[0,y-.02,z-.16],0xe8eaec,7)}
@@ -5543,8 +5597,8 @@ function aircraftModel(type,paintIx,hi){
   if(sp){
     /* low wing with a root extension and tapered outer panels */
     const half=s=>[[s*.5,.98,1.08,1.84,.23,.74],[s*1.15,1.03,.86,1.62,.21,.74],[s*2.5,1.13,.86,1.62,.19,.74],[s*4.55,1.29,.6,1.1,.12,.73]];
-    wingSkin(airframe,[[-.5,.98,1.08,1.84,.23],[0,.975,1.08,1.84,.23],[.5,.98,1.08,1.84,.23]],base);
-    for(const s of[-1,1]){const st=half(s),k=s>0?'L':'R';wingSkin(airframe,st,base);
+    wingSkin(furn,[[-.5,.98,1.08,1.84,.23],[0,.975,1.08,1.84,.23],[.5,.98,1.08,1.84,.23]],base);
+    for(const s of[-1,1]){const st=half(s),k=s>0?'L':'R';wingSkin(airframe,rootCut(furn,st,P.rings,base),base);
       wingSkin(airframe,tipped([[s*4.55,1.291,.6,1.1,.12],[s*4.66,1.299,.58,1.05,.11]],.22,.04),trim);
       parts['flap'+k]=control(st,s*.75,s*2.5,.74,base);parts['ail'+k]=control(st,s*2.6,s*4.45,.73,trim);
       airframe.tube([s*1.75,1.27,.35],[s*1.75,1.31,.35],.09,.08,12,0x8b9097,9);
@@ -5604,8 +5658,8 @@ function aircraftModel(type,paintIx,hi){
   }else{
     /* low wing, two engines, retracting tricycle gear */
     const half=s=>[[s*.55,1.12,1.1,1.95,.24,.72],[s*2.05,1.23,.98,1.72,.22,.72],[s*3.8,1.36,.82,1.42,.17,.72],[s*5.65,1.52,.62,1.08,.11,.72]];
-    wingSkin(airframe,[[-.55,1.12,1.1,1.95,.24],[0,1.11,1.1,1.95,.24],[.55,1.12,1.1,1.95,.24]],base);
-    for(const s of[-1,1]){const st=half(s),k=s>0?'L':'R';wingSkin(airframe,st,base);
+    wingSkin(furn,[[-.55,1.12,1.1,1.95,.24],[0,1.11,1.1,1.95,.24],[.55,1.12,1.1,1.95,.24]],base);
+    for(const s of[-1,1]){const st=half(s),k=s>0?'L':'R';wingSkin(airframe,rootCut(furn,st,P.rings,base),base);
       parts['flap'+k]=control(st,s*.75,s*2.95,.72,base);parts['ail'+k]=control(st,s*3.6,s*5.55,.72,trim);
       airframe.tube([s*3.2,1.48,.25],[s*3.2,1.525,.25],.09,.08,12,0x8b9097,9);
       /* nacelle: its own smooth body, reaching well ahead of the wing */
@@ -5657,14 +5711,14 @@ function aircraftModel(type,paintIx,hi){
   for(const s of[-1,1]){pilot.ball(px+s*.145,1.9,pz+.02,.055,0x22252b,8);pilot.tube([px+s*.2,1.6,pz+.02],[px+s*.14,1.42,pz+.44],.055,.045,8,0x2f6db0);pilot.tube([px+s*.1,1.14,pz],[px+s*.14,1.16,pz+.45],.08,.065,8,0x2b3242)}
   pilot.torus([px,1.94,pz+.02],2,.146,.016,14,5,0x22252b,0);
   /* what you see of the cabin from outside: seats and the top of the panel */
-  for(const x of[px,-px])for(const z of twin?[pz-.12,pz-1.15]:[pz-.12,pz-.95]){body.rbox(x,1.02,z,.42,.14,.44,.05,SK.seat);body.rbox(x,1.12,z-.22,.42,.66,.11,.05,SK.seat)}
-  body.rbox(0,1.46,P.dash,1.04,.22,.18,.06,0x23282f);body.rbox(0,.9,(P.door[0]+P.door[1])/2,1.0,.05,2.1,.02,0x40464f);
-  const out={body,glass,airframe,nose,lampsOn:Object.fromEntries(['nav','beacon','strobe','land'].map(k=>[k,lampSet(k,true)])),lampsOff:lampSet('all',false),pilot,parts};planeLow=false;return out;
+  for(const x of[px,-px])for(const z of twin?[pz-.12,pz-1.15]:[pz-.12,pz-.95]){furn.rbox(x,1.02,z,.42,.14,.44,.05,SK.seat);furn.rbox(x,1.12,z-.22,.42,.66,.11,.05,SK.seat)}
+  furn.rbox(0,1.46,P.dash,1.04,.22,.18,.06,0x23282f);furn.rbox(0,.9,(P.door[0]+P.door[1])/2,1.0,.05,2.1,.02,0x40464f);
+  const out={body,glass,airframe,nose,liner,furn,lampsOn:Object.fromEntries(['nav','beacon','strobe','land'].map(k=>[k,lampSet(k,true)])),lampsOff:lampSet('all',false),pilot,parts};planeLow=false;return out;
 }
 const planeMeshes=lazy((type,paint,far)=>{const a=aircraftModel(type,paint,!far),mk=m=>m.d.length?makeMesh(m.d):null,parts={};
   for(const[k,p]of Object.entries(a.parts))parts[k]={at:p.at,mesh:mk(p.m)};
   const lampsOn={};for(const[k,m]of Object.entries(a.lampsOn)){const q=lampsOn[k]=mk(m);q.powered=true;q.noShadow=true}
-  return{body:mk(a.body),glass:mk(a.glass),airframe:mk(a.airframe),nose:mk(a.nose),lampsOn,lampsOff:mk(a.lampsOff),pilot:mk(a.pilot),parts}});
+  return{body:mk(a.body),liner:a.liner&&mk(a.liner),furn:a.furn&&mk(a.furn),glass:mk(a.glass),airframe:mk(a.airframe),nose:mk(a.nose),lampsOn,lampsOff:mk(a.lampsOff),pilot:mk(a.pilot),parts}});
 /* ---------- placing the pieces: any attitude, and each part turning about its own hinge ---------- */
 const qAxis=(a,i)=>{const q=[Math.cos(a/2),0,0,0];q[i+1]=Math.sin(a/2);return q};
 /* matches the renderer's order: pitch first (+ is nose down), then roll, then heading */
@@ -5692,7 +5746,8 @@ function emitPlane(type,paint,x,y,z,h,o,d){
   const draw=(mesh,a,set=used,turn,frame=F)=>putAt(mesh,frame.at(a),turn?qMul(F.q,turn):F.q,set);
   draw(M_.airframe,[0,0,0]);
   if(o.damage&&d<90&&!o.inside)draw(scarMesh(type,o.damage>1),[0,0,0]);
-  if(!o.inside){draw(M_.body,[0,0,0]);draw(M_.nose,[0,0,0]);draw(M_.glass,[0,0,0],glassUsed);if(o.pilot){const[px,ey,pz]=PLANE[type].eye;draw(avatarMesh('body',11,d<60?1:0,2.18),[px,ey-1.98+.7,pz])}}
+  draw(M_.body,[0,0,0]);if(o.inside||d<30)draw(M_.liner,[0,0,0]);
+  if(!o.inside){draw(M_.furn,[0,0,0]);draw(M_.nose,[0,0,0]);draw(M_.glass,[0,0,0],glassUsed);if(o.pilot){const[px,ey,pz]=PLANE[type].eye;draw(avatarMesh('body',11,d<60?1:0,2.18),[px,ey-1.98+.7,pz])}}
   else draw(M_.nose,[0,0,0]);
   draw(M_.lampsOff,[0,0,0]);
   if(type==='falcon'&&d<600)falconExhaust(o,F);
@@ -5710,7 +5765,7 @@ function emitPlane(type,paint,x,y,z,h,o,d){
       draw(q.mesh,[q.at[0],q.at[1]+(1-gear)*.3,q.at[2]],used,turn,F0)}
     else if(k==='noseLeg')draw(q.mesh,q.at,used,qAxis(o.steer||0,1),F0);
     else if(k.startsWith('whl')){if(gear>.95&&d<110)draw(q.mesh,q.at,used,qMul(qAxis(k==='whlN'?o.steer||0:0,1),qAxis(o.wheel||0,0)),F0)}
-    else if(k.startsWith('door')||k.startsWith('pane')){if(o.inside&&!(o.door>.02))continue;const turn=o.door>.02?qAxis(-side*o.door*1.15,1):null;draw(q.mesh,q.at,k.startsWith('pane')?glassUsed:used,turn)}
+    else if(k.startsWith('door')||k.startsWith('pane')){if(o.inside&&k.startsWith('pane')&&!(o.door>.02))continue;const turn=o.door>.02?qAxis(-side*o.door*1.15,1):null;draw(q.mesh,q.at,k.startsWith('pane')?glassUsed:used,turn)}
     else if(k==='cargodoor')draw(q.mesh,q.at,used,o.bag>.02?qAxis(o.bag*1.75,2):null);
     else if(k==='bagdoor')draw(q.mesh,q.at,used,o.bag>.02?qAxis(o.bag*1.35,1):null);
     else if(k.startsWith('sb'))draw(q.mesh,q.at,used,o.sb>.02?qAxis(-side*o.sb*.95,1):null);
@@ -5727,21 +5782,14 @@ const engineHeat={t:0,p:0};
 const cockpitMeshes=lazy((type,paint)=>{
   const twin=type==='duo',sp=type==='sparrow',P=PLANE[type],rings=smoothRows(P.rings,3),[px,ey,pz]=P.eye,{trim,seat:LEATHER}=skinOf(paint);
   const m=new Model(),needle=new Model(),gauges=[],yoke=new Model(),thr=new Model(),flap=new Model(),pedal=new Model(),mk=x=>makeMesh(x.d);
-  const front=P.wind[1],back=P.side[0]+.15,dashZ=pz+.78,dashY=ey-.24,LINING=0xb9b2a2,TRIM=0x6e6a63,DARK=0x1d2127;
-  const part=smoothRows(P.rings,3).filter(r=>r[0]<front&&r[0]>back),span=[ringAt(rings,front),...part,ringAt(rings,back)];
-  /* side panels below the windows, a headliner above, and the frames between the panes */
-  skin(span,32,(z,a)=>{const b=Math.abs(a);if(b>SILL)return{to:m,col:b<1.75?TRIM:LINING,mat:0};if(b<WIN_TOP&&z<P.wind[0])return{to:m,col:0xd8d3c6,mat:0};return null},-.035);
-  for(const s of[1,-1]){skinLine(m,rings,[[front,s*WIND_A],[P.wind[0],s*WIND_A]],.0075,DARK,0,-.03);
-    skinLine(m,rings,[[front,s*WIND_A],[front,0]],.0075,DARK,0,-.03);
-    skinLine(m,rings,[[P.side[1],s*(WIN_TOP)],[back,s*(WIN_TOP)]],.0075,DARK,0,-.03);
-    skinLine(m,rings,[[back,s*SILL],[front,s*SILL]],.0075,DARK,0,-.035);
-    for(const z of[P.wind[0],P.door[0],back])skinLine(m,rings,[[z,s*(WIN_TOP)],[z,s*SILL]],.0075,DARK,0,-.035);
-    /* armrest and door handle */
-    const R=ringAt(rings,pz);m.rbox(s*(R[2]-.1),1.36,pz+.1,.09,.06,.5,.025,DARK);m.tube([s*(R[2]-.08),1.5,pz+.3],[s*(R[2]-.08),1.5,pz+.45],.018,.018,6,0xc9ced4,9)}
-  skinLine(m,rings,[[P.wind[0],-WIND_A],[P.wind[0],WIND_A]],.009,DARK,0,-.03);
+  const back=P.side[0]+.15,dashZ=pz+.78,dashY=ey-.24,LINING=0xb9b2a2,TRIM=0x6e6a63,DARK=0x1d2127;
+  /* walls, ceiling, floor, window surrounds and bulkheads come with the aircraft model (its liner) */
   /* floor, seats with stitched backs, and the bulkhead */
   m.rbox(0,.9,pz,1.06,.06,2.4,.02,0x33373d,0,13);
   for(const x of[px,-px]){m.rbox(x,1.02,pz-.12,.42,.14,.46,.06,LEATHER);m.rbox(x,1.12,pz-.36,.42,.66,.12,.06,LEATHER);for(const d of[-.09,.09])m.box(x+d,1.16,pz-.295,.012,.56,.008,0x6b7785)}
+  /* rear seats and the baggage shelf (the Sparrow's are with its own fittings below) */
+  if(!sp){const rz=pz-(twin?1.15:.95);for(const x of[px,-px]){m.rbox(x,1.02,rz,.44,.15,.44,.06,LEATHER);m.rbox(x,1.12,rz-.22,.44,.6,.12,.06,LEATHER);m.rbox(x,1.74,rz-.22,.24,.12,.09,.04,LEATHER)}
+    const bz=CABIN_AFT[type]+.2;m.rbox(0,1.26,bz,.7,.05,.36,.02,0x4a4f57,0,13);m.rbox(-.14,1.31,bz,.3,.2,.26,.06,0x7a4a2a);m.rbox(.18,1.31,bz-.02,.24,.14,.22,.05,0x2f4a63)}
   /* panel, glare shield and the dial bezels in front of the pilot */
   m.rbox(0,1.3,dashZ+.05,1.1,dashY-1.3,.12,.04,0x262b33);m.rbox(0,dashY-.015,dashZ,1.14,.055,.24,.025,0x14171b);
   for(let r=0;r<2;r++)for(let c=0;c<3;c++){const x=px+(1-c)*.135,y=dashY-.11-r*.135;m.tube([x,y,dashZ-.02],[x,y,dashZ-.005],.062,.062,18,0x0c0e11);m.torus([x,y,dashZ-.02],2,.064,.006,18,5,0x8b9097,9)}
@@ -5759,13 +5807,11 @@ const cockpitMeshes=lazy((type,paint)=>{
     for(const x of[px,-px]){m.rbox(x,1.82,pz-.37,.24,.16,.1,.05,LEATHER);m.tube([x-.19,1.16,pz-.16],[x+.19,1.16,pz-.16],.014,.014,5,DARK);m.rbox(x,1.15,pz-.16,.07,.035,.05,.01,0xc9ced4,9);m.tube([x+Math.sign(x)*.2,1.82,pz-.3],[x-Math.sign(x)*.1,1.18,pz-.2],.013,.013,5,DARK)}
     /* rear bench for two, and the baggage shelf behind it */
     for(const x of[px,-px]){m.rbox(x,1.02,pz-.98,.46,.15,.44,.06,LEATHER);m.rbox(x,1.12,pz-1.2,.46,.56,.12,.06,LEATHER);m.rbox(x,1.69,pz-1.2,.24,.12,.09,.04,LEATHER)}
-    m.rbox(0,1.3,back+.12,.94,.05,.42,.02,0x4a4f57,0,13);m.rbox(-.18,1.35,back+.12,.34,.2,.28,.06,0x7a4a2a);m.rbox(.2,1.35,back+.1,.26,.14,.22,.05,0x2f4a63);
+    m.rbox(0,1.3,back+.12,.8,.05,.42,.02,0x4a4f57,0,13);m.rbox(-.18,1.35,back+.12,.34,.2,.28,.06,0x7a4a2a);m.rbox(.2,1.35,back+.1,.26,.14,.22,.05,0x2f4a63);
     /* carpet runner, fuel selector on the left wall, glove box on the right */
     m.box(0,.962,pz+.1,.2,.008,1.5,0x6d2f35,0,13);
     {const R=ringAt(rings,pz+.55),x=R[2]-.09;m.rbox(x,1.2,pz+.55,.05,.16,.16,.02,DARK);m.tube([x-.035,1.28,pz+.55],[x-.035,1.34,pz+.6],.014,.014,6,0xc8342c,7)}
     m.rbox(-px,1.33,dashZ-.012,.3,.1,.02,.01,0x3a4048);m.ball(-px+.1,1.38,dashZ-.03,.014,0xc9ced4,8,1,1,9);
-    /* right-hand door panel: armrest, map pocket and latch */
-    {const R=ringAt(rings,pz+.1),x=-(R[2]-.075);m.rbox(x,1.12,pz+.2,.03,.22,.6,.015,0x8a8378);m.rbox(x-.0,1.6,pz+.35,.04,.035,.12,.012,0xc9ced4,9)}
     /* ceiling light and fresh air vents */
     m.rbox(0,2.34,pz-.45,.14,.025,.1,.01,0xfff6dc,10);for(const s of[-1,1])m.tube([s*.4,2.22,pz-.2],[s*.4,2.19,pz-.2],.04,.04,10,DARK);
     /* magnetic compass on the windscreen post */
@@ -5828,8 +5874,6 @@ function atlasHold(rings){
   const m=new Model(),F=1.3;
   m.rbox(0,F-.08,-1.1,1.34,.08,4.4,.02,0x6d737b,9);
   for(const x of[-.45,-.15,.15,.45]){m.box(x,F,-1.1,.05,.015,4.3,0xc9ced4,9);for(let z=-3.1;z<1;z+=.45)m.box(x,F+.015,z,.07,.008,.07,0x2a2e35)}
-  const liner=(z,a)=>{const b=Math.abs(a);return z<1.15&&z>-3.3&&b>WIN_TOP&&b<12*ASEG&&!(a>0&&z<ATLAS_CARGO.z1&&z>ATLAS_CARGO.z0&&b<12*ASEG)?{to:m,col:b>8*ASEG?0x8a9098:0xb4bac1,mat:0}:null};
-  skin(rings,32,liner,-.05);
   /* frames */
   for(const z of[.85,0,-.85,-2.65,-3.3])for(const s of[-1,1])skinLine(m,rings,[[z,s*ASEG],[z,s*11*ASEG]],.03,0x5b626b,9,-.07);
   for(const s of[-1,1])skinLine(m,rings,[[1,s*6*ASEG],[-3.2,s*6*ASEG]],.025,0x5b626b,9,-.07);
@@ -5861,8 +5905,8 @@ const atlasLoads=lazy(n=>makeMesh(atlasLoad(n).d));
 const loadStep=p=>{const n=cargoCount(p);return n?clamp(Math.ceil(n/specA(p).cargo*10),1,10):0};
 function atlasModel(paintIx,hi){
   planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,P=PLANE.atlas,n=32;
-  const rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,ATLAS_CARGO.z0,ATLAS_CARGO.z1]);
-  const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),parts={};
+  const rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,ATLAS_CARGO.z0,ATLAS_CARGO.z1,CABIN_AFT.atlas]);
+  const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),liner=new Model(),furn=new Model(),parts={};
   const part=(k,at,fn)=>{const m=new Model();fn(m);parts[k]={at,m}};
   const paint=(z,a)=>Math.cos(a)<-.8?0xc9ced4:base;
   const inDoor=(z,a)=>z>P.door[0]&&z<P.door[1]&&Math.abs(a)>CABIN_TOP&&Math.abs(a)<DOOR_LOW;
@@ -5873,6 +5917,8 @@ function atlasModel(paintIx,hi){
   /* pilot and copilot doors, hinged at the front edge */
   for(const s of[1,-1]){const R=ringAt(rings,P.door[1]-.05),o=[s*R[2],R[1],P.door[1]],dm=new Model(),dg=new Model();
     skin(rings,n,(z,a)=>{if(a*s<0||!inDoor(z,a))return null;return windowAt(z,a)?{to:dg,col:0x55799a,mat:6}:{to:dm,col:paint(z,a),mat:7}},.004);
+    cabinSkin(dm,rings,front,CABIN_AFT.atlas,(z,a)=>windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>SILL?0x6e747c:0xc9cdd3,(z,a)=>a*s>0&&inDoor(z,a));
+    {const R=ringAt(rings,P.door[0]+.5),x=s*(R[2]-.1);dm.rbox(x,1.75,P.door[0]+.5,.07,.08,.55,.02,0x1d2127);dm.tube([x,2.0,P.door[0]+.25],[x,2.0,P.door[0]+.45],.02,.02,6,0xc9ced4,9)}
     skinLine(dm,rings,[[P.door[1],s*CABIN_TOP],[P.door[0],s*CABIN_TOP],[P.door[0],s*DOOR_LOW],[P.door[1],s*DOOR_LOW],[P.door[1],s*CABIN_TOP]],.011,0x3a3f46);
     {const h=sect(ringAt(rings,P.door[0]+.2),s*1.55,.035);dm.tube(h,[h[0],h[1],h[2]+.18],.024,.024,6,0xc9ced4,9)}
     for(const m of[dm,dg])for(let i=0;i<m.d.length;i+=13){m.d[i]-=o[0];m.d[i+1]-=o[1];m.d[i+2]-=o[2]}
@@ -5880,22 +5926,28 @@ function atlasModel(paintIx,hi){
   /* the cargo door, hinged along its top edge */
   {const z=(ATLAS_CARGO.z0+ATLAS_CARGO.z1)/2,o=sect(ringAt(rings,z),3*ASEG),dm=new Model();o[2]=z;
     skin(rings,n,(zz,a)=>inCargo(zz,a)?{to:dm,col:paint(zz,a),mat:7}:null,.004);
+    cabinSkin(dm,rings,front,CABIN_AFT.atlas,()=>null,()=>0x8a9098,inCargo);
     skinLine(dm,rings,[[ATLAS_CARGO.z1,3*ASEG],[ATLAS_CARGO.z0,3*ASEG],[ATLAS_CARGO.z0,12*ASEG],[ATLAS_CARGO.z1,12*ASEG],[ATLAS_CARGO.z1,3*ASEG]],.012,0x3a3f46);
     skinLine(dm,rings,[[z,3*ASEG],[z,12*ASEG]],.006,0x8b9097);
     {const h=sect(ringAt(rings,z-.2),9*ASEG,.03);dm.tube(h,[h[0],h[1],h[2]+.4],.025,.025,6,0xc9ced4,9)}
     for(let i=0;i<dm.d.length;i+=13){dm.d[i]-=o[0];dm.d[i+1]-=o[1];dm.d[i+2]-=o[2]}parts.cargodoor={at:o,m:dm}}
+  cabinSkin(liner,rings,front,CABIN_AFT.atlas,(z,a)=>inDoor(z,a)||inCargo(z,a)?'door':windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>8*ASEG?0x8a9098:0xb4bac1);
+  cabinFloor(liner,rings,front-.02,CABIN_AFT.atlas,1.22,0x3a3f46);bulkhead(liner,rings,CABIN_AFT.atlas,1,0x8a9098);bulkhead(liner,rings,front-.015,-1,0x262b33,P.eye[1]-.3);
+  const doorOf_=(z,side)=>z>P.door[0]&&z<P.door[1]?(parts['door'+(side>0?'L':'R')].rel=parts['door'+(side>0?'L':'R')].rel||new Model()):body;
   /* frames, panel joints and rivet lines */
   for(const s of[1,-1]){skinLine(body,rings,[[P.wind[1],0],[P.wind[1],s*WIND_A],[P.wind[0],s*WIND_A],[P.wind[0],0]],.026,0x2c3138);
-    skinLine(body,rings,[[P.side[1],s*WIN_TOP],[P.side[0]+.07,s*WIN_TOP],[P.side[0]+.07,s*SILL],[P.side[1],s*SILL],[P.side[1],s*WIN_TOP]],.018,0x2c3138);
+    for(const a of[WIN_TOP,SILL])splitLine(z=>doorOf_(z,s),rings,P.side[1],P.side[0]+.07,s*a,P.door,.018,0x2c3138);
+    for(const z of[P.side[1],P.side[0]+.07])skinLine(doorOf_(z,s),rings,[[z,s*WIN_TOP],[z,s*SILL]],.018,0x2c3138);
     for(const z of[.5,-.5,-3.3,-4.4])skinLine(body,rings,[[z,0],[z,s*2.9]],.005,0x8b9097);
     skinLine(nose,rings,[[4.6,0],[4.6,s*2.9]],.006,0x8b9097);skinLine(nose,rings,[[3.6,0],[3.6,s*2.9]],.006,0x8b9097);skinLine(nose,rings,[[5.4,s*1.3],[3.3,s*1.3]],.005,0x8b9097);
     if(hi)for(const z of[.42,-.42,-3.22,-4.32])for(let a=.3;a<2.7;a+=.16){const p=sect(ringAt(rings,z),s*a,.006);body.ball(p[0],p[1],p[2],.009,0x8b9097,5,1,1,9)}}
   skinLine(body,rings,[[P.wind[1],0],[P.wind[0],0]],.016,0x2c3138);
   /* livery: a broad low band that sweeps up into the tail */
   if(SK.style!==3){const rise=z=>Math.pow(clamp((-2.6-z)/3.4,0,1),2)*.6,line=o=>z=>1.72+o+rise(z),pick=(z,side)=>z>front?nose:z>P.door[0]&&z<P.door[1]?parts['door'+(side>0?'L':'R')].rel=(parts['door'+(side>0?'L':'R')].rel||new Model()):side>0&&z>ATLAS_CARGO.z0&&z<ATLAS_CARGO.z1?parts.cargodoor.rel=(parts.cargodoor.rel||new Model()):body;
-    cheat(pick,rings,-5.9,5.45,line(0),SK.style===2?.09:.24,SK.stripe);
-    cheat(pick,rings,-5.6,5.3,line(.22),.05,SK.style===2?SK.stripe:0x22303f);
-    cheat(pick,rings,-5.4,5.3,line(-.2),.035,0xd2a032)}
+    const cuts=[...P.door,ATLAS_CARGO.z0,ATLAS_CARGO.z1];
+    cheat(pick,rings,-5.9,5.45,line(0),SK.style===2?.09:.24,SK.stripe,.011,cuts);
+    cheat(pick,rings,-5.6,5.3,line(.22),.05,SK.style===2?SK.stripe:0x22303f,.011,cuts);
+    cheat(pick,rings,-5.4,5.3,line(-.2),.035,0xd2a032,.011,cuts)}
   for(const p of Object.values(parts))if(p.rel){const o=p.at,x=p.rel.d;for(let i=0;i<x.length;i+=13){x[i]-=o[0];x[i+1]-=o[1];x[i+2]-=o[2]}p.m.d.push(...x);delete p.rel}
   lettering(body,rings,'KY-'+(SK.reg||'ATL'),-3.45,2.42,.34,0x22303f);
   const top=z=>{const r=ringAt(rings,z);return r[1]+r[3]};
@@ -5950,24 +6002,18 @@ function atlasModel(paintIx,hi){
   const pilot=new Model(),[px,ey,pz]=P.eye,dy=ey-1.98;
   pilot.rbox(px,1.12+dy,pz,.4,.56,.26,.11,0x2f6db0);pilot.ball(px,1.9+dy,pz+.02,.135,0xc68a62,14);pilot.ball(px,1.96+dy,pz-.01,.145,0x3a2a1e,12,.7);
   for(const s of[-1,1]){pilot.ball(px+s*.145,1.9+dy,pz+.02,.055,0x22252b,8);pilot.tube([px+s*.2,1.6+dy,pz+.02],[px+s*.14,1.42+dy,pz+.44],.055,.045,8,0x2f6db0)}
-  for(const x of[px,-px]){body.rbox(x,1.55,pz-.14,.46,.14,.48,.05,0x23282f);body.rbox(x,1.66,pz-.4,.46,.72,.12,.05,0x23282f)}
-  body.rbox(0,2.0,P.dash,1.3,.3,.2,.06,0x23282f);body.rbox(0,1.24,2.0,1.3,.06,1.8,.02,0x40464f);
-  if(hi){const inner=atlasHold(rings).d;for(let i=0;i<inner.length;i++)body.d.push(inner[i])}
-  const out={body,glass,airframe,nose,lampsOn:Object.fromEntries(['nav','beacon','strobe','land'].map(k=>[k,lampSet(k,true)])),lampsOff:lampSet('all',false),pilot,parts};planeLow=false;return out;
+  for(const x of[px,-px]){furn.rbox(x,1.55,pz-.14,.46,.14,.48,.05,0x23282f);furn.rbox(x,1.66,pz-.4,.46,.72,.12,.05,0x23282f)}
+  furn.rbox(0,2.0,P.dash,1.3,.3,.2,.06,0x23282f);furn.rbox(0,1.24,2.0,1.3,.06,1.8,.02,0x40464f);
+  if(hi){const inner=atlasHold(rings).d;for(let i=0;i<inner.length;i++)liner.d.push(inner[i])}
+  const out={body,glass,airframe,nose,liner,furn,lampsOn:Object.fromEntries(['nav','beacon','strobe','land'].map(k=>[k,lampSet(k,true)])),lampsOff:lampSet('all',false),pilot,parts};planeLow=false;return out;
 }
 /* ---------- the flight deck: its own cockpit, with three levers, an overhead panel and glass displays ---------- */
 const atlasCockpitMeshes=lazy(paint=>{
   const P=PLANE.atlas,rings=withCuts(smoothRows(P.rings,3),[...P.wind,...P.side,...P.door]),[px,ey,pz]=P.eye,{seat:LEATHER}=skinOf(paint);
   const m=new Model(),yoke=new Model(),lever=c=>{const q=new Model();q.tube([0,0,0],[0,.17,-.02],.01,.01,6,0xc9ced4,9);q.rbox(0,.155,-.022,.045,.055,.045,.015,c);return q},pedal=new Model(),flap=new Model(),mk=x=>makeMesh(x.d);
   const front=P.wind[1],back=P.door[0],dashZ=pz+.78,dashY=ey-.24,DARK=0x1d2127,PANEL=0x3a414b,TRIM=0x6e747c,LINING=0xaeb4bc;
-  const span=withCuts([ringAt(rings,front),...rings.filter(r=>r[0]<front&&r[0]>back),ringAt(rings,back)],[...P.wind,P.side[0]+.07]);
-  skin(span,32,(z,a)=>{const b=Math.abs(a);if(b>SILL)return b<DOOR_LOW+ASEG?{to:m,col:b<9*ASEG?TRIM:LINING,mat:0}:null;if(b<WIN_TOP&&z<P.wind[0])return{to:m,col:0xc9cdd3,mat:0};return null},-.045);
-  for(const s of[1,-1]){skinLine(m,rings,[[front,s*WIND_A],[P.wind[0],s*WIND_A],[P.wind[0],0]],.01,DARK,0,-.035);skinLine(m,rings,[[front,s*WIND_A],[front,0]],.01,DARK,0,-.035);
-    skinLine(m,rings,[[P.side[1],s*WIN_TOP],[back,s*WIN_TOP]],.01,DARK,0,-.035);skinLine(m,rings,[[back,s*SILL],[front,s*SILL]],.012,DARK,0,-.045);
-    for(const z of[P.wind[0],back])skinLine(m,rings,[[z,s*WIN_TOP],[z,s*SILL]],.012,DARK,0,-.045);
-    const R=ringAt(rings,pz);m.rbox(s*(R[2]-.12),1.9,pz+.15,.11,.06,.6,.025,DARK);m.tube([s*(R[2]-.09),2.04,pz+.3],[s*(R[2]-.09),2.04,pz+.46],.02,.02,6,0xc9ced4,9);
-    /* side panel with a map pocket and a cup holder */
-    m.rbox(s*(R[2]-.08),1.5,pz+.3,.05,.3,.6,.02,PANEL);m.torus([s*(R[2]-.16),1.94,pz+.6],1,.04,.008,12,5,0xc9ced4,9)}
+  for(const s of[1,-1]){
+    const R=ringAt(rings,pz);m.torus([s*(R[2]-.16),1.94,pz+.6],1,.04,.008,12,5,0xc9ced4,9)}
   m.rbox(0,1.24,pz+.1,1.5,.06,1.7,.02,0x33373d,0,13);
   /* two seats with headrests and four point belts */
   for(const x of[px,-px]){m.rbox(x,1.3,pz-.1,.12,.26,.3,.02,DARK);m.rbox(x,1.55,pz-.14,.46,.15,.48,.07,LEATHER);m.rbox(x,1.68,pz-.42,.46,.74,.13,.07,LEATHER);m.rbox(x,2.45,pz-.43,.24,.16,.1,.05,LEATHER);
@@ -5992,12 +6038,12 @@ const atlasCockpitMeshes=lazy(paint=>{
   for(const s of[-1,1]){yoke.tube([s*.04,0,0],[s*.15,.02,0],.025,.025,8,DARK);yoke.tube([s*.15,0,0],[s*.165,.13,-.005],.028,.026,8,DARK);yoke.ball(s*.165,.14,-.005,.03,DARK,8);yoke.ball(s*.15,.15,-.02,.01,0xc8342c,6)}
   pedal.rbox(0,0,0,.1,.15,.03,.01,0x55585e,9);pedal.tube([0,.02,0],[0,-.1,.13],.014,.014,6,0x55585e,9);
   flap.tube([0,0,0],[0,.13,-.03],.01,.01,6,0xc9ced4,9);flap.rbox(0,.125,-.03,.075,.025,.035,.01,0xf4f4f0);
-  return{px,pz,dashY,dashZ,body:mk(m),yoke:mk(yoke),pedal:mk(pedal),flap:mk(flap),power:mk(lever(0x17181b)),prop:mk(lever(0x1f5fa8)),cond:mk(lever(0xc8342c)),hold:makeMesh(atlasHold(rings).d)};
+  return{px,pz,dashY,dashZ,body:mk(m),yoke:mk(yoke),pedal:mk(pedal),flap:mk(flap),power:mk(lever(0x17181b)),prop:mk(lever(0x1f5fa8)),cond:mk(lever(0xc8342c))};
 });
 function atlasCockpit(paint,x,y,z,h,o){
   const C=atlasCockpitMeshes(paint),F=planeFrame(x,y,z,h,o.pitch||0,o.roll||0,o.squat||0);
   const draw=(mesh,a,turn)=>putAt(mesh,F.at(a),turn?qMul(F.q,turn):F.q,used);
-  draw(C.body,[0,0,0]);draw(C.hold,[0,0,0]);if(o.load)draw(atlasLoads(o.load),[0,0,0]);
+  draw(C.body,[0,0,0]);if(o.load)draw(atlasLoads(o.load),[0,0,0]);
   {const l=C.px+.25,r=l-.68,t=C.dashY-.03,b=t-.367,dz=C.dashZ-.022;dashQuad=[F.at([l,t,dz]),F.at([r,t,dz]),F.at([r,b,dz]),F.at([l,b,dz])]}
   for(const s of[1,-1]){draw(C.yoke,[s*C.px,C.dashY-.33,C.dashZ-.32-(o.elev||0)*.09],qAxis((o.ail||0)*1.1,2));
     for(const t of[1,-1])draw(C.pedal,[s*C.px+t*.12,1.46,C.dashZ-.04+t*(o.rud||0)*.07])}
@@ -7393,7 +7439,7 @@ const flyUI=el('div',undefined,$('play').firstElementChild,'fly hide');
 flyUI.innerHTML=`<div class="abs" id="fHud"></div><div class="abs chip hide" id="fLand"></div><div class="abs hide" id="fWarn" role="status"></div><div class="abs hide" id="fTut"></div>
 <div class="abs hide" id="fMark"><i>➤</i><span></span></div>
 <div class="abs" id="fStick" role="slider" aria-label="Flight stick"><div></div></div>
-<div class="abs" id="fThr" role="slider" aria-label="Throttle"><b></b><i></i><span>THR</span></div>
+<div class="abs" id="fThr" role="slider" aria-label="Throttle"><b></b><em>AB</em><i></i><span>THR</span></div>
 <div class="abs" id="fTop"><button id="fEng">🔑<small>Start</small></button><button id="fCam">🎥<small>View</small></button><button id="fMore">🎛️<small>Panel</small></button><button id="fMenu">🧭<small>Menu</small></button><button id="fExit">🚪<small>Exit</small></button></div>
 <button class="abs hide" id="fAB" aria-pressed="false">🔥<small>Afterburner</small></button><div class="abs hide" id="fABx" role="status">AFTERBURNER ACTIVE</div>
 <div class="abs" id="fBot"><button id="fSB" class="hide">💨<small>Airbrake</small></button><button id="fGear">🛞<small>Gear</small></button><button id="fFlap">🪶<small>Flaps 0</small></button><button id="fBrake">🛑<small>Brake</small></button></div>
@@ -7409,7 +7455,13 @@ const fq=s=>flyUI.querySelector(s);
   for(const t of['pointerup','pointercancel','lostpointercapture'])st.addEventListener(t,e=>{if(e.pointerId===id)up()});
   releasers.push(up);
   const th=fq('#fThr');let tid=null;
-  const slide=e=>{const r=th.getBoundingClientRect();fc.thr=clamp((r.bottom-14-e.clientY)/(r.height-28),0,1)};
+  /* on the jet the top of the slider is a separate notch: past full power is the afterburner */
+  let inNotch=false;
+  const slide=e=>{const r=th.getBoundingClientRect(),raw=clamp((r.bottom-14-e.clientY)/(r.height-28),0,1);
+    if(!isFighter(flying)){fc.thr=raw;return}
+    fc.thr=clamp(raw/THR_MIL,0,1);
+    if(raw>THR_MIL+.08){if(!inNotch){inNotch=true;if(!fc.ab){abToggle();if(fc.ab&&navigator.vibrate&&settings.haptics)navigator.vibrate(30)}}}
+    else if(raw<THR_MIL+.03){inNotch=false;fc.ab=false}};
   th.addEventListener('pointerdown',e=>{e.preventDefault();tid=e.pointerId;try{th.setPointerCapture(tid)}catch(x){}slide(e)});
   th.addEventListener('pointermove',e=>{if(e.pointerId===tid)slide(e)});
   for(const t of['pointerup','pointercancel','lostpointercapture'])th.addEventListener(t,e=>{if(e.pointerId===tid)tid=null});
@@ -7468,7 +7520,7 @@ function flyHud(){
     +(p.cond<100?cell('COND',Math.round(p.cond)+'%',p.cond<AV.dmg.minor):'')
     +(p.up.avio&&!planeAt(p)&&dist<1500?glideHint(p,dest):'');
   if(html!==hudSig)fq('#fHud').innerHTML=hudSig=html;
-  fq('#fThr i').style.bottom=(fc.thr*(fq('#fThr').offsetHeight-28)+4)+'px';fq('#fThr b').style.height=fc.thr*100+'%';
+  {const el_=fq('#fThr'),ft=flying&&isFighter(flying),at=ft?(fc.ab?1:fc.thr*THR_MIL):fc.thr;el_.classList.toggle('ft',!!ft);el_.classList.toggle('ab',!!(ft&&fc.ab));fq('#fThr i').style.bottom=(at*(el_.offsetHeight-28)+4)+'px';fq('#fThr b').style.height=at*100+'%'}
   /* a marker on the destination, pinned to the screen edge when it is out of sight */
   const mk=fq('#fMark'),cam=cam_;if(!cam)return;
   const s=screenOf(cam,dest.x,6,dest.z),show=dist>260;mk.classList.toggle('hide',!show);if(!show)return;
@@ -7632,13 +7684,13 @@ PLANE.falcon={rings:[[5.2,1.62,.5,.5],[4.9,1.62,.57,.57],[4,1.62,.66,.68],[2.7,1
 const FAL_SILVER=[0xc4cad0,0xb9c0c8,0xcfd4d9,0xbfc3c6];
 function falconWing(s){return[[s*.5,1.4,1.55,3.0,.21,.72],[s*2.3,1.32,.05,2.05,.14,.72],[s*3.6,1.25,-1.05,1.55,.1,.72],[s*4.75,1.19,-2.02,1.08,.07,.72]]}
 function falconModel(paintIx,hi){
-  planeLow=!hi;const P=PLANE.falcon,n=hi?36:16,rings=withCuts(smoothRows(P.rings,hi?3:1),[.7,2.55,-2.4,-3.7]);
-  const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),parts={},DARK=0x23262b,STEEL=0x6e747c,RED=0xc0322b,TAU=6.283185;
+  planeLow=!hi;const P=PLANE.falcon,n=hi?36:16,rings=withCuts(smoothRows(P.rings,hi?3:1),[.15,.75,1.0,2.45,2.5,3.05,-2.55,-3.55]);
+  const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),liner=new Model(),furn=new Model(),parts={},DARK=0x23262b,STEEL=0x6e747c,RED=0xc0322b,TAU=6.283185;
   const part=(k,at,fn)=>{const m=new Model();fn(m);parts[k]={at,m}};
   /* polished skin, panel by panel, so the metal is not one flat grey */
   const metal=(z,a)=>FAL_SILVER[Math.abs(Math.floor(z*1.25)*3+Math.floor((a+3.2)*1.6)*5)%4];
-  const opening=(z,a)=>z>.75&&z<2.5&&Math.abs(a)<.72;
-  skin(rings,n,(z,a)=>opening(z,a)?null:{to:z>2.55?nose:body,col:z>4.85?RED:metal(z,a),mat:9});
+  const opening=(z,a)=>z>.75&&z<2.5&&Math.abs(a)<.72,brake=(z,a)=>z>-3.55&&z<-2.55&&Math.abs(a)>1.22&&Math.abs(a)<1.92;
+  skin(rings,n,(z,a)=>opening(z,a)||brake(z,a)?null:{to:z>2.5?nose:body,col:z>4.85?RED:metal(z,a),mat:9});
   /* panel lines */
   for(const z of[4.85,3.6,.55,-.9,-2.35,-3.75,-4.7])for(const s of[1,-1])skinLine(z>2.55?nose:body,rings,[[z,s*(z>.55&&z<2.6?.75:0)],[z,s*3.05]],.006,0x7d848c,9);
   for(const s of[1,-1])for(const a of[1.15,2.15]){skinLine(body,rings,[[.55,s*a],[-4.7,s*a]],.005,0x868d95,9);skinLine(nose,rings,[[4.85,s*a],[2.7,s*a]],.005,0x868d95,9)}
@@ -7668,18 +7720,30 @@ function falconModel(paintIx,hi){
     parts.elev={at,m:em};airframe.ball(0,3.12,-4.75,.11,0xbfc5cc,12,1,3.4,9)}
   lettering(body,rings,'FX17',-2.55,1.62,.3,0x1f2a38);
   if(hi){/* a small falcon flash behind the intake */for(const s of[-1,1])for(let k=0;k<3;k++){const R=ringAt(rings,3.3-k*.2);body.box(s*(R[2]+.005),1.74-k*.07,3.3-k*.22,.008,.04,.42,k?RED:0x1f2a38,7)}}
-  /* airbrakes on the rear fuselage, hinged at the front */
-  for(const s of[-1,1]){const R=ringAt(rings,-3.0),x=s*(R[2]+.012),k=s>0?'L':'R';
-    part('sb'+k,[x,1.5,-2.55],m=>{m.rbox(0,-.22,-.55,.035,.46,1.05,.015,0xb0b7bf,9);for(let i=0;i<3;i++)m.box(s*.02,-.1,-.3-i*.25,.006,.18,.08,DARK)});
-    body.box(x-s*.04,1.28,-3.1,.02,.46,1.08,0x3a3f45)}
-  /* canopy: framed bubble with a flat windscreen */
-  const can=smoothRows([[3.05,2.1,.2,.2],[2.55,2.3,.4,.5],[1.9,2.38,.48,.64],[1.25,2.36,.46,.6],[.65,2.24,.35,.44],[.15,2.14,.12,.2]],hi?3:1);
-  skin(can,hi?24:12,(z,a)=>Math.abs(a)>1.75?null:{to:glass,col:0x6f93ab,mat:6});
-  for(const s of[1,-1]){skinLine(body,can,[[3.0,s*1.6],[.2,s*1.6]],.03,0x3b424b,9,.006);skinLine(body,can,[[3.0,s*.55],[2.45,s*.55]],.018,0x3b424b,9,.006)}
-  for(const z of[2.45,1.0])skinLine(body,can,[[z,-1.6],[z,1.6]],.026,0x3b424b,9,.006);
-  /* what shows of the cockpit from outside: the tub, the headrest and the top of the panel */
-  body.box(0,1.95,1.62,.84,.03,1.7,0x2b3038);for(const s of[-1,1])body.box(s*.44,1.96,1.62,.03,.42,1.72,0x3a4048);
-  body.rbox(0,1.98,.86,.4,.62,.12,.05,0x39424c);body.rbox(0,2.54,.84,.22,.18,.1,.05,0x23262b);body.rbox(0,2.2,2.36,.66,.14,.14,.05,0x14171b);
+  /* airbrakes: cut from the fuselage skin itself, so closed they are flush and follow its curve. Behind each is a dark well */
+  for(const s of[-1,1]){const k=s>0?'L':'R',R=ringAt(rings,-2.56),o=[s*R[2],R[1],-2.55],dm=new Model(),side=(z,a)=>a*s>0&&brake(z,a);
+    skin(rings,n,(z,a)=>side(z,a)?{to:dm,col:metal(z,a),mat:9}:null,.002);
+    skin(rings,n,(z,a)=>side(z,a)?{to:dm,col:DARK,mat:0}:null,-.02);
+    skin(rings,n,(z,a)=>side(z,a)?{to:body,col:0x3a3f45,mat:0}:null,-.07);
+    for(const e of[1.2217,1.9199])skinLine(dm,rings,[[-2.55,s*e],[-3.55,s*e]],.007,0x6e747c,9,.006);
+    for(const z of[-2.56,-3.54])skinLine(dm,rings,[[z,s*1.2217],[z,s*1.9199]],.007,0x6e747c,9,.006);
+    for(let i=0;i<dm.d.length;i+=13){dm.d[i]-=o[0];dm.d[i+1]-=o[1];dm.d[i+2]-=o[2]}parts['sb'+k]={at:o,m:dm}}
+  /* canopy: its lower edge is taken from the fuselage itself, so it closes flush all the way round */
+  {const HUMP=[[3.05,0],[2.55,.27],[1.9,.55],[1.25,.53],[.65,.34],[.15,0]],hump=z=>{for(let i=0;i<HUMP.length-1;i++){const[a,x]=HUMP[i],[b,y]=HUMP[i+1];if(z<=a&&z>=b)return x+(y-x)*(a-z)/(a-b)}return 0},
+      edge=z=>.72*(z>2.5?Math.sqrt(Math.max(0,1-Math.pow((z-2.5)/.55,2))):z<.75?Math.sqrt(Math.max(0,1-Math.pow((.75-z)/.6,2))):1),
+      pt=(z,t,off=.006)=>{const p=sect(ringAt(rings,z),t*edge(z),off);p[1]+=hump(z)*(1-Math.pow(Math.abs(t),2.4));return p},
+      zs=[3.05,2.9,2.7,2.5,2.45,2.2,1.9,1.55,1.25,1.0,.75,.55,.35,.15],T=hi?14:8;
+    for(let i=0;i<zs.length-1;i++)for(let j=0;j<T;j++){const a=j/T*2-1,b=(j+1)/T*2-1;glass.quad(pt(zs[i],a),pt(zs[i+1],a),pt(zs[i+1],b),pt(zs[i],b),0x6f93ab,6)}
+    for(let i=0;i<zs.length-1;i++)for(const t of[-1,1])body.tube(pt(zs[i],t,.012),pt(zs[i+1],t,.012),.028,.028,6,0x3b424b,9);
+    for(const z of[2.45,1.0])for(let j=0;j<T;j++)body.tube(pt(z,j/T*2-1,.012),pt(z,(j+1)/T*2-1,.012),.022,.022,6,0x3b424b,9)}
+  /* the cockpit tub closed up to the fuselage: sills along both sides and a bulkhead at each end */
+  {const ey=P.eye[1],zs=rings.map(r=>r[0]).filter(z=>z<=2.5&&z>=.75);
+    for(let i=0;i<zs.length-1;i++)for(const s of[-1,1]){const a=sect(ringAt(rings,zs[i]),s*.72,-.004),b=sect(ringAt(rings,zs[i+1]),s*.72,-.004),up=[0,1,0];
+      liner.quadN([s*.45,ey-.47,zs[i]],a,b,[s*.45,ey-.47,zs[i+1]],up,up,up,up,0x2a3037,0);liner.tube(a,b,.024,.024,6,0x1a1e24,0);
+      liner.quadN([s*.45,1.28,zs[i]],[s*.45,ey-.47,zs[i]],[s*.45,ey-.47,zs[i+1]],[s*.45,1.28,zs[i+1]],[-s,0,0],[-s,0,0],[-s,0,0],[-s,0,0],0x6d7f74,0)}
+    bulkhead(liner,rings,.752,1,0x6d7f74);bulkhead(liner,rings,2.498,-1,0x23282f)}
+  /* what shows of the cockpit from outside: the floor, the headrest and the top of the panel */
+  furn.rbox(0,1.98,.95,.4,.62,.12,.05,0x39424c);furn.rbox(0,2.54,.93,.22,.18,.1,.05,0x23262b);furn.rbox(0,2.2,2.3,.66,.14,.14,.05,0x14171b);
   /* landing gear: oleo struts, braced, with doors that fold away with them */
   for(const s of[-1,1]){const k=s>0?'L':'R',x=s*1.55,z=-.35;
     part('gear'+k,[x,1.3,z],m=>{m.tube([0,0,0],[0,-.62,0],.085,.085,10,0x8b9097,9);m.tube([0,-.56,0],[0,-.99,0],.055,.055,10,0xe3e7ea,9);
@@ -7700,7 +7764,7 @@ function falconModel(paintIx,hi){
   const pilot=new Model(),pz=P.eye[2];
   pilot.rbox(0,1.95,pz-.08,.42,.42,.28,.11,0x4a5a3a);pilot.ball(0,2.6,pz-.05,.14,0xc68a62,14);pilot.ball(0,2.68,pz-.08,.175,0xe8e4da,16,.85);
   pilot.box(0,2.6,pz+.08,.2,.07,.03,0x1d2733,7);pilot.ball(0,2.52,pz+.1,.06,0x2a2f36,10);
-  const out={body,glass,airframe,nose,lampsOn:Object.fromEntries(['nav','beacon','strobe','land'].map(k=>[k,lampSet(k,true)])),lampsOff:lampSet('all',false),pilot,parts};planeLow=false;return out;
+  const out={body,glass,airframe,nose,liner,furn,lampsOn:Object.fromEntries(['nav','beacon','strobe','land'].map(k=>[k,lampSet(k,true)])),lampsOff:lampSet('all',false),pilot,parts};planeLow=false;return out;
 }
 
 /* ---------- afterburner flame: a bright core, a violet sheath and shock diamonds ---------- */
@@ -7720,6 +7784,7 @@ function falconLights(pts){
 }
 
 /* ---------- afterburner and airbrakes ---------- */
+const THR_MIL=.8; /* where full normal power sits on the jet's throttle slider */
 const isFighter=p=>!!p&&!!specA(p).fighter;
 function abBlock(p){return!fc.on?'Start the engine first':p.fuel<=0?'No fuel':fc.rpm<.3?'Wait for the engine to spool up':p.cond<AV.dmg.grounded?'The engine is too damaged':''}
 function abToggle(){
@@ -7743,7 +7808,7 @@ const falCockpit=lazy(()=>{
     m=new Model(),stick=new Model(),thr=new Model(),pedal=new Model(),mk=x=>makeMesh(x.d);
   /* tub: floor, walls, rear bulkhead */
   m.box(0,1.28,pz+.1,.9,.04,1.9,0x3b4148,0,13);for(const s of[-1,1]){m.box(s*.45,1.3,pz+.1,.04,ey-1.77,1.9,GREEN);m.box(s*.43,ey-.47,pz+.1,.06,.05,1.9,DARK)}
-  m.box(0,1.3,pz-.55,.9,ey-1.7,.05,GREEN);
+  
   /* seat with cushions, headrest, shoulder and lap harness */
   m.rbox(0,1.52,pz-.14,.44,.12,.46,.05,GREY,9);m.rbox(0,1.62,pz-.14,.4,.07,.42,.03,LEATHER);m.rbox(0,1.55,pz-.42,.46,.86,.1,.04,GREY,9);m.rbox(0,1.68,pz-.355,.36,.62,.06,.03,LEATHER);m.rbox(0,2.47,pz-.4,.24,.16,.12,.05,LEATHER);
   for(const s of[-1,1]){m.tube([s*.12,2.3,pz-.32],[s*.07,1.75,pz-.16],.018,.018,5,0x6b7045);m.tube([s*.2,1.7,pz-.12],[s*.03,1.72,pz+.02],.018,.018,5,0x6b7045);m.tube([s*.25,1.62,pz-.3],[s*.3,1.3,pz-.3],.02,.02,6,0x8b9097,9)}
@@ -7761,10 +7826,6 @@ const falCockpit=lazy(()=>{
   m.rbox(0,dashY-.47,dashZ+.06,.86,.5,.12,.04,0x23282f);m.rbox(0,dashY+.015,dashZ,.8,.055,.26,.025,0x101216);
   for(const s of[-1,1]){m.rbox(s*.4,dashY-.4,dashZ-.01,.07,.36,.03,.01,0x2c323a);for(let i=0;i<4;i++)m.ball(s*.4,dashY-.34+i*.085,dashZ-.03,.016,i?0x0e1013:RED,8,1,1,i?0:7)}
   m.rbox(0,dashY+.05,dashZ-.04,.14,.07,.08,.02,0x14171b);m.torus([0,dashY+.14,dashZ-.04],2,.045,.008,16,5,0x8b9097,9);m.box(0,dashY+.14,dashZ-.04,.004,.004,.004,0xff5a4a,10); /* gunsight-style sight ring: a plain reference mark */
-  /* canopy frame around the view */
-  const arch=(z,w,h,base,r)=>{let q=null;for(let i=0;i<=14;i++){const a=-1.5708+i/14*3.14159,p=[Math.sin(a)*w,base+Math.cos(a)*h,z];if(q)m.tube(q,p,r,r,6,0x2c333b,9);q=p}};
-  arch(dashZ+.18,.45,.5,ey-.2,.022);arch(pz-.45,.5,.52,ey-.3,.035);
-  for(const s of[-1,1]){m.tube([s*.45,ey-.22,dashZ+.18],[s*.48,ey-.3,pz-.45],.03,.03,8,0x2c333b,9);m.ball(s*.47,ey-.26,pz+.2,.025,0xf2c230,8)}
   /* instrument lamps */
   m.ball(.28,dashY-.01,dashZ-.09,.016,0xff9a50,8,1,1,10);m.ball(-.28,dashY-.01,dashZ-.09,.016,0xff9a50,8,1,1,10);
   stick.tube([0,0,0],[0,.36,-.02],.02,.018,8,0x8b9097,9);stick.rbox(0,.34,-.02,.055,.13,.06,.02,DARK);stick.ball(0,.475,-.02,.018,RED,8);stick.ball(0,0,0,.05,DARK,10,1,.6);
@@ -9431,6 +9492,7 @@ const hotApi=window.claude&&window.claude.hot;
 if(hotApi&&hotApi.snapshot)hotApi.snapshot(()=>session&&!title?{resume:encode(makeRecord())}:{});
 if(hotApi&&hotApi.ready)hotApi.ready(boot);else boot(hotApi&&hotApi.data);
 
+let thrPrev=0,thrLock=false;
 /* ===================== input manager: touch, keyboard, mouse and trackpad drive the same controls ===================== */
 /* keys and mouse feed the very same values the touch controls do (input.*, fc.*) or press the on-screen buttons,
    so there is one set of physics and rules whatever you play with */
@@ -9621,7 +9683,12 @@ function keyFrame(now){
   if(locked&&!playing())freeLock();
   if(!kbm){hintSig='';return}
   if(!paused&&!title&&!modalOpen()){
-    if(mode==='fly'&&!wmap){const d=held('fly','thrUp')-held('fly','thrDn');if(d)fc.thr=clamp(fc.thr+d*dt*.6,0,1)}
+    if(mode==='fly'&&!wmap){const d=held('fly','thrUp')-held('fly','thrDn'),ft=flying&&isFighter(flying);
+      /* the jet's notch: at full power, press throttle up again for the afterburner; throttle down leaves it first */
+      if(ft&&d>0&&thrPrev<=0&&fc.thr>=1&&!fc.ab){abToggle();thrLock=fc.ab}
+      else if(ft&&d<0&&fc.ab&&thrPrev>=0){fc.ab=false;thrLock=true}
+      if(!d)thrLock=false;thrPrev=d;
+      if(d&&!thrLock)fc.thr=clamp(fc.thr+d*dt*.6,0,1)}
     else if(topView()||mode==='home'){const k=topView()?'build':'house',mx=axis(k,'panL','panR'),mz=axis(k,'panU','panD'),s=Math.sin(view.yaw),c=Math.cos(view.yaw),v=view.dist*.8*dt;
       if(mx||mz){view.x-=(c*mx+s*mz)*v;view.z-=(-s*mx+c*mz)*v;clampView()}
       if(topView()){view.yaw+=(held('build','turnL')-held('build','turnR'))*dt*1.6;const z=held('build','zoomOut')-held('build','zoomIn');if(z)zoomView(Math.exp(z*dt*1.6))}}
@@ -9697,7 +9764,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='22d18d75ab',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='ce42eb7945',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
