@@ -2189,7 +2189,7 @@ function walk(dt){
   const sp=Math.hypot(me.vx,me.vz);me.speed=sp;
   if(sp>.05){
     hooks.setProbe(Math.round((me.base||0)/3));
-    const free=(x,z)=>hooks.stepTo(x,z)!==null&&!footSolid(x,z,.3)&&!(hitsVehicle(x,z,.36)&&!hitsVehicle(me.x,me.z,.36))&&!(hitsPerson(x,z,.55)&&!hitsPerson(me.x,me.z,.55));
+    const free=(x,z)=>hooks.stepTo(x,z)!==null&&!footSolid(x,z,.3)&&!(hitsPlane(x,z,.3)&&!hitsPlane(me.x,me.z,.3))&&!(hitsVehicle(x,z,.36)&&!hitsVehicle(me.x,me.z,.36))&&!(hitsPerson(x,z,.55)&&!hitsPerson(me.x,me.z,.55));
     const px=me.x,pz=me.z;
     if(free(me.x+me.vx*dt,me.z))me.x+=me.vx*dt;else me.vx=0;if(free(me.x,me.z+me.vz*dt))me.z+=me.vz*dt;else me.vz=0;
     hooks.assist(me.vx,me.vz,dt,free);
@@ -4708,14 +4708,16 @@ function planeSoundTick(dt){
   if(!live){if(pSound){pSound.out.gain.setTargetAtTime(0,ac.currentTime,.05);if(!s)stopPlaneSound()}return}
   if(!pSound||pSound.type!==s.p.type){stopPlaneSound();pSound=makePlaneSound(s.p.type);pSound.was={on:fc.on,gear:fc.gear,flaps:fc.flapPos}}
   const P=pSound,S=PSOUND[P.type],t=ac.currentTime,set=(param,v,k=.08)=>param.setTargetAtTime(v,t,k),run=Math.min(1,s.rpm/600),r=s.rpm/2700;
+  /* a turbine's drone and whine fade away once you are off the ground, leaving the rush of air */
+  const hush=S.turbine&&!s.ground?0:1;
   if(fc.on!==P.was.on){if(!S.turbine)fc.on?starterSound():shutdownSound();else hiss(0,1.4,.08,1800,.7,fc.on?'bandpass':'lowpass');P.was.on=fc.on}
-  if(P.whine){const k=clamp(fc.rpm,0,1),f=600+3000*k;set(P.whine.a.frequency,f,.2);set(P.whine.b.frequency,f*1.503,.2);set(P.whine.v.gain,k>.02?.006+.016*k:0,.2)}
+  if(P.whine){const k=clamp(fc.rpm,0,1),f=600+3000*k;set(P.whine.a.frequency,f,.2);set(P.whine.b.frequency,f*1.503,.2);set(P.whine.v.gain,(k>.02?.006+.016*k:0)*hush,.6)}
   /* the cabin is quieter and closed in */
   set(P.out.gain,s.inside?.62:1,.15);set(P.muffle.frequency,s.inside?850:3200,.15);
   for(const e of P.engines){const f=(S.fire*(.25+.75*r)+e.detune)*(s.p.cond<AV.dmg.minor?1-.04*Math.random():1),k=run/Math.sqrt(P.engines.length);
     set(e.a.frequency,f);set(e.b.frequency,f*2.01);set(e.c.frequency,Math.max(8,s.rpm/60*S.blade+e.detune*.4));
-    set(e.low.gain,k*(.028+.03*s.load));set(e.buzz.gain,k*(.012+.022*r));set(e.chop.gain,k*.012*r)}
-  set(P.prop.f.frequency,180+700*r);set(P.prop.v.gain,run*(.02+.09*r*r));
+    set(e.low.gain,k*(.028+.03*s.load)*hush,.6);set(e.buzz.gain,k*(.012+.022*r)*hush,.6);set(e.chop.gain,k*.012*r*hush,.6)}
+  set(P.prop.f.frequency,180+700*r);set(P.prop.v.gain,run*(.02+.09*r*r)*(hush||.08),.3);
   const v=Math.min(1,s.speed/70);set(P.air.f.frequency,300+1500*v);set(P.air.v.gain,v*v*(s.inside?.16:.22),.2);
   set(P.brake.v.gain,s.ground&&(fc.brake||s.p.park)&&s.speed>2?Math.min(.08,s.speed*.006):0,.04);
   /* gear and flap motors run only while something is actually moving */
@@ -6961,6 +6963,30 @@ function planeHit(x,z,y,r){
   }
   return onIsland(x,z,3)&&(offMapSolid(x,z,r,y)||isleHeightAt(x,z)>y+.6);
 }
+/* ---- people cannot walk through aeroplanes ---- */
+/* each airframe as fat lines seen from above: [x0,z0,x1,z1,radius], x towards the left wing, z towards the nose.
+   High wings are left open underneath; low wings, engines and tails are solid. */
+const PLANE_SHAPE={
+  solo:[[0,3.1,0,-1.4,.72],[0,-1.4,0,-4.2,.3],[-1.7,-3.9,1.7,-3.9,.3],[-1.35,.3,1.35,.3,.2]],
+  sparrow:[[0,3.1,0,-1.4,.7],[0,-1.4,0,-4.2,.3],[-1.7,-3.9,1.7,-3.9,.3],[-4.5,.15,4.5,.15,.65]],
+  duo:[[0,4.9,0,-1.5,.74],[0,-1.5,0,-4.5,.32],[-2,-4.2,2,-4.2,.35],[-5.6,.2,5.6,.2,.7],[-2.05,1.7,-2.05,-.3,.45],[2.05,1.7,2.05,-.3,.45]],
+  atlas:[[0,5.3,0,-2.8,1],[0,-2.8,0,-6.4,.45],[-2.8,-6,2.8,-6,.4],[-1.7,.2,1.7,.2,.4]]};
+/* how far a spot is from the skin of one aircraft: zero or less means inside it */
+function planeGap(q,x,z){
+  const s=Math.sin(q.h),c=Math.cos(q.h),dx=x-q.x,dz=z-q.z,a=c*dx-s*dz,b=s*dx+c*dz;let best=1e9;
+  for(const[x0,z0,x1,z1,r]of PLANE_SHAPE[q.type]||PLANE_SHAPE.solo){const ux=x1-x0,uz=z1-z0,t=clamp(((a-x0)*ux+(b-z0)*uz)/(ux*ux+uz*uz||1),0,1);best=Math.min(best,Math.hypot(a-x0-ux*t,b-z0-uz*t)-r)}
+  return best;
+}
+/* every aircraft standing or rolling on the ground: yours, visiting pilots, cargo flights and other players' */
+function groundPlanes(){
+  const out=[];for(const p of city.av?.planes||[])if(p.y<.6&&!(mode==='fly'&&p===flying))out.push(p);
+  const f=portOpen()&&portFrame();if(f){
+    if(airTraffic()&&mode!=='build')for(const n of npcs)if(n.y<.6){const at=f.at(n.x,n.z);out.push({type:n.type,x:at.x,z:at.z,h:n.path?n.h:f.r+Math.PI})}
+    for(const c of cargoFlights.values())if(c.y<.6&&c.leg!=='away'&&(c.h!==null||c.leg==='parked')){const o=city.av.orders?.find(o=>cargoFlights.get(o.id)===c);if(o){const at=f.at(c.x,c.z);out.push({type:o.type,x:at.x,z:at.z,h:c.h??f.r+Math.PI})}}}
+  if(typeof mp!=='undefined'&&mp)for(const q of mpPlanes())out.push(q);
+  return out;
+}
+const hitsPlane=(x,z,r)=>groundPlanes().some(q=>Math.abs(q.x-x)<10&&Math.abs(q.z-z)<10&&planeGap(q,x,z)<r);
 const SPAN=5.2; /* half the wingspan, metres */
 const wingHit=(p,x,z)=>[-1,1].some(s=>planeHit(x+Math.cos(p.h)*s*SPAN,z-Math.sin(p.h)*s*SPAN,.3,.45));
 const rpmOf=()=>fc.on&&flying&&specA(flying).jet?Math.round(1900*Math.min(1,fc.rpm/.5)*(.65+.35*fc.thr)/10)*10:fc.on?Math.round((700+2000*fc.thr)*Math.min(1,fc.rpm/(.35+.65*fc.thr||1))/10)*10:0;
@@ -6977,8 +7003,8 @@ function board(p){
 function exitPlane(){
   const p=flying;if(!p)return;if(!planeAt(p)){toast('Land before getting out');return}if(p.v>1.2){toast('Stop the aircraft first');return}
   p.v=0;fc.on=false;fc.thr=0;fc.rpm=0;
-  for(const[side,fwd]of[[3,.3],[-3,.3],[2.4,-2.5],[-2.4,-2.5],[0,-6.5],[0,6]]){const x=p.x-Math.cos(p.h)*side+Math.sin(p.h)*fwd,z=p.z+Math.sin(p.h)*side+Math.cos(p.h)*fwd;
-    if(!solid(x,z,.36)){me.x=x;me.z=z;me.y=me.vy=me.base=0;me.pose=0;me.h=look.yaw=p.h;setMode('walk');return}}
+  for(const[side,fwd]of[[1.6,1.9],[-1.6,1.9],[1.9,-1.9],[-1.9,-1.9],[2.2,2.6],[-2.2,2.6],[3,.3],[-3,.3],[0,-7.5],[0,7]]){const x=p.x-Math.cos(p.h)*side+Math.sin(p.h)*fwd,z=p.z+Math.sin(p.h)*side+Math.cos(p.h)*fwd;
+    if(!solid(x,z,.36)&&planeGap(p,x,z)>.32&&!hitsPlane(x,z,.32)){me.x=x;me.z=z;me.y=me.vy=me.base=0;me.pose=0;me.h=look.yaw=p.h;setMode('walk');return}}
   toast('No room to open the door');
 }
 /* ---------- the physics, stable at any frame rate ---------- */
@@ -7903,7 +7929,7 @@ function toggleBag(p){const open=!bagOpen.get(p)?.want,st=bagOpen.get(p)||{now:0
 function avNearest(){
   if(mode!=='walk'||me.pose||!city.av)return null;
   for(const p of av().planes)if(specA(p).locker&&planeAt(p)){const b=bagSpot(p),[,,r,what]=specA(p).locker;if(Math.hypot(me.x-b.x,me.z-b.z)<r)return{label:(bagOpen.get(p)?.want?'Close ':'Open ')+what,run:()=>toggleBag(p)}}
-  for(const p of av().planes)if(planeAt(p)&&Math.hypot(me.x-p.x,me.z-p.z)<4.6)return{label:'✈️ Board '+specA(p).short,run:()=>board(p)};
+  for(const p of av().planes)if(planeAt(p)&&(Math.hypot(me.x-p.x,me.z-p.z)<4.6||planeGap(p,me.x,me.z)<1.3))return{label:'✈️ Board '+specA(p).short,run:()=>board(p)};
   if(portOpen()){
     if(nearLocal(me,35,37,7))return{label:'🛩️ Aircraft dealership',run:dealership};
     if(nearLocal(me,-20,44,7))return{label:'🗺️ Flight planner',run:planner};
@@ -9086,7 +9112,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='ae121de7f4',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='cafd466fc1',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -9457,6 +9483,10 @@ function mpSeat(key,who,v,passenger){
   if(plane){const[px,,pz]=PLANE[v.t].eye,F=planeFrame(v.x,v.y,v.z,v.h,v.pc||0,v.rl||0);putAt(m,F.at([passenger?-px:px,.7,pz]),F.q,used)}
   else{const lx=passenger?-.4:.4,lz=CARS[v.t].cab[3]-1.18,s=Math.sin(v.h),k=Math.cos(v.h);emit(m,v.x+k*lx+s*lz,.1+SEAT[v.t],v.z-s*lx+k*lz,v.h,1,null)}
 }
+/* other players' aircraft that are on the ground */
+function mpPlanes(){const out=[],now=performance.now();for(const p of mp.peers.values()){if(!p.live)continue;const q=mpAt(p,now);
+  if(q&&(q.md===1||q.md===2)&&q.v&&q.v.plane&&q.y<.6)out.push({type:q.v.t,x:q.x,z:q.z,h:q.h});
+  for(const v of p.parked||[])if(v.plane&&(v.y||0)<.6&&!(q?.v&&q.v.id===v.id))out.push({type:v.t,x:v.x,z:v.z,h:v.h})}return out}
 function mpDrawVehicle(peer,v,driver,near){
   const d=near(v.x,v.z);
   if(v.plane){if(d>(v.live?5000:1500))return;emitPlane(v.t,lookOf({type:v.t,paint:v.p,look:v.l||undefined}),v.x,v.y,v.z,v.h,{pitch:v.pc||0,roll:v.rl||0,gear:v.live?v.ge:1,on:v.on,rpm:v.on?1:0,spin:time*30%6.283},d)}
