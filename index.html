@@ -2362,6 +2362,7 @@ function autoWalk(dt){
 const GAIT=[[0,0],[.1,.8],[.45,1.5],[.75,1.8],[1,3.4]],SPRINT=5.6;
 function gait(m){for(let i=1;i<GAIT.length;i++)if(m<=GAIT[i][0]){const[a,va]=GAIT[i-1],[b,vb]=GAIT[i];return va+(vb-va)*(m-a)/(b-a)}return GAIT[GAIT.length-1][1]}
 function walk(dt){
+  if(dying||shark.attack){me.moving=false;me.vx=me.vz=0;return}
   if(me.auto){autoWalk(dt);return}
   if(Dev.flags().freecam){me.moving=false;me.vx=me.vz=0;return}
   const raw=Math.min(1,Math.hypot(input.x,input.y)),mag=raw<.1?0:raw;
@@ -2615,7 +2616,7 @@ function drawMini(){
   c.strokeStyle='#e8e4d8';c.lineWidth=3;c.strokeRect(-HALF*k,-HALF*k,2*HALF*k,2*HALF*k);
   miniExtras(c,k);mpMini(c,k);
   if(city.av){for(const d of AV.islands){const ic=islandCentre(d);c.fillStyle='#8fc46a';c.beginPath();c.ellipse(ic.x*k,ic.z*k,d.rx*k,d.rz*k,0,0,7);c.fill();c.fillStyle='#4a4e55';c.fillRect((ic.x-d.rw/2)*k,(ic.z-29)*k,d.rw*k,18*k)}
-    for(const p of city.av.planes){if(mode==='fly'&&p===flying)continue;c.font='bold 16px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('✈️',p.x*k,p.z*k)}}
+    for(const p of city.av.planes){if(mode==='fly'&&p===flying)continue;c.font='bold 16px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(p.wreck?'💥':'✈️',p.x*k,p.z*k)}}
   if(city.av?.port&&portOpen())for(const b of openBays()){const q=bayWorld(b);c.fillStyle='#e8920f';c.fillRect(q.x*k-7,q.z*k-7,14,14);c.fillStyle='#fff';c.font='bold 11px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(b.id,q.x*k,q.z*k)}
   c.restore();
   /* islands too far to draw are pinned to the rim, in their chart colour */
@@ -2710,7 +2711,7 @@ function scenery(cam,f,far,detail,seen){
   }
 }
 function render(dt){
-  const cam=camera(dt),sk=sky();cam_=cam;const [fx,fz]=cam.focus,f=norm(V(cam.at,cam.eye));
+  const cam=deathCam(dt)||camera(dt),sk=sky();if(camShake)for(let i=0;i<3;i++){const s=(Math.random()-.5)*camShake*.9;cam.eye=cam.eye.map((v,j)=>j===i?v+s:v)}cam_=cam;const [fx,fz]=cam.focus,f=norm(V(cam.at,cam.eye));
   const air_=mode==='fly'&&flying?flying.y:0,far=topView()||cam.wide?Math.max(Q.draw*2,view.dist*2.6):mode==='fly'?Math.min(2400,Q.draw*1.4+air_*5):Q.draw;
   const detail=Q.detail;
   used.clear();glassUsed.clear();skinQueue=[];const under=hooks.under();if(!under){emit(land,0,0,0,0,1)}
@@ -2827,7 +2828,7 @@ function frame(now){
   if(settings.time==='cycle')clock=(clock+dt/240)%1;
   tax+=dt;if(tax>5){tax=0;hooks.salary();hud()}
   intUpdate(dt);cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
-  if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt);oceanTick(dt);terminalTick()}hooks.frame(dt);
+  if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt);oceanTick(dt);terminalTick();crashTick(dt)}hooks.frame(dt);
   stepFx(dt);if(!mapFrozen()&&!(topView()&&view.dist>2500)&&!(mode==='fly'&&flying&&(Math.abs(flying.x)>HALF+200||Math.abs(flying.z)>HALF+200||flying.y>150)))agents(dt,...(topView()||mode==='home'?[view.x,view.z]:mode==='drive'?[car.x,car.z]:mode==='fly'&&flying?[flying.x,flying.z]:[me.x,me.z]));
   render(dt);paintMap();stat.frames++;
   if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly')&&(mini+=dt)>.1){mini=0;drawMini();const a=mode==='walk'&&nearest();$('bAct').classList.toggle('hide',!a);if(a)$('bAct').textContent=(kbm?keyFor('walk','use')+' — ':'')+a.label}
@@ -2852,7 +2853,7 @@ window.__game={
 /* a new career holds the middle 4x4 blocks: 512 x 512 m */
 const HOMELAND=16,startLand=()=>Array.from({length:PN*PN},(_,i)=>{const a=i%PN-OFF/PS,b=(i/PN|0)-OFF/PS;return a>=0&&a<4&&b>=0&&b<4});
 /* sandbox freedoms: each can be switched off on its own to play that part by the normal rules */
-const FREE_DEFAULTS=()=>({money:true,wallet:true,build:true,cars:true,planes:true,islands:true,noDmg:false,noWeight:false,instantCharter:false,calm:false,econ:false,noUpkeep:false,freeUtil:false,fastGrowth:false,easyHappy:false,peds:'normal'});
+const FREE_DEFAULTS=()=>({money:true,wallet:true,build:true,cars:true,planes:true,islands:true,noDmg:false,noFatal:false,noShark:false,noFees:false,instantRecovery:false,instantRepair:false,noWeight:false,instantCharter:false,calm:false,econ:false,noUpkeep:false,freeUtil:false,fastGrowth:false,easyHappy:false,peds:'normal'});
 const freeOpt=k=>sandbox&&(city.free?.[k]??FREE_DEFAULTS()[k]),freeCity=()=>freeOpt('money'),freeSelf=()=>freeOpt('wallet');
 const newCityState=(legacy)=>({v:1,curve:2,best:null,kept:[],lvlPaid:0,xp:legacy?CFG.levels[3]:0,inv:legacy?{lumber:6,concrete:4,fasteners:4}:{},capLv:0,b:{},land:startLand(),
   tut:{step:0,done:!!legacy,skipped:false,replay:false},fuelMode:'normal',trend:0,claimed:[],ledger:{in:{},out:{}},roadHigh:legacy?1024:0,legacy:!!legacy,instant:true,mats:false,made:0,upgrades:0,named:!!legacy,houseBuilt:0,collected:0,taxes:0});
@@ -3947,7 +3948,7 @@ function springs(o,v,turn,dt,offRoad,roll=1,susp=1){
 }
 
 /* ---- particles: a fixed pool, oldest reused first ---- */
-const puffKinds={smoke:[.86,.87,.9],dust:[.67,.52,.35],grit:[.55,.5,.42],exhaust:[.55,.57,.6],grass:[.32,.55,.2],splash:[.9,.97,1]};
+const puffKinds={smoke:[.86,.87,.9],dust:[.67,.52,.35],grit:[.55,.5,.42],exhaust:[.55,.57,.6],grass:[.32,.55,.2],splash:[.9,.97,1],fire:[1,.5,.08]};
 const puff=(()=>{let m;return()=>{if(!m){m=simple(q=>q.ball(0,0,0,1,-1,8,1,1,12));m.noShadow=true}return m}})();
 const bit=(()=>{let m;return()=>{if(!m){m=simple(q=>q.box(0,0,0,1,.35,.6,-1));m.noShadow=true}return m}})();
 const mark=(()=>{let m;return()=>{if(!m){m=simple(q=>q.quad([-.5,0,.5],[.5,0,.5],[.5,0,-.5],[-.5,0,-.5],0x101014,12));m.noShadow=true}return m}})();
@@ -4929,7 +4930,7 @@ addEventListener('keydown',e=>{if(!dress.state)return;if(e.code==='Escape'){e.pr
 
 /* ===================== aircraft sound: engines, propellers, wind and the noises an aeroplane makes, all synthesized ===================== */
 let pSound=null;
-const PSOUND={atlas:{fire:52,blade:3,engines:[0],body:.75,turbine:true},sparrow:{fire:80,blade:2,engines:[0],body:.92},solo:{fire:88,blade:2,engines:[0],body:1},duo:{fire:74,blade:2,engines:[0,1.7],body:.82}};
+const PSOUND={mariner:{fire:60,blade:3,engines:[0],body:.66},atlas:{fire:52,blade:3,engines:[0],body:.75,turbine:true},sparrow:{fire:80,blade:2,engines:[0],body:.92},solo:{fire:88,blade:2,engines:[0],body:1},duo:{fire:74,blade:2,engines:[0,1.7],body:.82}};
 /* what the engine is doing, from the same figures the instruments show */
 function planeSoundState(){
   const p=flying;if(mode!=='fly'||!p||mapFrozen())return null;
@@ -4954,6 +4955,7 @@ function touchSound(hard){hiss(0,.09,.14+hard*.2,2600,3);hiss(.02,.2,.12+hard*.2
 function damageSound(){hiss(0,.5,.35,500,.6,'lowpass');hiss(.03,.18,.2,3200,2);tone(120,0,.4,.12,'sawtooth','effects',48)}
 function planeSoundTick(dt){
   const s=planeSoundState(),live=s&&!paused&&!title&&settings.sound!==false;
+  if(live&&fc.on&&s.p.cond<AV.dmg.minor&&Math.random()<dt*(1+(AV.dmg.minor-s.p.cond)/12))hiss(0,.05,.14,260,2); /* a hurt engine misses now and then */
   if(!live){if(pSound){pSound.out.gain.setTargetAtTime(0,ac.currentTime,.05);if(!s)stopPlaneSound()}return}
   if(!pSound||pSound.type!==s.p.type){stopPlaneSound();pSound=s.p.type==='falcon'?makeJetSound():makePlaneSound(s.p.type);pSound.was={on:fc.on,gear:fc.gear,flaps:fc.flapPos}}
   if(pSound.type==='falcon')return jetSoundTick(pSound,s,dt);
@@ -5624,14 +5626,15 @@ const CABIN_AFT={solo:-1.5,sparrow:-1.95,duo:-2.05,atlas:-3.32},CABIN_FLOOR=.93;
 function aircraftModel(type,paintIx,hi){
   if(type==='atlas')return atlasModel(paintIx,hi);
   if(type==='falcon')return falconModel(paintIx,hi);
-  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,CABIN_AFT[type],...(twin?TWIN_PORTS.flatMap(z=>[z-PORT_PATCH,z+PORT_PATCH]):[])]);
+  if(type==='mariner')return marinerModel(paintIx,hi);
+  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',mar=floatBuild,hasBag=sp||mar,aft=mar?-1.95:CABIN_AFT[type],P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,aft,...(twin?TWIN_PORTS.flatMap(z=>[z-PORT_PATCH,z+PORT_PATCH]):[])]);
   const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),liner=new Model(),furn=new Model(),parts={};
   const part=(k,at,fn)=>{const m=new Model();fn(m);parts[k]={at,m}};
   /* paint scheme: a two tone belly and a sweeping side stripe */
   const paint=(z,a)=>Math.cos(a)<-.82?0xc9ced4:base;
   const doorSides=sp?[-1]:[1,-1]; /* the Sparrow has its one door on the right */
   const inDoor=(z,a)=>z>P.door[0]&&z<P.door[1]&&Math.abs(a)>CABIN_TOP&&Math.abs(a)<DOOR_LOW&&!(sp&&a>0);
-  const inBag=(z,a)=>sp&&z>-1.85&&z<-1.32&&a>-10*ASEG&&a<-5*ASEG;
+  const inBag=(z,a)=>hasBag&&z>-1.85&&z<-1.32&&a>-10*ASEG&&a<-5*ASEG;
   const side0=twin?1.02:P.side[0]; /* the twin has one cockpit side window, then a row of cabin portholes */
   const windowAt=(z,a)=>{const b=Math.abs(a);if(z>P.wind[0]&&z<P.wind[1]&&b<WIND_A)return true;
     if(z>side0&&z<=P.side[1]&&b>WIN_TOP&&b<SILL)return Math.abs(z-P.door[0])>.07;
@@ -5639,10 +5642,10 @@ function aircraftModel(type,paintIx,hi){
   /* the engine section is kept apart so the cockpit view can still show the nose */
   const front=P.wind[1];
   skin(rings,n,(z,a)=>{if(twin&&portPatch(z,a))return null;const to=z>front?nose:body;if(windowAt(z,a))return{to:glass,col:0x55799a,mat:6};if(inDoor(z,a)||inBag(z,a))return null;return{to,col:paint(z,a),mat:7}});
-  if(sp){ /* the locker door hinges along its front edge */
+  if(hasBag){ /* the locker door hinges along its front edge */
     const hz=-1.32,R=ringAt(rings,-1.45),o=[-R[2],R[1],hz],dm=new Model();
     skin(rings,n,(z,a)=>inBag(z,a)?{to:dm,col:paint(z,a),mat:7}:null,.004);
-    cabinSkin(dm,rings,P.wind[1],CABIN_AFT[type],()=>null,()=>0x8a8378,inBag);
+    cabinSkin(dm,rings,P.wind[1],aft,()=>null,()=>0x8a8378,inBag);
     for(let i=0;i<dm.d.length;i+=13){dm.d[i]-=o[0];dm.d[i+1]-=o[1];dm.d[i+2]-=o[2]}parts.bagdoor={at:o,m:dm};
     body.rbox(-.04,1.22,-1.59,.06,.72,.62,.01,0x2a2e35);body.rbox(-.22,1.16,-1.6,.36,.05,.56,.01,0x40464f);body.rbox(-.25,1.21,-1.52,.26,.22,.26,.06,0x7a4a2a);body.rbox(-.23,1.21,-1.76,.22,.16,.18,.05,0x2f4a63)}
   /* doors: the same skin, hinged at the front edge */
@@ -5650,7 +5653,7 @@ function aircraftModel(type,paintIx,hi){
     const dm=new Model(),dg=new Model();
     skin(rings,n,(z,a)=>{if(a*s<0||!inDoor(z,a)||twin&&portPatch(z,a))return null;return windowAt(z,a)?{to:dg,col:0x55799a,mat:6}:{to:dm,col:paint(z,a),mat:7}},.004);
     const z0=P.door[1],z1=P.door[0];
-    cabinSkin(dm,rings,P.wind[1],CABIN_AFT[type],(z,a)=>twin&&portPatch(z,a)?'port':windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>SILL?0x8a8378:0xd8d3c6,(z,a)=>a*s>0&&inDoor(z,a));
+    cabinSkin(dm,rings,P.wind[1],aft,(z,a)=>twin&&portPatch(z,a)?'port':windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>SILL?0x8a8378:0xd8d3c6,(z,a)=>a*s>0&&inDoor(z,a));
     /* inside the door: armrest, pull and latch, which swing with it */
     {const R=ringAt(rings,z1+.45),x=s*(R[2]-.08);dm.rbox(x,1.2,z1+.45,.06,.07,.46,.02,0x1d2127);dm.tube([x,1.45,z1+.25],[x,1.45,z1+.45],.018,.018,6,0xc9ced4,9)}
     skinLine(dm,rings,[[z0,s*CABIN_TOP],[z1,s*CABIN_TOP],[z1,s*DOOR_LOW],[z0,s*DOOR_LOW],[z0,s*CABIN_TOP]],.011,0x3a3f46);
@@ -5658,9 +5661,9 @@ function aircraftModel(type,paintIx,hi){
     {const h=sect(ringAt(rings,z1+.2),s*1.55,.035);dm.tube(h,[h[0],h[1],h[2]+.16],.022,.022,6,0xc9ced4,9)}
     for(const m of[dm,dg])for(let i=0;i<m.d.length;i+=13){m.d[i]-=o[0];m.d[i+1]-=o[1];m.d[i+2]-=o[2]}
     parts['door'+(s>0?'L':'R')]={at:o,m:dm};parts['pane'+(s>0?'L':'R')]={at:o,m:dg}}
-  cabinSkin(liner,rings,P.wind[1],CABIN_AFT[type],(z,a)=>twin&&portPatch(z,a)?'port':inDoor(z,a)||inBag(z,a)?'door':windowAt(z,a)?'win':null,(z,a)=>{const b=Math.abs(a);return b>1.75*1.25?0x55524c:b>SILL?0x8f887c:0xd8d3c6});
-  cabinFloor(liner,rings,P.wind[1]-.02,CABIN_AFT[type],CABIN_FLOOR,0x33373d);
-  bulkhead(liner,rings,CABIN_AFT[type],1,0x9a9387);bulkhead(liner,rings,P.wind[1]-.015,-1,0x262b33,P.eye[1]-.3);
+  cabinSkin(liner,rings,P.wind[1],aft,(z,a)=>twin&&portPatch(z,a)?'port':inDoor(z,a)||inBag(z,a)?'door':windowAt(z,a)?'win':null,(z,a)=>{const b=Math.abs(a);return b>1.75*1.25?0x55524c:b>SILL?0x8f887c:0xd8d3c6});
+  cabinFloor(liner,rings,P.wind[1]-.02,aft,CABIN_FLOOR,0x33373d);
+  bulkhead(liner,rings,aft,1,0x9a9387);bulkhead(liner,rings,P.wind[1]-.015,-1,0x262b33,P.eye[1]-.3);
   const doorOf_=(z,side)=>z>P.door[0]&&z<P.door[1]&&doorSides.includes(side)?parts['door'+(side>0?'L':'R')].rel:body;
   for(const s of doorSides)parts['door'+(s>0?'L':'R')].rel=new Model();
   /* windscreen and window frames */
@@ -5672,7 +5675,7 @@ function aircraftModel(type,paintIx,hi){
     skinLine(nose,rings,[[P.wind[1]+.05,s*1.6],[rings[0][0]-.3,s*1.6]],.005,0x8b9097)}
   skinLine(body,rings,[[P.wind[1],0],[P.wind[0],0]],.012,0x2c3138);
   /* windows and lines that cross a door travel with it */
-  const bagLines=sp?new Model():null,onSide=(z,side)=>sp&&side<0&&z>-1.85&&z<-1.32?bagLines:doorOf_(z,side);
+  const bagLines=hasBag?new Model():null,onSide=(z,side)=>hasBag&&side<0&&z>-1.85&&z<-1.32?bagLines:doorOf_(z,side);
   if(twin)for(const s of[1,-1])for(const z of TWIN_PORTS){
     const inDoorway=z>P.door[0]&&z<P.door[1],d=inDoorway?parts['door'+(s>0?'L':'R')]:null,skinM=d?d.rel:body,lineM=d?d.rel:liner,o=d?d.at:[0,0,0];
     portWall(skinM,rings,z,s,d?.004:0,paint(z,s*PORT_A),7);portWall(lineM,rings,z,s,-LINE_IN,d?0x8a8378:0x8f887c,0,true);
@@ -5688,7 +5691,7 @@ function aircraftModel(type,paintIx,hi){
     cheat(pick,rings,a+.5,b-.25,line(.115),.028,gold,.011,cuts)}
   for(const s of doorSides){const d=parts['door'+(s>0?'L':'R')],o=d.at,x=d.rel.d;for(let i=0;i<x.length;i+=13){x[i]-=o[0];x[i+1]-=o[1];x[i+2]-=o[2]}d.m.d.push(...x);delete d.rel}
   if(bagLines){const b=parts.bagdoor,o=b.at,x=bagLines.d;for(let i=0;i<x.length;i+=13){x[i]-=o[0];x[i+1]-=o[1];x[i+2]-=o[2]}b.m.d.push(...x)}
-  lettering(body,rings,'KY-'+(SK.reg||(twin?'HRN':sp?'SPW':'LRK')),twin?-2.15:sp?-2.02:-1.45,twin?1.9:1.72,twin?.24:.22,0x22303f);
+  lettering(body,rings,'KY-'+(SK.reg||(mar?'MRN':twin?'HRN':sp?'SPW':'LRK')),twin?-2.15:sp?-2.02:-1.45,twin?1.9:1.72,twin?.24:.22,0x22303f);
   /* aerials on the roof and tail, a beacon mount and step */
   const top=z=>{const r=ringAt(rings,z);return r[1]+r[3]};
   for(const[z,h]of[[-.75,.26],[-2.1,.18]]){const y=top(z);body.quad([0,y-.02,z+.1],[0,y+h,z-.14],[0,y+h,z-.24],[0,y-.02,z-.16],0xe8eaec,7)}
@@ -5737,13 +5740,13 @@ function aircraftModel(type,paintIx,hi){
       wingStar(airframe,st,s*4.3,.18,.16,SK.stripe);
       /* fuel cap and a fuel vent */
       airframe.tube([s*1.5,2.62,.45],[s*1.5,2.665,.45],.09,.08,12,0x8b9097,9)}
-    /* sprung main legs, wheel pants and nose leg */
+    if(!mar){ /* sprung main legs, wheel pants and nose leg */
     for(const s of[-1,1]){strut(body,[s*.45,1,-.12],[s*1.16,.34,-.28],.045,.14,base);
       const y=.3;tyre(airframe,s*1.22,y,-.28,.3,.17);airframe.ball(s*1.22,y+.19,-.3,.19,trim,14,.75,2.1,7);
       body.tube([s*.86,.62,-.22],[s*1.02,.62,-.22],.015,.015,5,0x55585e,9);
       part('whl'+(s>0?'L':'R'),[s*1.22,y,-.28],spokes(.3,.17))}
     part('noseLeg',[0,.98,2.42],m=>{m.tube([0,0,0],[0,-.73,.04],.06,.048,10,0xd9dde0,9);m.tube([0,-.3,.02],[0,-.45,.03],.08,.08,10,0x8b9097,9);for(const s of[-1,1])m.tube([s*.1,-.56,.04],[s*.1,-.73,.04],.022,.022,6,0xd9dde0,9);tyre(m,0,-.73,.04,.25,.14);m.ball(0,-.57,.02,.15,trim,12,.7,2,7)});
-    part('whlN',[0,.25,2.46],spokes(.25,.14));
+    part('whlN',[0,.25,2.46],spokes(.25,.14));}
     /* tail */
     const tail=s=>[[s*.08,1.68,-3.3,1.12,.07,.62],[s*1.2,1.68,-3.42,.95,.055,.62],[s*1.75,1.68,-3.55,.78,.045,.62]];
     for(const s of[-1,1]){wingSkin(airframe,tail(s),base);wingSkin(airframe,tipped([[s*1.74,1.681,-3.55,.784,.045],[s*1.76,1.681,-3.552,.778,.044]],.2),trim)}
@@ -5835,6 +5838,7 @@ const scarMesh=lazy((type,bad)=>{const P=PLANE[type],rings=smoothRows(P.rings,3)
   const marks=[[front+.3,1.3,.5,.25],[front+.8,-1.0,.3,-.2],[P.side[0]-.5,2.0,-.6,.15],[P.side[0]-1.1,-1.6,-.35,-.3],...(bad?[[front+.5,.6,.55,.5],[P.door[0]-.2,2.3,-.9,-.25],[front+1,2.1,.35,-.5],[P.side[0]-1.5,.9,-.5,.6]]:[])];
   for(const[z,a,dz,da]of marks){skinLine(m,rings,[[z,a],[z+dz*.5,a+da*.3],[z+dz,a+da]],.012,scuff,0,.02);skinLine(m,rings,[[z+.05,a+.1],[z+dz*.6,a+da*.5+.1]],.008,bare,9,.022);
     if(bad){const p=sect(ringAt(rings,z),a,.0);m.ball(p[0],p[1],p[2],.09,scuff,7,.4)}}
+  if(P.lift)for(let i=1;i<m.d.length;i+=13)m.d[i]+=P.lift;
   return makeMesh(m.d)});
 const bentProp=lazy(R=>{const m=new Model();propeller(m,R,R<.93?3:2);for(let i=0;i<m.d.length;i+=13){const k=Math.abs(m.d[i+1])/R;m.d[i+2]-=Math.pow(k,3)*.28;m.d[i]+=Math.sign(m.d[i+1])*Math.pow(k,3)*.12}return makeMesh(m.d)});
 /* draw a whole aircraft. o: {pitch (nose up), roll (right wing down), spin, on, rpm, gear, flaps 0..1, ail, elev, rud,
@@ -5862,6 +5866,8 @@ function emitPlane(type,paint,x,y,z,h,o,d){
       else if(e.on&&e.rpm>=.45)draw(q.mesh,q.at,glassUsed,qAxis(e.spin*.3,2))}
     else if(k.startsWith('gear')){if(gear<.04)continue;const nose_=k==='gearN',fold=(1-gear)*1.5,turn=nose_?qMul(qAxis(-fold,0),qAxis((o.steer||0),1)):qAxis(-fold,0);
       draw(q.mesh,[q.at[0],q.at[1]+(1-gear)*.3,q.at[2]],used,turn,F0)}
+    else if(k.startsWith('fw')){if(gear>.05&&d<130)draw(q.mesh,[q.at[0],q.at[1]+(1-gear)*.42,q.at[2]],used,qAxis(o.wheel||0,0),F0)}
+    else if(k.startsWith('wrud'))draw(q.mesh,[q.at[0],q.at[1]+(gear>.5?.3:0),q.at[2]],used,qAxis((o.steer||0)*1.2,1))
     else if(k==='noseLeg')draw(q.mesh,q.at,used,qAxis(o.steer||0,1),F0);
     else if(k.startsWith('whl')){if(gear>.95&&d<110)draw(q.mesh,q.at,used,qMul(qAxis(k==='whlN'?o.steer||0:0,1),qAxis(o.wheel||0,0)),F0)}
     else if(k.startsWith('door')||k.startsWith('pane')){if(o.inside&&k.startsWith('pane')&&!(o.door>.02))continue;const turn=o.door>.02?qAxis(-side*o.door*1.15,1):null;draw(q.mesh,q.at,k.startsWith('pane')?glassUsed:used,turn)}
@@ -5937,6 +5943,7 @@ const cockpitMeshes=lazy((type,paint)=>{
 });
 /* o: {ail, elev, rud, thr, flaps, gear, trim} */
 function emitCockpit(type,paint,x,y,z,h,o){
+  if(type==='mariner')return emitCockpit('solo',paint,x,y+MAR_LIFT,z,h,o);
   if(type==='atlas')return atlasCockpit(paint,x,y,z,h,o);
   if(type==='falcon')return falconCockpit(x,y,z,h,o);
   const C=cockpitMeshes(type,paint),F=planeFrame(x,y,z,h,o.pitch||0,o.roll||0,o.squat||0),A=C.at;
@@ -6202,6 +6209,7 @@ const AV={
     solo:{name:'Skylark 1 · single engine',short:'Skylark',level:15,price:45000,kt:85,fuel:40,gph:8,cargo:10,vs:24,thrust:3.6,maxRoll:.75,roll:1.9,gear:false,glide:{kias:65,ratio:9,flap:.35,gear:0,windmill:0,feathers:false},weight:1,handling:'Gentle and forgiving',seats:2,paint:0,stand:-20,cat:'Trainer',desc:'The forgiving high-wing starter for short island hops.',reg:'LRK'},
     sparrow:{name:'Sparrow 180 · low wing',short:'Sparrow',level:17,price:65000,kt:105,fuel:50,gph:10,cargo:12,vs:26,thrust:4.2,maxRoll:.78,roll:2.1,gear:false,glide:{kias:76,ratio:10,flap:.35,gear:0,windmill:0,feathers:false},weight:1,handling:'Light and sporty, four seats',seats:4,paint:9,stand:-45,locker:[-1.35,-1.6,1.2,'🧳 baggage'],cat:'Personal piston',desc:'A sporty four-seat low-wing tourer with a baggage locker.',reg:'SPW'},
     duo:{name:'Twin Heron · twin engine',short:'Twin Heron',level:20,price:125000,kt:125,fuel:90,gph:16,cargo:25,vs:30,thrust:4.9,maxRoll:.7,roll:1.35,gear:true,engines:2,glide:{kias:90,ratio:11,flap:.35,gear:.4,windmill:.3,feathers:true},weight:2,handling:'Fast and heavier, lands faster',seats:4,paint:1,stand:22,cat:'Twin piston',desc:'Fast twin with retractable gear and a bigger hold.',reg:'HRN'},
+    mariner:{name:'Mariner 2 · amphibious floatplane',short:'Mariner',level:22,price:110000,kt:105,fuel:95,gph:14,cargo:20,vs:23,thrust:4.5,maxRoll:.7,roll:1.6,gear:true,floats:true,glide:{kias:70,ratio:8.5,flap:.35,gear:.3,windmill:.3,feathers:false},weight:2,handling:'Steady when slow; runways, short strips and open water',seats:4,paint:2,stand:70,locker:[-2.2,-1.6,1.6,'📦 cargo door'],cat:'Amphibious floatplane',desc:'A rugged radial-engined bush plane on wheeled floats: lands on runways and on the sea.',reg:'MRN'},
     atlas:{name:'Atlas 208 · cargo turboprop',short:'Atlas',level:28,price:325000,kt:155,fuel:332,gph:48,cargo:100,vs:30,thrust:4.6,maxRoll:.6,roll:.9,gear:false,glide:{kias:95,ratio:12,flap:.35,gear:0,windmill:.3,feathers:true},weight:3,handling:'Big, steady and powerful; feels its load',seats:2,paint:1,stand:52,reg:'ATL',cat:'Cargo turboprop',desc:'The late-game freight hauler with a walk-up cargo door.',jet:true,locker:[2.1,-1.75,1.6,'📦 cargo door'],cam:19,loadK:.34}},
   /* game gallons per real gallon, so that a crossing costs a meaningful share of a tank */
   burn:27,reserve:4,
@@ -6246,6 +6254,9 @@ function fixAv(a){
     const q={type:p.type,up,paint:n(p.paint,0,0,PAINTS.length-1)|0,x:n(p.x,0,-3e4,3e4),z:n(p.z,0,-3e4,3e4),h:n(p.h,0,-1e4,1e4),y:n(p.y,0,0,3000),v:n(p.v,0,0,120),g:n(p.g,0,-1.58,1.58),th:n(p.th,0,-1.58,1.58),ph:n(p.ph,0,-3.15,3.15),
       trim:n(p.trim,0,-1,1),park:!!p.park,off:[0,1].map(i=>!!p.off?.[i]).slice(0,AV.planes[p.type].engines||1),feather:[0,1].map(i=>!!p.feather?.[i]).slice(0,AV.planes[p.type].engines||1),flaps:n(p.flaps,0,0,2)|0,gearUp:p.gearUp!==false,fuel:n(p.fuel,0,0,999),cond:n(p.cond,100,0,100),cause:typeof p.cause==='string'?p.cause.slice(0,60):'',cargo:{}};
     let room=cargoMax(q);for(const[k,v]of Object.entries(p.cargo||{}))if(CFG.goods[k]){const c=Math.min(room,n(v,0,0,999)|0);if(c){q.cargo[k]=c;room-=c;{const f=p.src?.[k];if(typeof f==='string'&&f.length<48)(q.src=q.src||{})[k]=f}if(Number.isFinite(p.paid?.[k]))(q.paid=q.paid||{})[k]=clamp(p.paid[k],0,2000)}}
+    {const w=p.wreck;if(w)q.wreck={t:num(w.t),water:!!w.water,kind:w.water?'ditched':'crashed',gear:!!w.gear,sev:n(w.sev,1,0,3)|0};if(w?.water)q.y=0}
+    {const s=p.svc;if(s&&['repair','recover','both'].includes(s.want)&&['recover','repair','ready'].includes(s.stage))q.svc={want:s.want,stage:s.stage,end:num(s.end),rep:n(s.rep,0,0,600),fee:num(s.fee)}}
+    if(q.wreck)q.y=q.wreck.water?-1.4:0;else if(AV.planes[q.type]?.floats&&q.y<=.01)q.y=onLandAt(q.x,q.z)?0:-1.4;
     q.fuel=Math.min(q.fuel,tankMax(q));{const l=fixLook(p.look);if(l)q.look=l}{const j=p.job;if(j&&place(j.to)&&place(j.from))q.job={from:j.from,to:j.to,name:String(j.name).slice(0,30),units:num(j.units)|0,lb:num(j.lb),pay:num(j.pay)};if(q.job&&j.pick)q.job.pick={units:num(j.pick.units)|0,lb:num(j.pick.lb)}}if(p.burned)q.burned=num(p.burned);if(place(p.from))q.from=p.from;o.planes.push(q)}
   if(['casual','standard','advanced'].includes(a.real))o.real=a.real;
   for(const r of Array.isArray(a.orders)?a.orders.slice(0,20):[])if(r&&AV.islands.some(d=>d.id===r.isle)&&CHARTER[r.type])o.orders.push({id:String(r.id).slice(0,20),isle:r.isle,type:r.type,items:goodsOf(r.items,999),start:num(r.start),end:num(r.end),cost:num(r.cost),depot:num(r.depot),flights:num(r.flights)});
@@ -6571,7 +6582,7 @@ function doProject(k){const[name,g,n]=AV.projects[k];if(av().projects[k]||(!sand
 /* ---------- condition, repairs, fuel and upgrades ---------- */
 const condText=c=>c>=AV.dmg.minor?'Fully operational':c>=AV.dmg.grounded?'Minor damage: a little less power':c>=AV.dmg.severe?'Significant damage: repair before flying':'Severe damage: major repairs needed';
 function hurt(p,amount,cause){if(!(amount>0)||Dev.flags().nodamage)return 0;const a=Math.round(Math.min(amount,p.cond));p.cond-=a;p.cause=cause;return a}
-const repairCost=(p,to=100)=>Math.round(Math.max(0,to-p.cond)*specA(p).price*AV.dmg.repairRate*(p.cond<AV.dmg.severe?1.5:1)*tierRepair());
+const repairCost=(p,to=100)=>Math.round(Math.max(0,to-p.cond)*(REP_RATE[p.type]??specA(p).price*AV.dmg.repairRate)*tierRepair());
 function repair(p,to){const c=repairCost(p,to);if(p.cond>=to)return false;payOwn(c,'Aircraft repairs',true);p.cond=to;if(to>=100)p.cause='';saveNow();hud();toast('🔧 Repaired to '+Math.round(to)+'%');return true}
 function buyFuel(p,gal,price){
   const asked=gal;gal=Math.min(gal,tankMax(p)-p.fuel,Math.max(0,fuelRoom(p)-p.fuel));if(gal<.05){if(asked>=.05&&tankMax(p)-p.fuel>=.05)toast('Too heavy for more fuel: unload some cargo first');return false}
@@ -6864,7 +6875,7 @@ function seaDraw(cam,sk,camVP){
 /* ===================== weight, fuel, cargo and range: figures, limits and the loading planner ===================== */
 /* game pounds. Full fuel leaves room for roughly 40, 50, 60 and 55% of the cargo, smallest aircraft first */
 Object.assign(AV.planes.solo,{empty:1500,mtow:1980});Object.assign(AV.planes.sparrow,{empty:1650,mtow:2210});
-Object.assign(AV.planes.duo,{empty:3200,mtow:4090});Object.assign(AV.planes.atlas,{empty:4600,mtow:7574});
+Object.assign(AV.planes.duo,{empty:3200,mtow:4090});Object.assign(AV.planes.mariner,{empty:2600,mtow:3520});Object.assign(AV.planes.atlas,{empty:4600,mtow:7574});
 const CREW_LB=200,FUEL_LB={avgas:6,jet:6.7};
 const HEAVY=['steel','sbeam','rebar','concrete','cement','block','paving','beam','machinery','luxstone'],LIGHT=['fasteners','window','electronics','rareplant','insulation','decor'];
 const unitLb=k=>HEAVY.includes(k)?14:LIGHT.includes(k)?6:10;
@@ -6992,7 +7003,7 @@ for(const d of AV.islands){const s=SUPPLIERS[d.id];Object.assign(d,{goods:s.good
 const exclusive=k=>CFG.goods[k][3]==='import';
 const sellsIt=k=>AV.islands.filter(d=>d.goods.includes(k));
 const stockMax=k=>exclusive(k)?40:120;
-const CHARTER={solo:{name:'Light piston',fee:60,km:2},sparrow:{name:'Fast single',fee:80,km:2.5},duo:{name:'Twin engine',fee:150,km:5},atlas:{name:'Cargo turboprop',fee:450,km:12}};
+const CHARTER={solo:{name:'Light piston',fee:60,km:2},sparrow:{name:'Fast single',fee:80,km:2.5},duo:{name:'Twin engine',fee:150,km:5},mariner:{name:'Floatplane',fee:130,km:4.5},atlas:{name:'Cargo turboprop',fee:450,km:12}};
 const PILOT_FEE=40;
 const charterOpen=t=>portOpen()&&(freeOpt('planes')||level()>=AV.planes[t].level);
 /* storage already promised to charter shipments on the way */
@@ -7052,7 +7063,7 @@ const JOB_TYPES={mail:['Mail',1,1,10,'sacks of mail'],freight:['Freight',1,1,10,
   urgent:['Urgent supplies',15,1.35,9,'urgent medical crates'],indus:['Industrial equipment',17,1.3,16,'crates of machine parts'],elec:['Electronics',18,1.35,7,'boxes of electronics'],
   luxury:['Luxury goods',20,1.65,8,'cases of luxury goods'],pax:['Passengers',16,3.4,180,'passengers'],back:['Return cargo',15,1.15,11,'crates bound for your city'],collect:['Supply collection',17,2.1,10,'crates of special supplies']};
 /* passenger seats besides the pilot */
-const PAX_SEATS={solo:3,sparrow:3,duo:5,atlas:8};
+const PAX_SEATS={mariner:3,solo:3,sparrow:3,duo:5,atlas:8};
 const jobTick=()=>Math.floor(Date.now()/AV.stockEvery);
 const placeName=id=>id==='home'?'your city':islandById(id).name;
 const openTypes=()=>Object.keys(JOB_TYPES).filter(k=>k!=='back'&&k!=='collect'&&level()>=JOB_TYPES[k][1]);
@@ -7190,7 +7201,7 @@ const qRot=(q,v)=>{const[w,x,y,z]=q,tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz
 /* heading, then nose up, then right wing down */
 function qFrom(h,th,ph){const axis=(a,i)=>{const q=[Math.cos(a/2),0,0,0];q[i+1]=Math.sin(a/2);return q};return qMul(qMul(axis(h,1),axis(-th,0)),axis(ph,2))}
 /* how one type handles: top rates in rad/s and how quickly it answers, the stall angle, how much g it takes */
-const HANDLING={atlas:{pitch:.6,yaw:.3,answer:2.5,stiff:2.0,limit:3.8,induced:.11},sparrow:{pitch:1.05,yaw:.52,answer:6,stiff:2.7,limit:5,induced:.09},solo:{pitch:.95,yaw:.5,answer:5.5,stiff:2.6,limit:5.2,induced:.08},duo:{pitch:.72,yaw:.36,answer:3.4,stiff:2.2,limit:4.4,induced:.14}};
+const HANDLING={mariner:{pitch:.85,yaw:.48,answer:4.8,stiff:2.6,limit:4.4,induced:.085},atlas:{pitch:.6,yaw:.3,answer:2.5,stiff:2.0,limit:3.8,induced:.11},sparrow:{pitch:1.05,yaw:.52,answer:6,stiff:2.7,limit:5,induced:.09},solo:{pitch:.95,yaw:.5,answer:5.5,stiff:2.6,limit:5.2,induced:.08},duo:{pitch:.72,yaw:.36,answer:3.4,stiff:2.2,limit:4.4,induced:.14}};
 /* what each assistance level allows */
 const ASSIST={full:{bank:.785,over:.9},mid:{bank:1.309,over:1.1},off:{bank:null,over:1.25}};
 const AOA_STALL=.27;
@@ -7311,7 +7322,8 @@ let flying=null; /* the aircraft you are sitting in */
 if(settings.flyAssist!=='mid'&&settings.flyAssist!=='off')settings.flyAssist=settings.flyAssist===false?'off':'full';
 const ASSIST_OPTS=[['full','Assisted'],['mid','Intermediate'],['off','Unrestricted']];
 const saveSettings=()=>store.set(PREFIX+'settings',settings);
-const planeAt=p=>p.y<=.01;
+/* on the ground, or for a floatplane at sea, on the water */
+const planeAt=p=>p.y<=(specA(p).floats&&!onLandAt(p.x,p.z)?SEA_Y:0)+.01;
 const stallSpeed=p=>specA(p).vs*(1-.07*fc.flapPos)*Math.sqrt(loadFactor(p));
 function planeHit(x,z,y,r){
   if(Math.abs(x)<HALF-r&&Math.abs(z)<HALF-r){
@@ -7330,6 +7342,7 @@ const PLANE_SHAPE={
   solo:[[0,3.1,0,-1.4,.72],[0,-1.4,0,-4.2,.3],[-1.7,-3.9,1.7,-3.9,.3],[-1.35,.3,1.35,.3,.2]],
   sparrow:[[0,3.1,0,-1.4,.7],[0,-1.4,0,-4.2,.3],[-1.7,-3.9,1.7,-3.9,.3],[-4.5,.15,4.5,.15,.65]],
   duo:[[0,4.9,0,-1.5,.74],[0,-1.5,0,-4.5,.32],[-2,-4.2,2,-4.2,.35],[-5.6,.2,5.6,.2,.7],[-2.05,1.7,-2.05,-.3,.45],[2.05,1.7,2.05,-.3,.45]],
+  mariner:[[0,3.2,0,-1.4,.75],[0,-1.4,0,-4.2,.3],[-1.7,-3.9,1.7,-3.9,.3],[-1.35,2.6,-1.35,-2.3,.34],[1.35,2.6,1.35,-2.3,.34]],
   falcon:[[0,4.9,0,-5.3,.66],[-4.6,-1.9,0,.6,.35],[4.6,-1.9,0,.6,.35],[-1.9,-4.9,1.9,-4.9,.3]],
   atlas:[[0,5.3,0,-2.8,1],[0,-2.8,0,-6.4,.45],[-2.8,-6,2.8,-6,.4],[-1.7,.2,1.7,.2,.4]]};
 /* how far a spot is from the skin of one aircraft: zero or less means inside it */
@@ -7355,18 +7368,21 @@ const rpmOf=()=>!fc.on&&fc.rpm>.03?Math.round(fc.rpm*70)*10:fc.on&&flying&&specA
 function setTrim(p,v){p.trim=Math.round(clamp(v,-1,1)*10)/10;paintFly()}
 /* ---------- getting in and out ---------- */
 function board(p){
-  if(!p)return;const i=av().planes.indexOf(p);av().active=i;closeAv();closeCard();flying=p;
+  if(!p||dying)return;if(p.svc){toast(p.svc.stage==='ready'?'Collect it at the maintenance hangar first':'It is with the recovery service');return}if(isSunk(p)){toast('It has sunk: arrange recovery at the hangar');return}
+  const i=av().planes.indexOf(p);av().active=i;closeAv();closeCard();flying=p;
   fc.flaps=fc.flapPos=0;fc.ab=false;fc.sbOn=false;fc.sb=0;fc.abGlow=0;fc.panel=false;fc.x=fc.y=fc.brake=0;fc.kp=fc.kr=fc.kyaw=fc.cp=fc.cr=fc.cy=0;fc.stall=false;fc.cockpit=false;fc.gearDown=true;fc.gear=1;
   if(planeAt(p)){fc.on=false;fc.thr=0;fc.rpm=0;p.v=p.g=p.th=p.ph=0;p.off=[];p.feather=[];engReset(p,false)}
   else{ /* coming back to an aircraft in the air: it is exactly as it was left */
     fc.on=p.fuel>0&&Array.from({length:engCount(p)},(_,k)=>!engOff(p,k)).some(x=>x);fc.thr=fc.on?.75:0;fc.rpm=fc.on?.85:0;engReset(p,fc.on);
     fc.flaps=fc.flapPos=p.flaps||0;fc.gearDown=!specA(p).gear||p.gearUp===false;fc.gear=fc.gearDown?1:0}
+  if(isFloat(p)&&onWater(p)){fc.gearDown=false;fc.gear=0;p.gearUp=true}
   look.yaw=0;look.pitch=.18;look.idle=9;camF=null;setMode('fly');paintFly();
   toast(planeAt(p)?'Press Start, then push the throttle up to taxi.':'Back in the cockpit.');
 }
 function exitPlane(){
-  const p=flying;if(!p)return;if(!planeAt(p)){toast('Land before getting out');return}if(p.v>1.2){toast('Stop the aircraft first');return}
+  const p=flying;if(!p||dying)return;if(impact){toast('Hold on until it stops');return}if(p.wreck?.water){closeAv();swimOut(p);return}if(!planeAt(p)){toast('Land before getting out');return}if(p.v>1.2){toast('Stop the aircraft first');return}
   p.v=0;fc.on=false;fc.thr=0;fc.rpm=0;
+  if(isFloat(p)&&!onLandAt(p.x,p.z)){swimOut(p);toast('🏊 Swim to the shore or a dock');return}
   for(const[side,fwd]of[[1.6,1.9],[-1.6,1.9],[1.9,-1.9],[-1.9,-1.9],[2.2,2.6],[-2.2,2.6],[3,.3],[-3,.3],[0,-7.5],[0,7]]){const x=p.x-Math.cos(p.h)*side+Math.sin(p.h)*fwd,z=p.z+Math.sin(p.h)*side+Math.cos(p.h)*fwd;
     if(!solid(x,z,.36)&&planeGap(p,x,z)>.32&&!hitsPlane(x,z,.32)){me.x=x;me.z=z;me.y=me.vy=me.base=0;me.pose=0;me.h=look.yaw=p.h;setMode('walk');return}}
   toast('No room to open the door');
@@ -7382,6 +7398,10 @@ function flight(dt){
   tutCheck();flyHud();glidePanel();groundAdvice();paintPanel();drawDash(dt);
 }
 function step(p,dt){
+  if(impact&&impact.p===p)return crashStep(p,dt);
+  if(specA(p).floats){waterEffects(p,dt);if(planeAt(p)&&!onLandAt(p.x,p.z)&&!p.wreck){p.y=-1.4;p.gearUp=!fc.gearDown}}
+  if(dying)return;
+  if(p.wreck){fc.on=false;fc.thr=0;fc.rpm=0;p.v=0;return} /* a wreck does not start */
   fc.flapPos+=clamp(fc.flaps-fc.flapPos,-dt*.9,dt*.9); /* flaps travel, they do not jump */
   if(planeAt(p))fc.wheel=((fc.wheel||0)+p.v*dt/.28)%(Math.PI*2);
   const s=specA(p),ground=planeAt(p),lf=loadFactor(p),burner=s.fighter&&fc.ab&&fc.on;
@@ -7401,23 +7421,25 @@ function step(p,dt){
   const sx=clamp(fc.cr+fc.cy,-1,1),up=fc.cp;
   fc.ail=fc.cr;fc.elev=fc.cp;fc.rud=fc.cy;
   if(ground){
-    const pave=paved(p),fr=pave?.3:1;
-    let a=F*thr-k*drag*p.v*p.v-(fc.brake?s.fighter?9:6:0)-(s.jet&&!s.fighter&&fc.brake&&fc.on&&thr<.05&&p.v>4?2.5:0)/* beta: the propeller helps stop it */-(p.park?8:0)-(p.v>.05?fr:0);
+    const floats=!!s.floats,wet=floats&&!onLandAt(p.x,p.z),pave=paved(p),fr=wet?0:pave?.3:1;
+    let a=F*thr-k*drag*p.v*p.v-(fc.brake?s.fighter?9:6:0)-(s.jet&&!s.fighter&&fc.brake&&fc.on&&thr<.05&&p.v>4?2.5:0)/* beta: the propeller helps stop it */-(p.park&&!wet?8:0)-(p.v>.05?fr:0)-(wet&&p.v>.02?waterDrag(p,fc.gear):0);
     /* brake held at a standstill with no power: the aircraft is pushed back */
-    const push=fc.brake&&!p.park&&p.v<.3&&thr<.02;
+    const push=!wet&&fc.brake&&!p.park&&p.v<.3&&thr<.02;
     p.v=Math.max(0,p.v+a*dt);
     const spd=push?-1.6:p.v;
-    p.h-=sx*(push?-.5:Math.min(1,p.v/4)*(p.v>18?.22:p.v>9?.5:.8))*dt;
+    p.h-=sx*(push?-.5:wet?(p.v<10?Math.max(fc.on?.45:0,Math.min(.55,p.v/5)):.28):Math.min(1,p.v/4)*(p.v>18?.22:p.v>9?.5:.8))*dt; /* water rudders, then the air rudder */
     fc.steer=-sx*.45;
     p.th+=((p.v>vs*.7&&up>.1?up*.24:0)-p.th)*Math.min(1,dt*2.5);p.ph*=Math.exp(-dt*8);p.g=0;fc.stall=false;
     if(spd){const nx=p.x+Math.sin(p.h)*spd*dt,nz=p.z+Math.cos(p.h)*spd*dt,fx=Math.sin(p.h)*3.2*Math.sign(spd),fz=Math.cos(p.h)*3.2*Math.sign(spd);
-      if(!onLandAt(nx,nz))return crash(p,'Rolled into the sea');
+      if(!onLandAt(nx,nz)){if(!floats)return crash(p,'Rolled into the sea');p.y=-1.4}
+      else if(floats){if(wet&&fc.gear<.5){p.v=0;if(fc.warned<=0){fc.warned=3;toast('⚠️ Gear down for land: put the wheels down to run up the beach')}return}p.y=0}
       if(planeHit(nx+fx,nz+fz,.2,1.6)||wingHit(p,nx,nz)&&!wingHit(p,p.x,p.z)||vehicles(null).some(o=>Math.hypot(o.x-nx,o.z-nz)<3.4)){
         if(p.v>22)return crash(p,'Collision on the ground');
         if(p.v>5){const d=hurt(p,(p.v-5)*3,'Taxi collision');if(d)toast('💥 Collision: -'+d+'% condition');sfx('land')}p.v=0;return}
       p.x=nx;p.z=nz}
-    if(!pave&&p.v>15&&fc.on&&thr>.2)hurt(p,dt*1.2,'Fast taxiing on rough ground');
-    if(p.v>vs*1.02&&p.th>.07&&fc.on&&p.cond>=AV.dmg.grounded){p.y=.12;p.g=.03;fc.air=0;sfx('jump')}
+    if(!wet&&!pave&&p.v>15&&fc.on&&thr>.2)hurt(p,dt*1.2,'Fast taxiing on rough ground');
+    fc.warned-=wet?dt:0;
+    if(p.v>vs*1.02&&p.th>.07&&fc.on&&p.cond>=AV.dmg.grounded){p.y+=.12;p.g=.03;fc.air=0;sfx('jump')}
     return;
   }
   fc.air+=dt;fc.steer*=Math.exp(-dt*4);
@@ -7447,11 +7469,13 @@ function step(p,dt){
 function groundAdvice(){
   const p=flying,w=fq('#fWarn');let t='';
   if(p&&planeAt(p)){
-    if(p.cond<AV.dmg.grounded)t=`⚠️ Damaged (${Math.round(p.cond)}%): engine power is limited and you cannot take off. ${atHomeField(p)?'Repair it in the hangar.':'Stop, then Menu → Emergency patch.'}`;
+    if(p.wreck)t=p.wreck.water?'💦 Ditched: press Exit and swim for land':'🛠️ Wrecked: press Exit. Recovery is at your maintenance hangar';
+    else if(p.cond<AV.dmg.grounded)t=`⚠️ Damaged (${Math.round(p.cond)}%): engine power is limited and you cannot take off. ${atHomeField(p)?'Repair it in the hangar.':'Stop, then Menu → Emergency patch.'}`;
     else if(fc.on&&p.fuel<=0)t='⛽ No fuel';
     else if(p.park&&fc.thr>.15)t='🅿️ The parking brake is on';
     else if(fc.on&&fc.thr>.8&&p.v>stallSpeed(p)*1.02&&p.th<.07)t=document.body.classList.contains('desktop')?`Hold ${keyFor('fly','up')} to lift off`:settings.flyPush?'Push the stick up to lift off':'Pull the stick down to lift off';
   }
+  if(p&&!t&&!p.wreck)t=floatAdvice(p);
   if(p&&!planeAt(p)){const ft=p.y*FT,max=maxAltFt(p),n=max.toLocaleString('en-US')+' ft';
     if(fc.thin)t='🛑 Above max altitude ('+n+'): STALL. Let the nose drop';
     else if(ft>max-MAX_ALT.warn)t='⚠️ Approaching max altitude ('+n+'): stall imminent'}
@@ -7459,14 +7483,14 @@ function groundAdvice(){
 }
 const atHomeField=p=>inPort(p);
 /* what a touchdown did, from how the aircraft was actually flying */
-function judge(p,fpm){
+function judge(p,fpm,water){
   const D=AV.dmg,s=specA(p),why=[];let dmg=0;const add=(v,w)=>{if(v>0){dmg+=v;why.push(w)}};
   add((fpm-D.safeFpm)*D.perFpm,'hard landing');add((p.v-s.vs*D.fast)*1.5,'landing too fast');add((Math.abs(p.ph)-D.bank)*80,'wing low on touchdown');
-  add(s.gear&&fc.gear<.9?D.gearUp:0,'landing gear up');add(p.th<-.08?D.prop:0,'propeller strike');const rough=Math.max(24,s.vs*1.3);add(!paved(p)&&p.v>rough?(p.v-rough)*.8:0,'rough ground');
+  add(s.gear&&!water&&fc.gear<.9?D.gearUp:0,'landing gear up');add(p.th<-.08?D.prop:0,'propeller strike');const rough=Math.max(24,s.vs*1.3);add(!water&&!paved(p)&&p.v>rough?(p.v-rough)*.8:0,'rough ground');
   return{dmg:Math.round(dmg),why,rating:D.ratings.find(([lim])=>fpm<lim)[1]};
 }
 function touchdown(p,floor){
-  if(floor<0)return crash(p,'Ditched in the sea');
+  if(floor<0)return isFloat(p)?waterTouchdown(p):crash(p,'Ditched in the sea');
   const fpm=Math.round(Math.max(0,-p.v*Math.sin(p.g))*196.85),r=judge(p,fpm);
   p.y=0;fc.lastFpm=fpm;
   if(fpm>1500||r.dmg>=60||Math.abs(p.ph)>.8)return crash(p,'Heavy impact: '+(r.why.join(', ')||'dived into the ground'),r.dmg);
@@ -7476,11 +7500,8 @@ function touchdown(p,floor){
 }
 /* ---------- recovery: nobody is ever stuck, and nothing is free ---------- */
 function crash(p,cause,dmg=60){
-  const dev=Dev.flags().nodamage,tough=dev||freeOpt('noDmg'),was=p.cond;if(tough)dmg=0;
-  if(audio())damageSound();
-  const before=p.cond;p.cond=tough?was:Math.max(10,Math.min(p.cond-dmg,35));p.cause=cause;
-  /* with developer no-damage on, a crash only puts you back: no fee, and the cargo and contract stay */
-  const lost=dev?0:cargoCount(p),job=dev?null:p.job;if(!dev){p.cargo={};delete p.job}p.off=[];p.feather=[];recover(p,cause,dev?0:AV.dmg.recoveryRate,(lost?' The '+lost+' cargo units aboard were lost.':'')+(job?' The '+job.name.toLowerCase()+' contract is cancelled.':'')+' Condition '+Math.round(before)+'% → '+Math.round(p.cond)+'%.');
+  if(!mpv){if(!impact)startCrash(p,cause,dmg);return} /* a visitor's loan aircraft is only ever temporary */
+  if(audio())damageSound();p.cond=100;recover(p,cause,0,'');
 }
 function recover(p,cause,rate,extra){
   const d=islandNear(p.x,p.z),c=islandCentre(d),home=!portFrame()?false:Math.hypot(p.x-portFrame().x,p.z-portFrame().z)<Math.hypot(p.x-c.x,p.z-c.z);
@@ -7499,7 +7520,7 @@ const turnAbout=(v,axis,a)=>{const c=Math.cos(a),s=Math.sin(a),d=dot(axis,v)*(1-
 function flyCam(dt){
   const p=flying,air=!planeAt(p),base=p.y;
   const extra={focus:[p.x,p.z],radius:70,fogFar:air?3600:Math.max(900,Q.draw*1.6),far:14000,near:p.y>40?2:.4};
-  const a=drawAngles(p),F=planeFrame(p.x,p.y,p.z,a.h,a.pitch,a.roll,fc.squat),f=qRot(F.q,[0,0,1]),u=qRot(F.q,[0,1,0]),l=qRot(F.q,[1,0,0]);
+  const a=drawAngles(p),F=planeFrame(p.x,floatY(p,p.y,fc.gear),p.z,a.h,a.pitch,a.roll,fc.squat),f=qRot(F.q,[0,0,1]),u=qRot(F.q,[0,1,0]),l=qRot(F.q,[1,0,0]);
   if(look.idle>(fc.cockpit?2.5:1.6)){const k=ease(3,dt);look.yaw=turnTo(look.yaw,0,k);look.pitch+=((fc.cockpit?.17:.18)-look.pitch)*k}
   if(fc.cockpit){const eye=F.at(PLANE[p.type].eye);
     /* look around inside the aircraft: turn about the cabin's own up and side axes */
@@ -7537,7 +7558,7 @@ function avEmit(cam,near){
   if(mode!=='build'){const f=portFrame();if(f&&portOpen()&&near(f.x,f.z)<600){const q=f.at(-150,8);emitSock(q.x,5.45,q.z)}
     if(city.av?.port||city.av?.planes.length){const d=islandNear(cam.eye[0],cam.eye[2]),c=islandCentre(d);if(near(c.x,c.z)<900)emitSock(c.x-96,5.45,c.z-58)}}
   tierEmit(cam,near);
-  if(city.av?.port&&portOpen()){terminalEmit(portFrame(),cam);guideEmit()}
+  if(city.av?.port&&portOpen()){terminalEmit(portFrame(),cam);guideEmit();deskEmit(portFrame())}
   for(const p of city.av?.planes||[]){const d=Math.hypot(p.x-cam.eye[0],p.y-cam.eye[1],p.z-cam.eye[2]),mine=mode==='fly'&&p===flying;if(!mine&&d>(topView()?4000:1500))continue;
     /* cabin doors open when you come up to a parked aircraft, and close when the engine is to be started */
     const parked_=p.y<=.01&&p.v<.3,open=parked_&&(unloading?.plane===p||(mine?!fc.on:mode==='walk'&&Math.hypot(me.x-p.x,me.z-p.z)<6))?1:0;
@@ -7548,10 +7569,11 @@ function avEmit(cam,near){
     if(p.cond<AV.dmg.grounded&&mine&&fc.on&&mode==='fly'&&Math.random()<.25){const e=planeFrame(p.x,p.y,p.z,p.h,p.th,p.ph).at([specA(p).gear?2.05:0,1.25,specA(p).gear?1.6:2.7]);spawn('smoke',e[0],e[1],e[2],(Math.random()-.5),.8,(Math.random()-.5),.25,1,2.2)}
     if(unloading?.plane===p&&specA(p).locker&&!bagOpen.get(p))bagOpen.set(p,{now:0,want:true});
     const bag=bagOpen.get(p);if(bag){if(unloading?.plane===p)bag.want=true;else if(!parked_||mine)bag.want=false;bag.now+=clamp((bag.want?1:0)-bag.now,-.05,.05)}
-    if(!mine){emitPlane(p.type,lookOf(p),p.x,p.y,p.z,p.h,{damage:hurtLvl,pitch:p.th,roll:p.ph,gear:1,pilot:p.y>0,door:now_,bag:bag?.now||0,load:p.type==='atlas'?loadStep(p):0},d);continue}
-    const a=drawAngles(p),o={damage:hurtLvl,pitch:a.pitch,roll:a.roll,spin:fc.spin*3,on:fc.on,rpm:fc.rpm,gear:specA(p).gear?fc.gear:1,flaps:fc.flapPos/2,ail:fc.ail,elev:fc.elev,rud:fc.rud||0,
+    const W=wreckDraw(p);if(W.damage&&isSunk(p))continue;if(!p.wreck)W.y=floatY(p,W.y,mine?fc.gear:p.gearUp?0:1);
+    if(!mine){emitPlane(p.type,lookOf(p),p.x,W.y,p.z,p.h,{damage:W.damage??hurtLvl,pitch:W.pitch??p.th,roll:W.roll??p.ph,gear:isFloat(p)&&!p.wreck&&p.gearUp?0:W.gear,pilot:!p.wreck&&p.y>0,door:now_,bag:bag?.now||0,load:p.type==='atlas'?loadStep(p):0},d);continue}
+    const a=p.wreck?{h:p.h,pitch:W.pitch,roll:W.roll}:drawAngles(p),o={damage:W.damage??hurtLvl,pitch:a.pitch,roll:a.roll,spin:fc.spin*3,on:fc.on,rpm:fc.rpm,gear:p.wreck?W.gear:specA(p).gear?fc.gear:1,flaps:fc.flapPos/2,ail:fc.ail,elev:fc.elev,rud:fc.rud||0,
       eng:propStates(),ab:fc.abGlow||0,sb:fc.sb||0,wheel:fc.wheel,steer:fc.steer,squat:fc.squat,door:now_,pilot:!fc.cockpit,inside:fc.cockpit,trim:p.trim||0,lamps:fc.lights&&(fc.on||sky().night>.4)?{...fc.lamps,strobe:fc.lamps.strobe&&fc.on}:null,thr:fc.thr,fuel:p.fuel/tankMax(p),load:p.type==='atlas'?loadStep(p):0};
-    emitPlane(p.type,lookOf(p),p.x,p.y,p.z,a.h,o,d);if(fc.cockpit)emitCockpit(p.type,lookOf(p),p.x,p.y,p.z,a.h,o)}
+    emitPlane(p.type,lookOf(p),p.x,W.y,p.z,a.h,o,d);if(fc.cockpit)emitCockpit(p.type,lookOf(p),p.x,W.y,p.z,a.h,o)}
 }
 const doorOf=new WeakMap(),doorWant=new WeakMap();
 /* ---------- the instruments ---------- */
@@ -7618,7 +7640,7 @@ tapBtn('fExit',()=>exitPlane());
 tapBtn('fFlap',()=>{fc.flaps=(fc.flaps+1)%3});
 tapBtn('fAB',()=>abToggle());
 tapBtn('fSB',()=>sbToggle());
-tapBtn('fGear',()=>{if(planeAt(flying)){toast('The gear stays down on the ground');return}fc.gearDown=!fc.gearDown});
+tapBtn('fGear',()=>{if(planeAt(flying)&&!(isFloat(flying)&&!onLandAt(flying.x,flying.z))){toast('The gear stays down on the ground');return}fc.gearDown=!fc.gearDown});
 hold('fBrake',()=>fc.brake=1,()=>fc.brake=0);
 function paintFly(){if(!flying)return;fq('#fEng').innerHTML=`${fc.on?'⏹️':'🔑'}<small>${fc.on?'Stop':'Start'}</small>`;fq('#fFlap small').textContent='Flaps '+fc.flaps;
   fq('#fGear').classList.toggle('hide',!specA(flying).gear);fq('#fGear small').textContent=fc.gearDown?'Gear ▼':'Gear ▲';fq('#fGear').classList.toggle('on',!fc.gearDown);paintPanel()}
@@ -7634,7 +7656,7 @@ function flyHud(){
   const hdg=((Math.round((Math.PI-p.h)*180/Math.PI)%360)+360)%360,vs=planeAt(p)?0:Math.round(p.v*Math.sin(p.g)*FT*60/10)*10;
   const mins=p.fuel/burnRate(p)/60,range=p.fuel/burnRate(p)*cruiseMs(p)/1000;
   const cell=(k,v,w)=>`<div${w?' class="warn"':''}><small>${k}</small>${v}</div>`;
-  const html=cell('KNOTS',Math.round(p.v/KT),fc.stall)+cell('ALT ft',Math.round(p.y*FT))+cell('HDG',String(hdg).padStart(3,'0')+'°')+cell('V/S fpm',(vs>0?'+':'')+vs,vs<-900)
+  const html=cell('KNOTS',Math.round(p.v/KT),fc.stall)+cell('ALT ft',Math.round(Math.max(0,p.y)*FT))+cell('HDG',String(hdg).padStart(3,'0')+'°')+cell('V/S fpm',(vs>0?'+':'')+vs,vs<-900)
     +cell('FUEL',p.fuel.toFixed(1)+' <em>'+Math.floor(mins)+'m · '+range.toFixed(0)+'km</em>',p.fuel/tankMax(p)<.2)+cell('THR',Math.round(fc.thr*100)+'% <em>'+(engCount(p)>1?engState().slice(0,2).map((e,i)=>engRunning(p,i)?rpmOf():0).join('/'):rpmOf())+'</em>')+cell('FLAPS',fc.flaps)+cell('GEAR',!specA(p).gear?'Fixed':fc.gear>.95?'Down':fc.gear<.05?'Up':'…',specA(p).gear&&fc.gear<.9&&p.y<60&&p.g<0)
     +cell(dest.name.toUpperCase(),(dist/1000).toFixed(1)+' km')+cell('ETA',eta===null?'–':Math.floor(eta/60)+':'+String(Math.floor(eta%60)).padStart(2,'0'))+(p.trim?cell('TRIM',(p.trim>0?'▲ ':'▼ ')+Math.abs(Math.round(p.trim*10))):'')+(p.park?cell('BRAKE','PARK',true):'')
     +(p.cond<100?cell('COND',Math.round(p.cond)+'%',p.cond<AV.dmg.minor):'')
@@ -8090,7 +8112,7 @@ function sharkShow(){
   shark.a=best;shark.x=me.x+Math.cos(best)*38;shark.z=me.z+Math.sin(best)*38;shark.dir=Math.random()<.5?1:-1;
 }
 function sharkStep(dt){
-  if(!shark.on)return;
+  if(!shark.on||shark.attack||dying)return;
   const T=swim.danger,leaving=shark.leaving>0;
   if(leaving){shark.leaving+=dt;shark.d+=dt*5;shark.y-=dt*.25;if(shark.leaving>5){shark.on=false;return}}
   else{shark.d=T<SWIM.warn?lerpNum(38,15,clamp((T-SWIM.appear)/(SWIM.warn-SWIM.appear),0,1)):lerpNum(15,1.2,clamp((T-SWIM.warn)/(SWIM.reach-SWIM.warn),0,1));
@@ -8111,39 +8133,44 @@ function emitShark(){
   const h1=h+Math.sin(s-1)*.2,[mx,mz]=at(shark.x,shark.z,h,.35);emit(P.mid,mx,shark.y,mz,h1,1);
   const h2=h1+Math.sin(s-2)*.34,[tx,tz]=at(mx,mz,h1,.9);emit(P.tail,tx,shark.y,tz,h2,1);
 }
-function sharkReset(){if(shark.on&&!shark.leaving)shark.leaving=.01;swim.danger=0;swim.safe=0}
+function sharkReset(){shark.attack=0;shark.bit=0;if(shark.on&&!shark.leaving)shark.leaving=.01;swim.danger=0;swim.safe=0}
 
 /* ---------- the warning strip ---------- */
 const seaWarn=el('div',undefined,document.body,'hide');seaWarn.id='seaWarn';seaWarn.setAttribute('role','status');
 function seaBanner(text,urgent){seaWarn.classList.toggle('hide',!text);seaWarn.classList.toggle('urgent',!!urgent);if(seaWarn.textContent!==text)seaWarn.textContent=text}
 function dangerStep(dt){
   if(mode!=='walk'||mpRide||me.pose||Dev.flags().noclip){if(swim.danger)sharkReset();return}
+  if(freeOpt('noShark')){if(swim.danger)sharkReset();return}
+  if(shark.attack){attackStep(dt);return}
   if(avOpen()||modalOpen()||paused)return; /* a menu never stops the clock or clears it */
   if(swim.on&&sharkWater(swim.kind)){
     const was=swim.danger;swim.danger+=dt;swim.safe=0;
     if(was===0)toast('🌊 Deep water. Sharks swim out here: do not stay in too long.');
     if(!shark.on&&swim.danger>=SWIM.appear||shark.leaving&&swim.danger>=SWIM.appear){sharkShow();if(audio())tone(70,0,.9,.18,'sine','effects',55)}
     if(swim.danger>=SWIM.warn){shark.beat-=dt;if(shark.beat<=0){shark.beat=lerpNum(.75,.3,(swim.danger-SWIM.warn)/5);if(audio()){tone(62,0,.16,.3,'sine');tone(55,.17,.18,.22,'sine')}if(navigator.vibrate&&settings.haptics)navigator.vibrate(40)}}
-    if(swim.danger>=SWIM.reach)return sharkCatch();
+    if(swim.danger>=SWIM.reach)return sharkAttack();
   }else if(swim.danger){
     if(swim.on){swim.safe+=dt;if(swim.safe>SWIM.calm)sharkReset();else if(shark.on&&!shark.leaving)shark.leaving=.01}
     else sharkReset(); /* dry land, a dock, or wading in the shallows */
   }
 }
-/* the nearest dry place to wake up: a dock or a beach */
-function safeShore(x,z){
-  const spots=[[clamp(x,-HALF-250,HALF+250),clamp(z,-HALF-250,HALF+250)]];
-  for(const d of AV.islands){const c=islandCentre(d);spots.push([c.x,clamp(z,c.z+d.rz-5,c.z+d.rz+60)])}
-  return spots.sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0];
+/* the last moment: a lunge, a splash, and under. No way out once it has started. */
+function sharkAttack(){
+  if(!shark.on)sharkShow();shark.attack=.001;releaseAll();clearInput();
+  if(Math.hypot(shark.x-me.x,shark.z-me.z)>9){shark.x=me.x+Math.cos(shark.a)*8;shark.z=me.z+Math.sin(shark.a)*8}
+  if(audio()){tone(55,0,1.4,.35,'sawtooth','effects',95);tone(82,.3,1,.25,'sine')}
 }
-function sharkCatch(){
-  const[x,z]=safeShore(me.x,me.z);splash(me.x,me.z,16,1.6);ripple(me.x,me.z,5);
-  swim.danger=0;swim.on=false;shark.on=false;seaBanner('');releaseAll();clearInput();
-  Object.assign(me,{x,z,y:0,vy:0,vx:0,vz:0,base:seaFloor(x,z),moving:false});camSm.on=false;
-  blackOut();if(audio())hiss(0,.9,.25,500,.5,'lowpass');saveNow();
-  const box=avPanel('🛟 Pulled from the water');note(box,'A shark got too close. You were fished out and brought back to dry land, unhurt. Your aircraft, vehicles and cargo are where you left them.');act(box,'OK',closeAv,true);
+function attackStep(dt){
+  const t=shark.attack+=dt,dx=me.x-shark.x,dz=me.z-shark.z,l=Math.hypot(dx,dz);
+  shark.h=turnTo(shark.h,Math.atan2(dx,dz),ease(9,dt));
+  if(l>1.3&&!shark.bit){const step=Math.min(l-1.2,dt*12);shark.x+=dx/l*step;shark.z+=dz/l*step;shark.y+=(SEA_Y-.02-shark.y)*ease(4,dt)}
+  shark.swish+=dt*13;
+  if(!shark.bit&&(l<=1.35||t>1.2)){shark.bit=t;splash(me.x,me.z,30,2.6);ripple(me.x,me.z,6,2);ripple(me.x,me.z,3,1.4);camShake=1;if(audio()){hiss(0,.9,.4,600,.5,'lowpass');tone(48,0,.5,.3,'square')}if(navigator.vibrate&&settings.haptics)navigator.vibrate([90,40,200])}
+  if(shark.bit){me.base-=dt*2.1;shark.y-=dt*1.1;if(Math.random()<.5)splash(me.x,me.z,3,1)}
+  seaBanner('');
+  if(shark.bit&&t-shark.bit>.55){shark.attack=0;shark.bit=0;const at=[me.x,SEA_Y,me.z];swim.danger=0;saveNow();
+    die({kind:'shark',title:'🦈 Shark encounter',lines:['A shark got too close in open water.','Your aircraft, vehicles and cargo are where you left them.'],at,dur:2.6})}
 }
-function blackOut(){fader.style.transition='none';fader.style.opacity=1;void fader.offsetWidth;fader.style.transition='opacity 1.4s ease-in .5s';fader.style.opacity=0}
 function oceanTick(dt){
   swimStep(dt);dangerStep(dt);sharkStep(dt);
   const T=swim.danger,live=mode==='walk'&&!wmap;
@@ -8345,6 +8372,321 @@ function guideEmit(){
   const f=portFrame(),[a,b]=f.local(p.x,p.z),R=taxiRoute(a,b,n.bay);let carry=(performance.now()/120)%6,count=0;
   for(let i=1;i<R.length&&count<60;i++){const[x0,z0]=R[i-1],[x1,z1]=R[i],len=Math.hypot(x1-x0,z1-z0);if(len<.1)continue;const h=Math.atan2(x1-x0,z1-z0);
     for(;carry<len&&count<60;carry+=6,count++){if(i===1&&carry<7)continue;const q=f.at(x0+(x1-x0)*carry/len,z0+(z1-z0)*carry/len);emit(arrowMesh(),q.x,.3,q.z,f.r+h,1.6,null)}carry-=len}
+}
+
+/* ===================== crashes, wrecks, death and the recovery service =====================
+   Nothing teleports. A crashed aircraft slides to rest where it came down and stays there until
+   its owner pays to have it recovered. p.wreck = the state of the airframe, p.svc = an order. */
+const REC_BASE={solo:500,sparrow:750,duo:1200,mariner:1000,atlas:2500};
+const REP_RATE={solo:18,sparrow:25,duo:45,mariner:35,atlas:85};
+const FLOAT_MS=35000,SINK_MS=25000;
+const sunkDepth=p=>p.wreck?.water?clamp((Date.now()-p.wreck.t-FLOAT_MS)/SINK_MS,0,1):0;
+const isSunk=p=>sunkDepth(p)>=1;
+const devPlane=p=>!!(p.dev||specA(p).dev);
+const regOf=p=>'KY-'+(p.look?.reg||{solo:'LRK',sparrow:'SPW',duo:'HRN',atlas:'ATL',falcon:'F17'}[p.type]||p.type.slice(0,3).toUpperCase());
+
+/* ---------- how bad was it ---------- */
+function crashMeasure(p,cause){
+  const vs=stallSpeed(p),V=p.v,fpm=Math.max(0,-V*Math.sin(p.g||0))*196.85,bank=Math.abs(p.ph||0),steep=(p.g||0)<-.55;
+  const fatal=!freeOpt('noFatal')&&!Dev.flags().nodamage&&!freeOpt('noDmg')&&(fpm>2600||steep&&V>vs*1.3||/building|obstacle/.test(cause)&&V>vs*1.55||bank>1.6&&fpm>1200||V>vs*3.2);
+  const dmg=clamp(30+Math.max(0,fpm-600)/35+Math.max(0,V-vs)*1.1+bank*18+(fatal?30:0),28,95);
+  return{fpm,V,fatal,dmg};
+}
+let impact=null; /* the crash being played out */
+let camShake=0;
+function startCrash(p,cause,hint){
+  const m=crashMeasure(p,cause),water=!onLandAt(p.x,p.z),safe=Dev.flags().nodamage||freeOpt('noDmg'),before=p.cond;
+  const dmg=safe?0:Math.max(m.dmg,hint||0)+(water?8:0);
+  p.cond=safe?before:clamp(Math.min(before-dmg,55),5,100);p.cause=cause;
+  const air=p.y>(water?-1.4:0)+.3,g=p.g||0;
+  impact={p,cause,fatal:m.fatal,water,before,t:0,safe,vy:air?p.v*Math.sin(g):0,hv:Math.max(0,p.v*Math.cos(g))*(/building|obstacle/.test(cause)?.15:1),roll:(p.ph||0)>=0?1:-1,
+    big:m.fatal||dmg>65,hit:!air,lost:0,job:''};
+  fc.on=false;fc.thr=0;fc.rpm=0;fc.x=fc.y=0;fc.kp=fc.kr=fc.kyaw=0;fc.cockpit=false;apOff?.('crash');
+  p.wreck={t:Date.now(),water,kind:water?'ditched':'crashed',gear:!water&&dmg>35,sev:m.fatal?3:dmg>55?2:1};
+  if(!air)impactBurst();
+  if(!impact.fatal)toast(water?'💦 Brace! Ditching…':'💥 Brace for impact…');
+}
+function impactBurst(){
+  const I=impact,p=I.p;I.hit=true;camShake=I.big?1:.6;if(audio()){damageSound();if(I.big)damageSound();hiss(0,I.water?1.2:.7,.3,I.water?700:220,.5,'lowpass')}
+  if(navigator.vibrate&&settings.haptics)navigator.vibrate(I.big?[120,60,160]:80);
+  if(I.water){splash(p.x,p.z,26,2.4);ripple(p.x,p.z,9,2.4);ripple(p.x,p.z,5,1.8)}
+  else for(let i=0;i<18;i++)spawn('dust',p.x+rnd(4),.3,p.z+rnd(4),rnd(5),.5+Math.random()*2,rnd(5),.5+Math.random()*.4,1.6);
+  if(I.fatal&&!I.water&&!I.safe)for(let i=0;i<22;i++)spawn(i<9?'fire':'smoke',p.x+rnd(2),.6,p.z+rnd(2),rnd(3),1+Math.random()*3,rnd(3),.6,i<9?.7:2.4);
+}
+/* the airframe losing its speed: called instead of the flying physics */
+function crashStep(p,dt){
+  const I=impact;if(!I||I.p!==p)return;I.t+=dt;
+  const floor=I.water?SEA_Y:0;
+  if(p.y>floor+.02){I.vy-=9.81*dt;p.y=Math.max(floor,p.y+I.vy*dt);if(p.y<=floor+.02){p.y=floor;impactBurst();I.hv*=I.water?.55:.75}}
+  else{if(!I.hit)impactBurst();p.y=floor;I.hv=Math.max(0,I.hv-(I.water?19:paved(p)?9:13)*dt)}
+  const nx=p.x+Math.sin(p.h)*I.hv*dt,nz=p.z+Math.cos(p.h)*I.hv*dt;
+  if(p.y<6&&I.hv>1&&planeHit(nx+Math.sin(p.h)*3,nz+Math.cos(p.h)*3,p.y+.2,1.4)){if(I.hv>12&&!freeOpt('noFatal')&&!I.safe&&I.hv>30)I.fatal=true;I.hv=0;camShake=.8;if(audio())damageSound()}
+  else{p.x=nx;p.z=nz}
+  if(!I.water&&!onLandAt(p.x,p.z)){I.water=true;p.wreck.water=true;p.wreck.kind='ditched';p.wreck.gear=false;impactBurst()}
+  const grounded=p.y<=floor+.02,k=ease(grounded?3:1.2,dt);
+  p.th+=((grounded?I.water?-.08:-.09:p.th)-p.th)*k;p.ph+=((grounded?I.roll*(I.water?.1:.2):p.ph+I.roll*dt*.6)-p.ph)*(grounded?k:1);
+  p.v=Math.hypot(I.hv,grounded?0:I.vy);p.g=0;
+  if(grounded&&I.hv>2){if(I.water){if(Math.random()<.8)splash(p.x,p.z,4,1.3)}else if(Math.random()<.7)spawn('dust',p.x+rnd(2),.3,p.z+rnd(2),rnd(2),.6,rnd(2),.45,1.2);camShake=Math.max(camShake,.25)}
+  if(grounded&&I.hv<.3&&I.t>.8)crashRest();
+}
+/* what the impact cost the load */
+function cargoDamage(p,frac){
+  let lost=0;for(const k of Object.keys(p.cargo)){const n=Math.round(p.cargo[k]*frac);p.cargo[k]-=n;lost+=n;if(!p.cargo[k]){delete p.cargo[k];if(p.src)delete p.src[k]}}
+  let job='';if(p.job&&!p.job.pick){if(frac>=.5){job=p.job.name;lost+=p.job.units;delete p.job}}
+  return{lost,job};
+}
+function crashRest(){
+  const I=impact,p=I.p;impact=null;p.v=0;p.y=I.water?SEA_Y:0;p.off=[];p.feather=[];p.park=true;
+  const frac=I.safe?0:I.fatal?.6:I.water?.35:p.cond<=35?.2:0,c=cargoDamage(p,frac);I.lost=c.lost;I.job=c.job;
+  if(I.safe&&!I.water)p.wreck=null;
+  if(devPlane(p)&&I.safe)p.wreck=null;
+  const info=crashSummary(p,I);saveNow();hud();
+  if(I.fatal)die({kind:'crash',title:'💥 Fatal crash',lines:info,at:[p.x,p.y,p.z]});
+  else{paintFly();const box=avPanel(I.water?'💦 Ditched':'🛠️ Crash-landed');for(const t of info)note(box,t);
+    note(box,I.water?'You are unhurt. Get out before she goes under, and swim for land.':'You are unhurt. Press Exit to climb out.');act(box,'Continue',closeAv,true,'bCrashOk')}
+}
+const placeText=p=>{if(inPort(p))return'on your airport';if(isSunk(p)||p.wreck?.water)return'in the sea off '+islandNear(p.x,p.z).name;if(onIsland(p.x,p.z))return'on '+islandNear(p.x,p.z).name;
+  if(Math.abs(p.x)<=HALF&&Math.abs(p.z)<=HALF)return'in your city';return'on the coast near your city'};
+function crashSummary(p,I){
+  const q=quote(p),out=[`${I.cause}.`,`${specA(p).short} ${regOf(p)} · condition ${Math.round(I.before)}% → ${Math.round(p.cond)}% · ${placeText(p)}`];
+  const left=cargoCount(p);if(left||I.lost)out.push(`Cargo: ${left} units still aboard`+(I.lost?`, ${I.lost} destroyed`:''));
+  if(I.job)out.push(`The ${I.job.toLowerCase()} contract failed: its cargo was destroyed.`);
+  if(p.wreck&&!devPlane(p))out.push(`Recovery and repair at the maintenance hangar: about ${avCash(q.both)}.`);
+  return out;
+}
+
+/* ---------- death and respawn: one system for every cause ---------- */
+let dying=null;
+function die(o){
+  if(dying)return;closeAv();releaseAll();clearInput();dying={...o,t:0,dur:o.dur||4.2};
+  fader.style.transition='none';fader.style.opacity=0;
+}
+function deathStep(dt){
+  const D=dying;if(!D)return;D.t+=dt;
+  if(D.t>D.dur-1.4&&!D.fading){D.fading=true;fader.style.transition='opacity 1.3s';fader.style.opacity=1}
+  if(D.kind==='crash'&&D.t<2.6&&Math.random()<.3)spawn('smoke',D.at[0]+rnd(1),Math.max(D.at[1],-1.3)+1,D.at[2]+rnd(1),rnd(1),1.5,rnd(1),.4,2.2);
+  if(D.t>=D.dur)respawn();
+}
+/* a safe place for the player alone: the terminal door at home */
+function safeSpawn(){
+  const f=portFrame();if(f&&portOpen()){const q=f.at(-20,39,0);return{x:q.x,z:q.z,h:q.h}}
+  return{x:0,z:0,h:0};
+}
+function respawn(){
+  const D=dying;dying=null;const s=safeSpawn();
+  flying=null;mpRide&&mpLeaveRide?.();swim.on=false;swim.danger=0;shark.on=false;
+  Object.assign(me,{x:s.x,z:s.z,y:0,vy:0,vx:0,vz:0,base:0,pose:0,h:s.h,moving:false});look.yaw=s.h;look.pitch=.3;camSm.on=false;
+  if(mode!=='walk')setMode('walk');saveNow();hud();
+  fader.style.transition='none';fader.style.opacity=1;void fader.offsetWidth;fader.style.transition='opacity 1.2s';fader.style.opacity=0;
+  const box=avPanel(D.title);for(const t of D.lines)note(box,t);note(box,'You are back at the airport, unhurt. Anything you left behind is exactly where you left it.');act(box,'Continue',closeAv,true,'bDeathOk');
+}
+/* a slow look at what happened */
+function deathCam(dt){
+  /* the camera closes in as the shark arrives */
+  const D=dying||(shark.attack?{at:[me.x,SEA_Y,me.z],kind:'shark',t:shark.attack,yaw:look.yaw}:null);if(!D)return null;const[x,y,z]=D.at,a=(D.yaw??(D.yaw=look.yaw+2.2))+D.t*.16,r=D.kind==='shark'?7:17-D.t,h=D.kind==='shark'?3.4:6.5;
+  return{eye:[x-Math.sin(a)*r,Math.max(y,-1.4)+h,z-Math.cos(a)*r],at:[x,Math.max(y,-1.4)+.6,z],fov:.9,focus:[x,z],radius:60,fogFar:2000,far:9000,near:.3};
+}
+
+/* ---------- the recovery and repair service ---------- */
+const damaged=p=>p.cond<100;
+const stranded=p=>!!p.wreck||!inPort(p)&&planeAt(p)&&!(mode==='fly'&&p===flying);
+function repairSecs(p){const d=100-p.cond;return d<25?22:d<60?45:120}
+function quote(p){
+  const free=devPlane(p),f=portFrame(),km=f?Math.hypot(p.x-f.x,p.z-f.z)/1000:0;
+  const sea=!!p.wreck?.water||!onLandAt(p.x,p.z),isle=!sea&&onIsland(p.x,p.z),local=inPort(p);
+  const mult=sea?2.5:isle?1.75:1;
+  const rec=!p.wreck&&local?0:Math.round((REC_BASE[p.type]||0)*mult*(1+km/50)*(1+(100-p.cond)/300));
+  const rep=repairCost(p);
+  const recovery=free||freeOpt('noFees')?0:rec,repairFee=free||freeOpt('noFees')?0:rep;
+  return{recovery,repair:repairFee,both:recovery+repairFee,recSec:freeOpt('instantRecovery')?0:local?30:sea?180:isle?90:45,repSec:freeOpt('instantRepair')||free?0:repairSecs(p),sea,km,local};
+}
+const svcLeft=p=>p.svc?Math.max(0,Math.ceil((p.svc.end-Date.now())/1000)):0;
+const svcClock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function planeStatus(p){
+  if(p.svc)return p.svc.stage==='recover'?'Recovery in progress':p.svc.stage==='repair'?'Under repair':'Ready for collection';
+  if(p.wreck)return(isSunk(p)?'Sunk':p.wreck.water?'Ditched':'Crashed')+', awaiting recovery';
+  if(stranded(p)&&!(onIsland(p.x,p.z)&&paved(p))&&!(mode==='walk'&&Math.hypot(me.x-p.x,me.z-p.z)<30))return'Abandoned';
+  if(p.cond<AV.dmg.grounded)return inPort(p)?'Grounded, awaiting repair':'Grounded';
+  return p.cond<AV.dmg.minor?'Damaged but operational':'Airworthy';
+}
+function damageText(p){
+  if(p.cond>=100)return'No damage';const d=100-p.cond,parts=[];
+  if(d>8)parts.push('fuselage');if(p.wreck?.gear||d>45)parts.push(specA(p).floats?'floats':'landing gear');if(d>35)parts.push('propeller');if(d>50)parts.push('wing','engine');else if(d>20)parts.push('flight controls');
+  return (parts.length?'Damage to '+parts.join(', '):'Light scuffs')+(p.cause?' · '+p.cause:'');
+}
+/* want: 'repair' | 'recover' | 'both'; plan = put it on account */
+function orderService(p,want,plan){
+  if(mpv){toast('Only the host can order aircraft services');return false}
+  if(p.svc||mode==='fly'&&p===flying)return false;
+  const q=quote(p);if(want==='repair'&&(p.wreck?.water||!inPort(p)))return false;
+  const cost=want==='repair'?q.repair:want==='recover'?q.recovery:q.both;
+  if(!payOwn(cost,'Aircraft service',!!plan)){toast('Not enough personal money');return false}
+  const now=Date.now(),recover_=want!=='repair';
+  p.svc={want,stage:recover_?'recover':'repair',end:now+(recover_?q.recSec:q.repSec)*1000,rep:q.repSec,fee:cost};
+  saveNow();hud();serviceTick();toast(recover_?'🚚 Recovery crew on the way':'🔧 Repairs started');return true;
+}
+/* where recovered aircraft are left: the apron in front of the maintenance hangar */
+function bringHome(p){
+  const f=portFrame();if(!f)return;const i=Math.max(0,av().planes.indexOf(p)),q=f.at(AV.planes[p.type].stand,14,Math.PI);
+  const at_=inPort(p)&&!p.wreck?{x:p.x,z:p.z,h:p.h}:q;
+  if(mode==='walk'&&Math.hypot(me.x-at_.x,me.z-at_.z)<5){me.z+=8}
+  Object.assign(p,{x:at_.x,z:at_.z,h:at_.h,y:0,v:0,g:0,th:0,ph:0,park:false,trim:0,gearUp:false});p.wreck=null;
+}
+/* timestamps, so orders carry on while the game is closed */
+function serviceTick(){
+  if(title||!session||mpv||!city.av||!portOpen())return;
+  for(const p of av().planes){const s=p.svc;if(!s||s.stage==='ready')continue;
+    if(s.stage==='recover'&&Date.now()>=s.end){bringHome(p);
+      if(s.want==='both'){s.stage='repair';s.end=s.end+s.rep*1000}else{s.stage='ready';toast('🔔 '+specA(p).short+' recovered: collect it at the maintenance hangar')}saveNow()}
+    if(s.stage==='repair'&&Date.now()>=s.end){p.cond=100;p.cause='';s.stage='ready';fxEvent('complete');saveNow();toast('🔔 '+specA(p).short+' repaired: collect it at the maintenance hangar')}
+  }
+}
+function collectPlane(p){if(p.svc?.stage!=='ready')return false;delete p.svc;saveNow();hud();toast('✅ '+specA(p).short+' is yours again. Fuel is as you left it.');return true}
+function serviceMenu(){
+  const box=avPanel('🛠️ Aircraft recovery and repair');note(box,'Your money: '+myMoney()+(av().debt?' · owed on account '+avCash(av().debt):''));
+  if(!av().planes.length)note(box,'You do not own an aircraft yet.');
+  for(const p of av().planes){
+    const c=el('div',undefined,box,'city');c.dataset.svc=p.type;const img=el('img',undefined,c,'thumb planeshot');img.src=planeShot(p.type);img.alt=specA(p).name;
+    el('b',`${specA(p).short} · ${regOf(p)}`,c);
+    note(c,`${planeStatus(p)} · condition ${Math.round(p.cond)}%\n${placeText(p)}\n${damageText(p)}`);
+    if(p.svc){const s=p.svc;
+      if(s.stage==='ready')act(c,'✅ Collect aircraft',()=>{collectPlane(p);serviceMenu()},true,'sv_collect_'+p.type);
+      else{const n=note(c,'');n.id='sv_time_'+p.type;n.dataset.t=p.type}
+      continue}
+    if(mode==='fly'&&p===flying){note(c,'You are flying it.');continue}
+    const q=quote(p),away=stranded(p)&&(!inPort(p)||p.wreck),needs=away||damaged(p);
+    if(!needs)continue;
+    note(c,`Recovery ${avCash(q.recovery)} · repair ${avCash(q.repair)} · total ${avCash(q.both)}\nAbout ${svcClock((away?q.recSec:0)+(damaged(p)?q.repSec:0))} in all`);
+    const order=(want,label,cost,id,on)=>act(c,label+' · '+avCash(cost),()=>confirmBuy(label+' for '+avCash(cost)+'?',()=>orderService(p,want),serviceMenu),on,id,!freeSelf()&&wallet<cost);
+    if(!away)order('repair','Repair only',q.repair,'sv_repair_'+p.type,true);
+    else{order('recover','Recovery only',q.recovery,'sv_recover_'+p.type,false);if(damaged(p))order('both','Recovery and repair',q.both,'sv_both_'+p.type,true)}
+    /* one aeroplane and an empty pocket must never end flying for good */
+    if(av().planes.length===1&&!freeSelf()&&wallet<(away?q.recovery:q.repair))
+      act(c,'💳 Emergency payment plan: '+(away?'recover it':'repair it')+' on account',()=>confirmBuy('Put '+avCash(away?q.recovery:q.repair)+' on your account? It is repaid from delivery pay.',()=>orderService(p,away?'recover':'repair',true),serviceMenu),false,'sv_plan_'+p.type);
+  }
+  act(box,'Close',closeAv,false,'sv_close');serviceCount();
+}
+function serviceCount(){
+  let redraw=false;for(const p of av().planes){const n=$('sv_time_'+p.type);if(!n)continue;if(!p.svc||p.svc.stage==='ready'){redraw=true;continue}n.textContent=`⏱️ ${p.svc.stage==='recover'?'Recovering':'Repairing'}: ${svcClock(svcLeft(p))} left`}
+  if(redraw)serviceMenu();
+}
+setInterval(()=>{serviceTick();if(city?.av&&!$('av').classList.contains('hide'))serviceCount()},1000);
+
+/* ---------- getting out of a wreck in the water ---------- */
+function swimOut(p){
+  const c=Math.cos(p.h),s=Math.sin(p.h),reach=specA(p).floats?[2.9,3.4,5]:[5,3,6.5];let spot=null;
+  for(const d of reach){for(const[side,fwd]of[[d,.5],[-d,.5],[d,-3],[-d,-3],[0,d+3]]){const x=p.x-c*side+s*fwd,z=p.z+s*side+c*fwd;if(planeGap(p,x,z)>.9&&footSolid(x,z,.36)===false){spot=[x,z];break}}if(spot)break}
+  if(!spot)spot=[p.x-c*6,p.z+s*6];
+  const[x,z]=spot,deep=swimmingAt(x,z);flying=null;
+  Object.assign(me,{x,z,y:0,vy:0,vx:0,vz:0,pose:0,base:deep?SWIM_BASE:seaFloor(x,z),h:p.h});look.yaw=p.h;look.pitch=.35;camSm.on=false;
+  setMode('walk');splash(x,z,10,1.2);ripple(x,z,3);saveNow();toast('🏊 Swim for land, a dock or a beach');
+}
+
+/* ---------- each frame ---------- */
+function crashTick(dt){
+  deathStep(dt);camShake*=Math.exp(-dt*3.2);if(camShake<.01)camShake=0;
+  if(!city.av||paused)return;
+  for(const p of av().planes){const w=p.wreck;if(!w)continue;
+    if(w.water&&!p.svc){
+      if(mode==='fly'&&flying===p&&!impact&&sunkDepth(p)>.55&&!dying){closeAv();swimOut(p);toast('🌊 She is going under: you scrambled out')}
+      if(!isSunk(p)&&Math.random()<dt*2)ripple(p.x+rnd(3),p.z+rnd(3),3,1.8);
+    }
+    if(!w.water&&Date.now()-w.t<40000&&w.sev>1&&Math.hypot(p.x-me.x,p.z-me.z)<300&&Math.random()<dt*5)spawn('smoke',p.x+rnd(1),1.3,p.z+rnd(1),rnd(.6),1.1,rnd(.6),.3,2.5);
+  }
+}
+/* how a wreck is drawn: settled, tipped, without its wheels, going under */
+function wreckDraw(p){
+  const w=p.wreck;if(!w)return{y:p.y,gear:1,damage:null};
+  const d=sunkDepth(p);
+  return{y:p.y+(w.water?-d*3.4+Math.sin(time*1.3)*.07*(1-d):w.gear?-.5:0),gear:w.gear?0:1,damage:3,
+    roll:p.ph+(w.water?Math.sin(time*.9)*.04:0),pitch:p.th-(w.water?d*.35:0)};
+}
+/* the mechanic at the hangar's service desk */
+const deskMesh=lazy(()=>{const m=new Model();m.box(0,0,0,2.2,1,.8,0x2f6db0,0,TX.panel);m.box(0,1,0,2.4,.08,1,0xdfe3e6,11);screen(m,-.5,1.1,.1,.7,-1);plate(m,'RECOVERY',0,.62,-.46,.17,0xf2c230,0x17181b);return makeMesh(m.d)});
+const DESK={x:-58,z:45};
+function deskEmit(f){const q=f.at(DESK.x,DESK.z),r=f.at(DESK.x,DESK.z+1.1);emit(deskMesh(),q.x,.1,q.z,f.r,1,null);emit(folk(11,0,0),r.x,.11,r.z,f.r+Math.PI,1,null)}
+
+/* ===================== the Mariner 2: an original amphibious bush floatplane =====================
+   A high wing cabin built from the same parts as the Skylark, stretched upwards onto two floats,
+   with a round radial cowl, a cargo door, water rudders and wheels that wind up into the floats. */
+const MAR_LIFT=.8,MAR_DRAFT=.5;
+PLANE.mariner={...PLANE.solo,eye:[PLANE.solo.eye[0],PLANE.solo.eye[1]+MAR_LIFT,PLANE.solo.eye[2]],lift:MAR_LIFT,base:'solo'};
+let floatBuild=false;
+const liftModel=(m,dy)=>{if(m)for(let i=1;i<m.d.length;i+=13)m.d[i]+=dy;return m};
+function marinerModel(paintIx,hi){
+  floatBuild=true;let a;try{a=aircraftModel('solo',paintIx,hi)}finally{floatBuild=false}
+  planeLow=!hi;const{base,trim}=skinOf(paintIx),n=hi?22:12;
+  /* radial engine: a fat round cowl with its nine cylinders showing inside */
+  const cy=1.32;
+  pod(a.nose,0,cy,[[3.4,0,.4,.4],[3.36,0,.5,.5],[3.05,0,.56,.56],[2.7,0,.53,.53],[2.45,0,.46,.46]],trim,hi?28:12);
+  a.nose.torus([0,cy,3.39],2,.43,.055,hi?28:12,6,0xc9ced4,9);a.nose.ball(0,cy,3.2,.4,0x15171b,16,1,.3);
+  for(let i=0;i<9;i++){const t=i*6.283185/9,c=Math.cos(t),s=Math.sin(t);a.nose.tube([c*.13,cy+s*.13,3.34],[c*.36,cy+s*.36,3.34],.055,.065,8,0x6b7078,9)}
+  a.nose.tube([-.4,cy-.38,2.7],[-.52,cy-.52,2.25],.06,.06,8,0x55585e,9);
+  for(const k of['body','glass','airframe','nose','liner','furn','pilot','lampsOff'])liftModel(a[k],MAR_LIFT);
+  for(const k in a.lampsOn)liftModel(a.lampsOn[k],MAR_LIFT);
+  for(const p of Object.values(a.parts))p.at=[p.at[0],p.at[1]+MAR_LIFT,p.at[2]];
+  const g=a.airframe,part=(k,at,fn)=>{const m=new Model();fn(m);a.parts[k]={at,m}};
+  for(const s of[-1,1]){
+    const x=s*1.35,fl=new Model();
+    /* the hull of a float: sharp upturned bow, flat deck, a step under the middle and a narrow stern */
+    const rings=smoothRows([[2.95,.8,.02,.03],[2.7,.72,.14,.14],[2.2,.62,.27,.26],[1.3,.55,.31,.32],[.1,.55,.31,.32],[-.12,.6,.3,.26],[-1.3,.63,.24,.22],[-2.3,.68,.1,.13],[-2.5,.7,.02,.04]],hi?3:1);
+    skin(rings,n,(z,ang)=>({to:fl,col:Math.cos(ang)<-.45?0x2b3038:base,mat:7}));
+    skinLine(fl,rings,[[2.6,1.25],[-2.2,1.25]],.018,trim);skinLine(fl,rings,[[2.6,-1.25],[-2.2,-1.25]],.018,trim);
+    for(let i=0;i<fl.d.length;i+=13)fl.d[i]+=x;g.d.push(...fl.d);
+    g.rbox(x,.855,.35,.3,.035,2.5,.01,0x40464f); /* walkway */
+    for(const z of[2.05,-1.55]){g.tube([x-.1,.86,z],[x+.1,.86,z],.022,.022,6,0xc9ced4,9);g.tube([x-.07,.82,z],[x-.07,.87,z],.018,.018,6,0xc9ced4,9);g.tube([x+.07,.82,z],[x+.07,.87,z],.018,.018,6,0xc9ced4,9)}
+    /* support struts to the fuselage, and the spreader bar between the floats */
+    for(const z of[1.35,-.45])strut(g,[x,.82,z],[s*.5,1.68,z-.08],.038,.11,base);
+    strut(g,[x,.82,-.45],[s*.5,1.68,1.2],.026,.07,0xc9ced4);
+    for(const z of[1.35,-.45])g.tube([0,.74,z],[x,.66,z],.03,.03,7,0xc9ced4,9);
+    g.tube([x,.86,1.1],[s*.78,1.62,.72],.018,.018,6,0x8b9097,9); /* boarding step rail */
+    g.rbox(s*.95,1.12,.62,.34,.03,.2,.008,0x40464f);
+    /* wheels: a small pair at the bow, the main pair behind the step */
+    for(const[tag,z,r]of[['n',2.0,.16],['m',-.55,.21]])part('fw'+tag+(s>0?'L':'R'),[x,r,z],m=>{m.tube([0,0,0],[0,.3,0],.035,.035,8,0x8b9097,9);tyre(m,0,0,0,r,r*.7)});
+    part('wrud'+(s>0?'L':'R'),[x,.62,-2.52],m=>{m.tube([0,.06,0],[0,-.1,0],.02,.02,6,0x8b9097,9);m.rbox(0,-.36,-.09,.025,.34,.2,.01,0x2b3038)});
+  }
+  planeLow=false;return a;
+}
+/* where a parked or taxiing floatplane sits: half its floats under on water, on its wheels on land */
+const isFloat=p=>!!specA(p).floats,onWater=p=>planeAt(p)&&!onLandAt(p.x,p.z);
+function floatY(p,y,gear){
+  if(!isFloat(p)||p.wreck)return y;
+  if(!onLandAt(p.x,p.z)){const k=clamp(1-(p.y-SEA_Y)/3,0,1);return y-MAR_DRAFT*k+(planeAt(p)?Math.sin(time*1.6+p.x*.3)*.035:0)}
+  return planeAt(p)&&gear<.5?y-.2:y;
+}
+/* on the water: drag that builds to a hump, then falls away as the floats climb onto the step */
+function waterDrag(p,gear){
+  const vs=stallSpeed(p),v=p.v,k=v/vs;
+  return (k<.55?.35*Math.min(1,v/2)+k*1.5:Math.max(.45,1.18-(k-.55)*1.6))+(gear>.5?3.2:0);
+}
+function waterEffects(p,dt){
+  if(!onWater(p))return;const v=p.v,s=Math.sin(p.h),c=Math.cos(p.h);
+  p.wakeT=(p.wakeT||0)-dt;
+  if(p.wakeT>0)return;p.wakeT=v>1?.07:.9;
+  for(const side of[1,-1]){const x=p.x-c*1.35*side,z=p.z+s*1.35*side;
+    if(v<1){ripple(x,z,2.2,1.8);continue}
+    ripple(x-s*2.2,z-c*2.2,1.6+v*.12,1.6);
+    if(v>4)splash(x-s*.6,z-c*.6,Math.min(9,2+v*.3),.5+v*.05)}
+  if(flying===p&&fc.on&&fc.thr>.6&&v<12)splash(p.x-s*3,p.z-c*3,3,.6); /* prop wash */
+}
+/* a floatplane touching the sea: a landing like any other, so long as the wheels are up */
+function waterTouchdown(p){
+  const fpm=Math.round(Math.max(0,-p.v*Math.sin(p.g))*196.85),r=judge(p,fpm,true);fc.lastFpm=fpm;p.y=SEA_Y;
+  if(fc.gear>.5)return crash(p,'Landed on the water with the wheels down',55);
+  if(fpm>1500||r.dmg>=60||Math.abs(p.ph)>.6)return crash(p,'Heavy water impact: '+(r.why.join(', ')||'dived in'),r.dmg);
+  p.g=0;p.ph=0;p.th=Math.max(0,p.th*.4);fc.squat=clamp(.03+fpm/2600,0,.2);
+  for(const side of[1,-1]){const x=p.x-Math.cos(p.h)*1.35*side,z=p.z+Math.sin(p.h)*1.35*side;splash(x,z,10+fpm/60,1.4);ripple(x,z,4,1.6)}
+  if(audio()){hiss(0,.7,.22,900,.6,'lowpass');hiss(.1,.5,.1,2200,1.5)}
+  if(fc.air>6){const d=hurt(p,r.dmg,r.why.join(', '));landNote(r.rating,fpm,d,r.why,p)}
+  if(navigator.vibrate&&settings.haptics)navigator.vibrate(r.dmg?60:20);saveNow();
+}
+/* the wheels advice the pilot sees before it matters */
+function floatAdvice(p){
+  if(!isFloat(p))return'';
+  const water=!onLandAt(p.x,p.z);
+  if(!planeAt(p)){if(p.y>90||p.g>.01)return'';if(water&&fc.gearDown)return'⚠️ Gear up for water';if(!water&&!fc.gearDown&&paved(p))return'⚠️ Gear down for land';return''}
+  if(water&&fc.gearDown)return'⚠️ Gear up for water: the wheels are dragging';
+  return'';
 }
 
 /* ===================== basic autopilot: it flies the controls, you manage the fuel and do the landing ===================== */
@@ -8814,7 +9156,7 @@ const planeHere=test=>{const a=actPlane();return a&&test(a)?a:av().planes.find(t
 function planeStats(box,type){
   const d=AV.planes[type],hour=Math.round(d.gph*AV.burn*fuelPriceOf(d,AV.islands[0].homeFuel));
   note(box,`Cruise ${d.kt} knots · ${d.cargo} cargo units · ${d.fuel} gal tank · ${d.seats} seats · ${d.jet?'Jet A':'Avgas'}`);
-  note(box,`Burns ${d.gph} gal an hour (×${AV.burn} game scale) · about ${avCash(hour/60)} of fuel a minute · repairs ${avCash(d.price*AV.dmg.repairRate)} per 1%`);
+  note(box,`Burns ${d.gph} gal an hour (×${AV.burn} game scale) · about ${avCash(hour/60)} of fuel a minute · repairs ${avCash(REP_RATE[type]??d.price*AV.dmg.repairRate)} per 1%`);
   note(box,`Liveries: ${PAINTS.length} ready-made, plus your own colours and registration`);
   note(box,`${d.handling} · ${d.gear?'retractable':'fixed'} landing gear · city level ${d.level}`);
 }
@@ -8900,7 +9242,8 @@ function fuelMenu(p){
 }
 function hangarMenu(p){
   const box=avPanel('🔧 Maintenance hangar');
-  note(box,`${specA(p).name}\nCondition ${Math.round(p.cond)}% · ${condText(p.cond)}${p.cause?'\nLast damage: '+p.cause:''}\nYour money ${myMoney()}${av().debt?' · owed on account '+avCash(av().debt):''}`);
+  act(box,'🛠️ Recovery and repair service',serviceMenu,false,'bService2');
+  note(box,`${specA(p).name}\n${planeStatus(p)}\nCondition ${Math.round(p.cond)}% · ${condText(p.cond)}${p.cause?'\nLast damage: '+p.cause:''}\nYour money ${myMoney()}${av().debt?' · owed on account '+avCash(av().debt):''}`);
   if(p.cond<100){act(box,'Repair to 100% · '+avCash(repairCost(p)),()=>confirmBuy('Repair to 100% for '+avCash(repairCost(p))+'?'+(!freeSelf()&&wallet<repairCost(p)?' What you cannot pay goes on account and comes out of delivery pay.':''),()=>repair(p,100),()=>hangarMenu(p)),true,'bRepair')
     if(p.cond<AV.dmg.minor)act(box,'Patch to 90% · '+avCash(repairCost(p,90)),()=>confirmBuy('Patch to 90% for '+avCash(repairCost(p,90))+'?',()=>repair(p,90),()=>hangarMenu(p)),false,'bPatch')}
   el('b','Upgrades',box);
@@ -8975,6 +9318,7 @@ function airportMenu(){
   act(box,'🗺️ Flight planner and island stock',planner,false,'bPlanner');
   act(box,'🌦️ Weather and wind',()=>weatherMenu(airportMenu),false,'bWeather');
   act(box,'🏗️ Airport level and private hangar',()=>tierMenu(airportMenu),false,'bTiers');
+  if(av().planes.length)act(box,'🛠️ Recovery and repair service',serviceMenu,false,'bService');
   act(box,'📋 Contract board',()=>supplyMenu('jobs'),false,'bBoard');
   act(box,'📦 Supplies: depot, charters and contracts',()=>supplyMenu(),false,'bSupply');
   const p=planeHere(q=>atHome(q)&&hasFreight(q));if(p)act(box,'📦 Unload Cargo',()=>unloadMenu(p),true,'bUnloadMenu');
@@ -9003,8 +9347,12 @@ function planeMenu(){
   }else if(fc.on)note(box,'Stop the engine to refuel, repair or handle cargo.');
   if(!parked(p)&&planeAt(p)&&inPort(p)&&hasFreight(p))act(box,'📦 Unload Cargo',()=>bayMenu(p),false,'bMUnload');
   if(hasFreight(p))act(box,'Taxi guidance: '+(settings.taxiGuide!==false?'on':'off'),()=>{settings.taxiGuide=settings.taxiGuide===false;saveSettings();planeMenu()},false,'bTaxiGuide');
-  if(planeAt(p)&&p.v<1&&!atHome(p))act(box,'🛟 Tow to '+(onIsland(p.x,p.z)?islandNear(p.x,p.z).name+' apron':'an airfield')+' · '+avCash(specA(p).price*.004),()=>{closeAv();recover(p,'Towed',.004,' Cargo is kept.')},false,'bTow');
+  if(planeAt(p)&&p.v<1&&!atHome(p)&&!p.wreck&&p.cond>=100)act(box,'🛟 Tow to '+(onIsland(p.x,p.z)?islandNear(p.x,p.z).name+' apron':'an airfield')+' · '+avCash(specA(p).price*.004),()=>{closeAv();recover(p,'Towed',.004,' Cargo is kept.')},false,'bTow');
   act(box,av().tut.done?'🎓 Flight lesson':'🎓 Skip the lesson',()=>{if(av().tut.done){av().tut.done=false;av().tut.step=0}else av().tut.done=true;closeAv()},false,'bLessonMenu');
+}
+function wreckCard(p){
+  const box=avPanel('🔍 '+specA(p).short+' '+regOf(p));note(box,`${planeStatus(p)} · condition ${Math.round(p.cond)}%\n${damageText(p)}\nCargo aboard: ${cargoCount(p)}`);
+  note(box,'It cannot fly. Arrange recovery at your airport maintenance hangar.');act(box,'OK',closeAv,true);
 }
 /* ---------- what you can do on foot ---------- */
 const bagOpen=new WeakMap();
@@ -9014,13 +9362,13 @@ function toggleBag(p){const open=!bagOpen.get(p)?.want,st=bagOpen.get(p)||{now:0
 function avNearest(){
   if(mode!=='walk'||me.pose||!city.av)return null;
   for(const p of av().planes)if(specA(p).locker&&planeAt(p)){const b=bagSpot(p),[,,r,what]=specA(p).locker;if(Math.hypot(me.x-b.x,me.z-b.z)<r)return{label:(bagOpen.get(p)?.want?'Close ':'Open ')+what,run:()=>toggleBag(p)}}
-  for(const p of av().planes)if(planeAt(p)&&(Math.hypot(me.x-p.x,me.z-p.z)<4.6||planeGap(p,me.x,me.z)<1.3))return{label:'✈️ Board '+specA(p).short,run:()=>board(p)};
+  for(const p of av().planes)if(planeAt(p)&&!isSunk(p)&&(Math.hypot(me.x-p.x,me.z-p.z)<4.6||planeGap(p,me.x,me.z)<1.3))return{label:p.wreck?'🔍 Inspect wreck':'✈️ Board '+specA(p).short,run:()=>p.wreck?wreckCard(p):board(p)};
   if(portOpen()){
     if(nearLocal(me,35,37,7))return{label:'🛩️ Aircraft dealership',run:dealership};
     if(nearLocal(me,-20,44,7))return{label:'🗺️ Flight planner',run:planner};
     if(nearLocal(me,-6,44,5))return{label:'📦 Charter desk',run:()=>supplyMenu('charter')};
     if(nearLocal(me,-40,37,6)){const p=planeHere(atPumps);return{label:'⛽ Aviation fuel',run:()=>p?fuelMenu(p):toast('Taxi your aircraft to the pumps first')}}
-    if(localIn(me,-87,-53,34,58)){const p=planeHere(atHangar);return{label:'🔧 Maintenance hangar',run:()=>p?hangarMenu(p):toast('Taxi your aircraft into the hangar first')}}
+    if(localIn(me,-87,-53,34,58)){const p=planeHere(q=>atHangar(q)&&!q.wreck&&!q.svc);return p&&!nearLocal(me,DESK.x,DESK.z,3.5)?{label:'🔧 Maintenance hangar',run:()=>hangarMenu(p)}:{label:'🛠️ Recovery and repair desk',run:serviceMenu}}
     if(localIn(me,HANGAR.x0,HANGAR.x1,HANGAR.z0-6,HANGAR.z1)){const p=planeHere(q=>parked(q)&&inHangar(q));return ownHangar()?{label:'🏠 Your hangar',run:()=>p?hangarMenu(p):toast('Taxi an aircraft inside to work on it')}:{label:'🏠 Private hangar for sale',run:()=>tierMenu()}}
     if(localIn(me,70,118,6,60)||localIn(me,184,208,10,36)){const p=planeHere(q=>atHome(q)&&hasFreight(q));if(p&&(bayAt(p)||nearLocal(me,102,54,4)))return{label:'📦 Unload Cargo',run:()=>bayMenu(p)};
       if(nearLocal(me,102,54,4))return{label:'📦 Cargo desk',run:()=>toast(planeHere(hasFreight)?'Taxi the loaded aircraft onto a cargo stand':'No aircraft with cargo to unload')}}
@@ -9082,7 +9430,7 @@ function placePlanePins(){
 }
 /* standing beside an aircraft never moves it */
 function atPlane(p){
-  closeCard();if(!p)return;if(!planeAt(p)){board(p);return}
+  closeCard();if(!p)return;if(p.svc){serviceMenu();return}if(p.wreck?.water){toast('It is in the sea: it cannot be reached from here. Arrange recovery at the hangar.');return}if(!planeAt(p)){board(p);return}
   for(const[side,fwd]of[[3.2,0],[-3.2,0],[3,-4],[-3,-4],[0,-7],[0,7]]){const x=p.x-Math.cos(p.h)*side+Math.sin(p.h)*fwd,z=p.z+Math.sin(p.h)*side+Math.cos(p.h)*fwd;
     if(!solid(x,z,.36)){av().active=av().planes.indexOf(p);me.h=Math.atan2(p.x-x,p.z-z);spawnFoot(x,z,me.h);return}}
   toast('No room beside the aircraft');
@@ -9144,6 +9492,7 @@ function recentre(){const o=mapSubject();if(!o)return;view.x=o.x;view.z=o.z;view
 function places(){
   const list=AV.islands.map(d=>{const c=islandCentre(d);return{id:d.id,x:c.x,z:c.z-20,name:(islandLocked(d)?'🔒 ':'')+d.name,sub:(d.dist/1000).toFixed(1)+' km'+(islandLocked(d)?' · level '+d.level:''),rw:d.rw,surface:d.surface}});
   const f=portFrame();list.push({id:'home',x:f?f.x:0,z:f?f.z:0,name:f?'✈️ City airport':'🏙 Your city',sub:'',rw:f?412:0,surface:'paved'});
+  for(const p of city.av?.planes||[])if(!p.svc&&(p.wreck||planeStatus(p)==='Abandoned'))list.push({id:'ac:'+p.type,x:p.x,z:p.z,name:(p.wreck?'💥 ':'🛩️ ')+specA(p).short+' '+regOf(p),sub:planeStatus(p)+' · '+Math.round(p.cond)+'%',rw:0,surface:''});
   if(f&&portOpen()){const q=bayWorld(BAYS[0]);list.push({id:'cargo',x:q.x,z:q.z,name:'📦 Cargo terminal',sub:openBays().length+' stand'+(openBays().length>1?'s':''),rw:0,surface:'paved'})}
   if(typeof mp!=='undefined'&&mp)for(const p of mp.peers.values())if(p.live&&p.now)list.push({id:'mp:'+p.id,x:p.now.x,z:p.now.z,name:'🧑 '+p.name,sub:'your friend'});
   return list;
@@ -9909,7 +10258,7 @@ function showSettings(back){
   if(!title&&sandbox){el('div','Sandbox',p,'head');const sw=(label,k)=>btn(city[k]?'On':'Off',row(label),()=>{city[k]=!city[k];saveNow();again()},city[k]);sw('Instant construction and production','instant');sw('Require materials','mats');
     const F=city.free||(city.free=FREE_DEFAULTS()),set=(k,v)=>{F[k]=v;saveNow();hud();again()},fs=(label,k,on=F[k])=>{const x=btn(on?'On':'Off',row(label),()=>set(k,!F[k]),on);x.id='free_'+k};
     fs('Unlimited city funds','money');fs('Unlimited personal money','wallet');fs('All buildings and items unlocked','build');fs('All cars unlocked','cars');fs('All aircraft unlocked','planes');fs('All islands unlocked','islands');
-    fs('No aircraft damage','noDmg');fs('Ignore aircraft weight limits','noWeight');fs('Instant charter deliveries','instantCharter');fs('Economy running (taxes and upkeep)','econ');fs('No running costs','noUpkeep');fs('Unlimited utilities','freeUtil');fs('Residents move in fast','fastGrowth');fs('Residents always happy','easyHappy');
+    fs('No aircraft damage','noDmg');fs('No fatal crashes','noFatal');fs('No shark encounters','noShark');fs('Free aircraft recovery and repair','noFees');fs('Instant aircraft recovery','instantRecovery');fs('Instant aircraft repairs','instantRepair');fs('Ignore aircraft weight limits','noWeight');fs('Instant charter deliveries','instantCharter');fs('Economy running (taxes and upkeep)','econ');fs('No running costs','noUpkeep');fs('Unlimited utilities','freeUtil');fs('Residents move in fast','fastGrowth');fs('Residents always happy','easyHappy');
     {const c=row('Fuel');for(const[v,n]of[['normal','Normal'],['reduced','Reduced'],['unlimited','Unlimited']])btn(n,c,()=>{city.fuelMode=v;saveNow();again()},city.fuelMode===v)}
     {const c=row('People on the pavements');for(const[v,n]of[['off','Off'],['low','Low'],['normal','Normal'],['high','High']])btn(n,c,()=>{set('peds',v);if(typeof peds!=='undefined')peds.length=0},F.peds===v)}
     el('div','Cars never take damage. Time of day is set under Time.',p,'note')}
@@ -10224,7 +10573,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='a0462441c5',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='c502840bf5',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -10594,7 +10943,7 @@ function mpMyVehicle(id){
 function mpSeat(key,who,v,passenger){
   const plane=!!AV.planes[v.t]&&(v.plane||v.id[0]==='p');let m=mpMeshes.get(key);
   if(!m)mpMeshes.set(key,m=makeMesh(avatarData(who,plane?11:23,1,plane?2.18:+(CARS[v.t].roof-SEAT[v.t]-.05).toFixed(2))));
-  if(plane){const[px,,pz]=PLANE[v.t].eye,F=planeFrame(v.x,v.y,v.z,v.h,v.pc||0,v.rl||0);putAt(m,F.at([passenger?-px:px,.7,pz]),F.q,used)}
+  if(plane){const[px,,pz]=PLANE[v.t].eye,lift=PLANE[v.t].lift||0,F=planeFrame(v.x,floatY({type:v.t,x:v.x,y:v.y,z:v.z},v.y,v.ge??1),v.z,v.h,v.pc||0,v.rl||0);putAt(m,F.at([passenger?-px:px,.7+lift,pz]),F.q,used)}
   else{const lx=passenger?-.4:.4,lz=CARS[v.t].cab[3]-1.18,s=Math.sin(v.h),k=Math.cos(v.h);emit(m,v.x+k*lx+s*lz,.1+SEAT[v.t],v.z-s*lx+k*lz,v.h,1,null)}
 }
 /* other players' aircraft that are on the ground */
@@ -10604,7 +10953,7 @@ function mpPlanes(){const out=[],now=performance.now();for(const p of mp.peers.v
 function mpDrawVehicle(peer,v,driver,near){
   /* aircraft are measured in all three directions, so two friends high up still see each other */
   const d=v.plane&&cam_?Math.hypot(v.x-cam_.eye[0],(v.y||0)-cam_.eye[1],v.z-cam_.eye[2]):near(v.x,v.z);
-  if(v.plane){if(d>(v.live?5000:1500))return;emitPlane(v.t,lookOf({type:v.t,paint:v.p,look:v.l||undefined}),v.x,v.y,v.z,v.h,{pitch:v.pc||0,roll:v.rl||0,gear:v.live?v.ge:1,on:v.on,
+  if(v.plane){if(d>(v.live?5000:1500))return;emitPlane(v.t,lookOf({type:v.t,paint:v.p,look:v.l||undefined}),v.x,floatY({type:v.t,x:v.x,y:v.y,z:v.z},v.y,v.ge??1),v.z,v.h,{pitch:v.pc||0,roll:v.rl||0,gear:v.live?v.ge:1,on:v.on,
     eng:v.live&&v.eg?v.eg.map((s,i)=>s===1?{on:true,rpm:1,spin:(time*30+i)%6.283}:s===2&&v.y>1?{on:true,rpm:.3,spin:(time*7+i)%6.283}:{on:false,rpm:0,spin:.5}):null,rpm:v.on?1:0,spin:time*30%6.283},d)}
   else{if(d>Math.max(Q.draw,220))return;emitCar(v.t,v.x,v.z,v.h,v.c,d,v.r,{st:(v.st||0)*.4,spin:v.live?(peer.roll=(peer.roll||0)+v.sp*.05)%6.283:0,head:v.live&&sky().night>.4})}
   if(driver&&d<90)mpSeat(peer.id+':'+peer.avRev+':d:'+v.id,peer.avatar,v,false);
@@ -11093,6 +11442,11 @@ const Dev=(()=>{
     nodamage:['no vehicle damage on / off',a=>{tough=a?a!=='off':!tough;if(tough)repair_();return''}],
     refuel:['fill every tank',()=>refuel()],
     repair:['repair your aircraft',()=>repair_()],
+    recover:['bring every aircraft home, repaired',()=>{if(impact)return'Wait for the crash to finish';for(const p of city.av?.planes||[]){if(mode==='fly'&&p===flying)continue;if(p.wreck||p.svc||!inPort(p))bringHome(p);delete p.svc;p.cond=100;p.cause=''}changed();return''}],
+    condition:['set aircraft condition 1-100',a=>{const p=mode==='fly'&&flying||actPlane();if(!p)return'No aircraft';p.cond=clamp(num(a,50),1,100);changed();return''}],
+    crash:['test a crash (fly first); add fatal',a=>{if(mode!=='fly'||!flying)return'Get in an aircraft first';if(a==='fatal'){flying.v=Math.max(flying.v,90);flying.g=-.8;flying.y=Math.max(flying.y,30)}startCrash(flying,'Developer crash test',a==='fatal'?95:40);return''}],
+    shark:['test a shark encounter (swim first)',()=>{if(!swim.on)return'Swim into deep water first';swim.danger=Math.max(swim.danger,SWIM.reach-2);return''}],
+    timers:['finish recovery and repair timers',()=>{for(const p of city.av?.planes||[])if(p.svc)p.svc.end=Date.now()-600000;serviceTick();changed();return''}],
     weather:['clear / cloudy / rain / storm / auto',a=>setWeather(a)],
     freecam:['fly the camera on / off',a=>setFree(a)],
     noclip:['walk through things on / off',a=>{noclip=a?a!=='off':!noclip;return''}],
