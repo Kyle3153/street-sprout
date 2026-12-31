@@ -38,6 +38,18 @@ body.dressing #play,body.dressing #hud{visibility:hidden}body.dressing #toast{z-
 @media (orientation:portrait){#dress{flex-direction:column}#dPanel{width:auto;height:55vh}}
 #fPanel{right:max(8px,env(safe-area-inset-right));top:114px;display:grid;grid-template-columns:repeat(3,76px);gap:5px;background:#0d1c2ee0;border-radius:14px;padding:7px;pointer-events:auto;z-index:3}
 #fPanel.hide{display:none}
+#chatBtn{position:fixed;left:max(10px,env(safe-area-inset-left));top:146px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;z-index:30;pointer-events:auto}
+#chatBtn[data-mode="build"],#chatBtn[data-mode="home"]{left:max(78px,calc(env(safe-area-inset-left) + 68px));top:102px}
+#chatBtn.hide,#chatBox.hide,#chatBox .hide{display:none}#chatBtn.dev{outline:3px solid #ffb02e}
+#chatBtn:not([data-n=""]):after{content:attr(data-n);position:absolute;right:-4px;top:-4px;background:#e5484d;color:#fff;border-radius:9px;min-width:18px;font:800 11px/18px system-ui}
+#chatBox{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:min(360px,62vw);max-height:min(72vh,calc(100% - 16px));display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:#0d1c2ef2;color:#fff;font:600 13px/1.4 system-ui;z-index:60;pointer-events:auto}
+#chatHead{display:flex;align-items:center;gap:8px}#chatHead b{flex:1}#chatDev{color:#ffb02e;font-weight:800;font-size:12px}#chatX{width:40px;height:32px;padding:0}
+#chatList{overflow-y:auto;min-height:40px;flex:1;user-select:text}#chatList .msg{padding:1px 0;word-break:break-word}#chatList .me{color:#9fd4ff}#chatList .dev{color:#ffd23f}#chatList .note{opacity:.65;font-weight:500}
+#chatRow{display:flex;gap:6px}#chatIn{flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:9px;border:0}#chatIn.secret{-webkit-text-security:disc}#chatSend{padding:0 14px;height:40px}
+#chatSug{display:flex;gap:5px;overflow-x:auto;flex:none}#chatSug:empty{display:none}#chatSug button{flex:none;padding:5px 9px;font-size:12px}
+#chatSpawn{display:flex;flex-direction:column;gap:6px;min-height:0;flex:4}#chatSpawn .cats{display:flex;gap:5px;overflow-x:auto;flex:none}#chatSpawn .cats button{flex:none;padding:6px 9px;font-size:12px}
+#chatSpawn .list{overflow-y:auto;display:flex;flex-direction:column;gap:5px}#chatSpawn .pick{display:flex;align-items:center;gap:8px;text-align:left;padding:5px;flex:none}#chatSpawn .pick img{width:76px;height:46px;object-fit:contain;margin:0}#chatSpawn .pick small{display:block;font-weight:500;opacity:.8}
+#chatSpawn:not(.hide)~#chatSug,#chatSpawn:not(.hide)~#chatRow{display:none}
 #fGlide{left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:min(330px,54vw);background:#0d1c2ed9;color:#fff;border-radius:10px;padding:4px 10px;text-align:center;font:700 11px/1.45 system-ui;pointer-events:none;font-variant-numeric:tabular-nums}
 #fGlide.hide{display:none}#fGlide b{color:#ffd23f}#fGlide span{color:#9fd4ff}#fGlide .ok{color:#7dea8a}#fGlide .fast,#fGlide .slow{color:#ffc46b}
 body.desktop.flying #fGlide{top:130px}
@@ -2185,6 +2197,7 @@ const GAIT=[[0,0],[.1,.8],[.45,1.5],[.75,1.8],[1,3.4]],SPRINT=5.6;
 function gait(m){for(let i=1;i<GAIT.length;i++)if(m<=GAIT[i][0]){const[a,va]=GAIT[i-1],[b,vb]=GAIT[i];return va+(vb-va)*(m-a)/(b-a)}return GAIT[GAIT.length-1][1]}
 function walk(dt){
   if(me.auto){autoWalk(dt);return}
+  if(Dev.flags().freecam){me.moving=false;me.vx=me.vz=0;return}
   const raw=Math.min(1,Math.hypot(input.x,input.y)),mag=raw<.1?0:raw;
   const sprinting=mag>0&&(input.lock||input.sprint||(settings.autoSprint&&mag>.95));
   const target=sprinting?SPRINT:gait(mag),s=Math.sin(look.yaw),c=Math.cos(look.yaw);
@@ -2195,7 +2208,7 @@ function walk(dt){
   const sp=Math.hypot(me.vx,me.vz);me.speed=sp;
   if(sp>.05){
     hooks.setProbe(Math.round((me.base||0)/3));
-    const free=(x,z)=>hooks.stepTo(x,z)!==null&&!footSolid(x,z,.3)&&!(hitsPlane(x,z,.3)&&!hitsPlane(me.x,me.z,.3))&&!(hitsVehicle(x,z,.36)&&!hitsVehicle(me.x,me.z,.36))&&!(hitsPerson(x,z,.55)&&!hitsPerson(me.x,me.z,.55));
+    const ghost=Dev.flags().noclip,free=(x,z)=>ghost&&Math.abs(x)<HALF+200&&Math.abs(z)<HALF+200||hooks.stepTo(x,z)!==null&&!footSolid(x,z,.3)&&!(hitsPlane(x,z,.3)&&!hitsPlane(me.x,me.z,.3))&&!(hitsVehicle(x,z,.36)&&!hitsVehicle(me.x,me.z,.36))&&!(hitsPerson(x,z,.55)&&!hitsPerson(me.x,me.z,.55));
     const px=me.x,pz=me.z;
     if(free(me.x+me.vx*dt,me.z))me.x+=me.vx*dt;else me.vx=0;if(free(me.x,me.z+me.vz*dt))me.z+=me.vz*dt;else me.vz=0;
     hooks.assist(me.vx,me.vz,dt,free);
@@ -2289,6 +2302,7 @@ function camera(dt){
   if(topView()){const c=Math.cos(view.pitch)*view.dist;
     return{eye:[view.x-Math.sin(view.yaw)*c,Math.sin(view.pitch)*view.dist,view.z-Math.cos(view.yaw)*c],at:[view.x,0,view.z],fov:.62,focus:[view.x,view.z],radius:clamp(view.dist*.75,45,260)}}
   look.idle+=dt;
+  {const free=Dev.flags().freecam&&Dev.freeCam(dt);if(free)return free}
   if(mode==='fly'&&flying)return flyCam(dt);
   if(mode==='drive'){
     if(look.idle>1.6&&Math.abs(car.vf)>1){look.yaw=turnTo(look.yaw,car.h-car.steer*.25,ease(3.2,dt));look.pitch+=(.22-look.pitch)*ease(2,dt)}
@@ -8764,7 +8778,7 @@ function restore(state){
   else if(home&&home.spawn)hooks.atHome();
   histButtons();hud();
 }
-function startSession(rec){if(mp&&mp.host)mpStop(); /* invited people only ever see the city they were invited to */session={id:rec.id,name:rec.name,savedName:rec.name,created:rec.created,playtime:rec.playtime,lastSaved:rec.savedAt,hash:''}}
+function startSession(rec){Dev.lock();chatLog.length=chatPast.length=0;if(mp&&mp.host)mpStop(); /* invited people only ever see the city they were invited to */session={id:rec.id,name:rec.name,savedName:rec.name,created:rec.created,playtime:rec.playtime,lastSaved:rec.savedAt,hash:''}}
 /* load a saved city into the game (behind the title screen or for real) */
 function openCity(id){
   const row=rows.get(id);if(!row)return false;const got=read(row);if(!got.rec)return false;
@@ -8778,6 +8792,7 @@ function loadAndPlay(id){const r=openCity(id);if(!r){showLoad('That city could n
 function touch(){save({quiet:true})}
 async function createCity(name,isSandbox,tutorial=!isSandbox){
   if(mp)mpStop();
+  Dev.lock();chatLog.length=chatPast.length=0;
   setMode('build');const g=Array(N*N).fill('');for(let x=0;x<9;x++)g[MID*N+OFF+x]='road';
   const fresh=newCityState(false);fresh.tut.done=!tutorial;fresh.tut.skipped=!tutorial;fresh.roadHigh=9;fresh.named=!tutorial;
   if(isSandbox){fresh.tut.done=true;fresh.land.fill(true)}
@@ -9041,7 +9056,7 @@ const KEYMAP={
     ['hand','Handbrake','Space'],['use','Get out / use','KeyE'],['cam','Camera view','KeyC'],['lights','Headlights','KeyL'],['horn','Horn','KeyH'],['map','City map','KeyM']]],
   fly:['Flying',[['down','Nose down','KeyW','ArrowUp'],['up','Nose up','KeyS','ArrowDown'],['rollL','Roll left','KeyA','ArrowLeft'],['rollR','Roll right','KeyD','ArrowRight'],
     ['yawL','Rudder left','KeyQ'],['yawR','Rudder right','KeyE'],['thrUp','Throttle up','ShiftLeft','PageUp'],['thrDn','Throttle down','ControlLeft','KeyZ'],
-    ['flapDn','Flaps down one notch','KeyF'],['flapUp','Flaps up one notch','KeyR'],['gear','Landing gear','KeyG'],['trimUp','Elevator trim nose up','BracketRight'],['trimDn','Elevator trim nose down','BracketLeft'],['park','Parking brake','KeyB'],['panel','Aircraft panel','KeyT'],['brake','Wheel brakes','Space'],['engine','Engine start / stop','KeyI'],
+    ['flapDn','Flaps down one notch','KeyF'],['flapUp','Flaps up one notch','KeyR'],['gear','Landing gear','KeyG'],['trimUp','Elevator trim nose up','BracketRight'],['trimDn','Elevator trim nose down','BracketLeft'],['park','Parking brake','KeyB'],['panel','Aircraft panel','KeyY'],['brake','Wheel brakes','Space'],['engine','Engine start / stop','KeyI'],
     ['lights','Aircraft lights','KeyL'],['cam','Cockpit / chase view','KeyC'],['exit','Leave aircraft','KeyX'],['map','Navigation map','KeyM'],['menu','Aircraft menu','KeyP'],['look','Hold to look around (mouse flight)','AltLeft']]],
   build:['City building',[['panU','Move map up','KeyW','ArrowUp'],['panD','Move map down','KeyS','ArrowDown'],['panL','Move map left','KeyA','ArrowLeft'],['panR','Move map right','KeyD','ArrowRight'],
     ['turnL','Turn camera left','KeyQ'],['turnR','Turn camera right','KeyE'],['zoomIn','Zoom in','Equal','NumpadAdd'],['zoomOut','Zoom out','Minus','NumpadSubtract'],
@@ -9049,7 +9064,7 @@ const KEYMAP={
     ['map','Whole world map','KeyM'],['ok','Confirm','Enter']]],
   house:['House',[['panU','Move view up','KeyW','ArrowUp'],['panD','Move view down','KeyS','ArrowDown'],['panL','Move view left','KeyA','ArrowLeft'],['panR','Move view right','KeyD','ArrowRight'],
     ['rotate','Rotate','KeyR'],['del','Remove selected','Delete','Backspace'],['undo','Undo','Ctrl+KeyZ'],['redo','Redo','Ctrl+KeyY','Ctrl+Shift+KeyZ'],['ok','Place / confirm','Enter']]],
-  general:['General',[['help','List the controls','Slash','F1']]]
+  general:['General',[['help','List the controls','F1'],['chat','Open chat','KeyT','Enter'],['command','Type a command','Slash']]]
 };
 const catOfMode=()=>wmap?'build':mode==='home'?'house':KEYMAP[mode]?mode:'general';
 function bindsFor(cat,id){const own=settings.binds[cat+'.'+id];if(own)return[own];return(KEYMAP[cat][1].find(a=>a[0]===id)||[]).slice(2)}
@@ -9143,13 +9158,16 @@ const comboOf=e=>((e.ctrlKey||e.metaKey)&&!/^(Control|Meta)/.test(e.code)?'Ctrl+
 addEventListener('keydown',e=>{
   const c=e.code;
   if(capture){e.preventDefault();e.stopPropagation();if(!e.repeat&&!/^(Meta)/.test(c))capture(c==='Escape'?null:comboOf(e));return}
-  if(c==='Escape'){e.preventDefault();setKbm(true);if($('devCmd'))$('devCmd').remove();else escapeKey();return}
+  if(c==='Escape'){e.preventDefault();setKbm(true);if(chatOpen())closeChat();else escapeKey();return}
   if(typing())return;
   const cat=catOfMode(),combo=comboOf(e),has=(k,a)=>bindsFor(k,a).includes(combo)||bindsFor(k,a).includes(c);
   const flying_=cat==='fly'; /* throttle keys may be Ctrl, so Ctrl plus a flight key still flies */
   let action=KEYMAP[cat][1].find(a=>bindsFor(cat,a[0]).includes(combo));
   if(!action&&(flying_||!(e.ctrlKey||e.metaKey)))action=KEYMAP[cat][1].find(a=>bindsFor(cat,a[0]).includes(c));
   const help=has('general','help');
+  /* chat: Enter still confirms when something is waiting to be placed */
+  const talk=has('general','command')?'/':has('general','chat')&&!(action&&action[0]==='ok'&&(placing||pending||mode==='home'))?'':null;
+  if(talk!==null&&!title&&!modalOpen()&&(session||mpGuest())&&!(e.target&&e.target.tagName==='BUTTON'&&c==='Enter')){e.preventDefault();setKbm(true);if(!e.repeat)openChat(talk);return}
   if(!action&&!help)return; /* leave every other key, and every browser shortcut, alone */
   if(title||modalOpen()){if(help&&helpOpen()){e.preventDefault();toggleHelp(false)}return}
   e.preventDefault();setKbm(true);
@@ -9291,7 +9309,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='e125d1aeca',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='fec9860263',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -9390,7 +9408,7 @@ function mpStart(o){
 }
 let mpQueue=Promise.resolve();
 function mpStop(quiet){
-  if(!mp)return;mpFunStop();const s=mp;
+  if(!mp)return;Dev.lock();mpFunStop();const s=mp;
   if(!quiet){for(const p of s.peers.values())if(p.key)mpSeal(p.key,p.id,{k:'bye'});}
   clearInterval(s.timer);for(const p of s.peers.values()){mpDropMeshes(p.id);p.tag&&p.tag.remove()}
   mpAsk.classList.add('hide');setTimeout(()=>s.link&&s.link.close(),quiet?0:400);mp=null;mpRide=null;mpHomeSent='';document.body.classList.remove('mpv','riding');mpUI.classList.add('hide');if(s.host)mpClearHomes();
@@ -9810,8 +9828,8 @@ function mpSay(i){
 }
 const mpText=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,80):'';
 function mpSend(value){
-  const s=mpText(value);if(!s)return;mpCloseTray();if(Dev.run(s))return; /* commands are never sent */
-  const p=mpFriend();if(!p)return;mpTell({t:'chat',s},p);toast('You: '+s);
+  const s=mpText(value);if(!s)return;mpCloseTray();if(chatPrivate(value))return; /* commands are never sent */
+  const p=mpFriend();if(!p)return;mpTell({t:'chat',s},p);chatAdd('You: '+s,'me');toast('You: '+s);
 }
 function mpHonk(){const now=performance.now();if(now-mpHonkAt<700)return;mpHonkAt=now;sfx('horn');mpTell({t:'horn'})}
 const mpBubble=p=>p.say&&performance.now()<p.say.until?p.say.text||MP_SAY[p.say.i][1]:'';
@@ -9945,14 +9963,14 @@ function mpQuitRace(){if(!race)return;if(race.phase!=='over')mpTell({t:'race',a:
 function mpFunHear(p,q){
   const now=performance.now();mpInbox=mpInbox.filter(t=>now-t<1000);if(mpInbox.length>=12)return;mpInbox.push(now);
   if(q.t==='say'&&Number.isInteger(q.i)&&MP_SAY[q.i]){p.say={i:q.i,until:now+4200};toast(p.name+': '+(MP_SAY[q.i][2]?MP_SAY[q.i][0]:MP_SAY[q.i][1]))}
-  else if(q.t==='chat'){const s=mpText(q.s);if(s){p.say={text:s,until:now+5000};toast(p.name+': '+s)}}
+  else if(q.t==='chat'){const s=mpText(q.s);if(s){p.say={text:s,until:now+5000};chatAdd(p.name+': '+s);toast(p.name+': '+s)}}
   else if(q.t==='horn'){const w=mpWhere(p),o=mpMe();if(w&&Math.hypot(w.x-o.x,w.z-o.z)<200&&now-(p.honked||0)>600){p.honked=now;sfx('horn')}}
   else if(q.t==='race')mpRaceHear(p,q);
 }
 
 /* ---------- buttons ---------- */
 const mpBar=(id,label,fn)=>{const b=el('button',label,mpUI,'on');b.id=id;b.onclick=fn;return b};
-const bGo=mpBar('bGo','',()=>mpGoTo()),bSay=mpBar('bSay','💬',()=>mpOpenTray('say')),bRace=mpBar('bRace','🏁',()=>mpOpenTray('race')),bHonk=mpBar('bHonk','📣',()=>mpHonk());
+const bGo=mpBar('bGo','',()=>mpGoTo()),bSay=mpBar('bSay','👋',()=>mpOpenTray('say')),bRace=mpBar('bRace','🏁',()=>mpOpenTray('race')),bHonk=mpBar('bHonk','📣',()=>mpHonk());
 bSay.setAttribute('aria-label','Wave and messages');bRace.setAttribute('aria-label','Race');bHonk.setAttribute('aria-label','Horn');
 const trayBox=el('div',undefined,document.body,'hide');trayBox.id='mpTray';
 const raceBox=el('div',undefined,document.body,'hide');raceBox.id='mpRace';
@@ -10023,17 +10041,17 @@ function mpFunMini(c,k){if(!race||(race.phase!=='run'&&race.phase!=='count'))ret
    Nothing about developer mode is sent between players, and the host accepts no developer messages from visitors.
    Limit of a browser game: the game itself runs on the player's device, so someone who rewrites its code can change
    their own copy. The server check keeps the passcode secret; it cannot make the player's device trustworthy. */
-const DEV_LOCKED='Developer access required. Unlock Developer Mode in Settings.';
+const DEV_LOCKED='Developer access required.';
 const Dev=(()=>{
-  let unlocked=false,unlimited=false,debug=false,fails=0,waitUntil=0,timer=0,seen=[0,0];
+  let unlocked=false,noclip=false,free=null,unlimited=false,debug=false,fails=0,waitUntil=0,timer=0,seen=[0,0];
   const guest=()=>!!mp&&!mp.host,on=()=>unlocked&&!guest();
   const overlay=el('div',undefined,document.body,'hide');overlay.id='devInfo';
-  function lock(){unlocked=unlimited=debug=false;clearInterval(timer);timer=0;overlay.classList.add('hide')}
+  function lock(){if(unlocked)WX_FORCE=null;unlocked=unlimited=debug=noclip=false;free=null;clearInterval(timer);timer=0;overlay.classList.add('hide')}
   /* returns '' when unlocked, otherwise what to tell the player. The code itself is never repeated back. */
   async function unlock(code){
     if(guest())return'Only the host can use Developer Mode.';
     const left=Math.ceil((waitUntil-Date.now())/1000);if(left>0)return'Too many wrong tries. Wait '+left+' s.';
-    if(!/^\d{6}$/.test(code))return'Enter all six digits.';
+    if(!/^\d{6}$/.test(code))return'That did not work.';
     const cfg=mpServer();if(!cfg)return'Developer Mode needs the online game.';
     let r;
     try{const res=await fetch(cfg.url+'/rest/v1/rpc/dev_unlock',{method:'POST',headers:{apikey:cfg.key,'content-type':'application/json'},body:JSON.stringify({p_code:code})});
@@ -10080,6 +10098,57 @@ const Dev=(()=>{
     const s=standSpot(type);av().planes.push({type,up:{tank:0,engine:0,eff:0,cargo:0,avio:0},paint:AV.planes[type].paint,x:s.x,z:s.z,h:s.h,y:0,v:0,g:0,th:0,ph:0,fuel:AV.planes[type].fuel,cond:100,cause:'',cargo:{}});
     changed();return'';
   }
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const CAR_CAT={hatch:'Cars',sedan:'Cars',lux:'Cars',pickup:'Trucks',ppickup:'Trucks',suv:'SUVs',sport:'Sports cars',super:'Sports cars',muscle:'Classic cars'};
+  /* everything that can be spawned, read from the game's own lists */
+  function registry(){
+    if(!on())return[];
+    return Object.entries(CFG.cars).map(([key,v])=>({key,cat:CAR_CAT[key]||'Cars',name:v.name,stats:v.mph+' mph · 0-40 in '+v.t40+' s',img:()=>thumbImg(key)}))
+      .concat(Object.entries(AV.planes).map(([key,v])=>({key,cat:v.dev?'Developer exclusive':'Aircraft',name:v.name,stats:v.kt+' kt · '+v.fuel+' gal · '+v.seats+(v.seats>1?' seats':' seat'),img:()=>{if(!portOpen())return null;const i=new Image();i.className='thumb';i.alt='';i.src=planeShot(key);return i}})));
+  }
+  const findKey=(table,word)=>{const w=String(word||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!w)return'';if(own(table,w))return w;
+    return Object.keys(table).find(k=>[table[k].short,table[k].name,...(table[k].alias||[])].some(n=>n&&n.toLowerCase().replace(/[^a-z0-9]/g,'').startsWith(w)))||''};
+  function spawn(a,b){
+    if(!a){spawnPicker();return'Choose what to spawn'}
+    if(a==='aircraft')return spawnPlane(findKey(AV.planes,b)||b);
+    if(a==='car')return spawnCar(findKey(CFG.cars,b)||b);
+    const car_=findKey(CFG.cars,a),plane=findKey(AV.planes,a);
+    if(own(CFG.cars,a))return spawnCar(a);if(plane)return spawnPlane(plane);if(car_)return spawnCar(car_);
+    if(a==='npc')return'Spawning people is not supported yet';
+    return'Nothing called '+a+'. Type /spawn to choose';
+  }
+  const goods=()=>Object.keys(CFG.goods);
+  function materials(a,b){
+    if(a&&!/^\d+$/.test(a)){if(!own(CFG.goods,a))return'Materials: '+goods().join(', ');city.inv[a]=(city.inv[a]||0)+Math.min(num(b,50),9999)}
+    else for(const g of goods())city.inv[g]=(city.inv[g]||0)+Math.min(num(a,50),9999);
+    changed();return'';
+  }
+  function setLevel(a){
+    if(sandbox)return'Sandbox cities have no levels';const n=clamp(num(a,level()+1),1,CFG.levels.length);
+    if(n<=level())return'You are already level '+level();addXp(Math.max(1,CFG.levels[n-1]-city.xp));changed();return'';
+  }
+  function unlockAll(){if(!sandbox)addXp(Math.max(1,CFG.levels[CFG.levels.length-1]-city.xp));city.land=city.land.map(()=>true);cityChanged();changed();return''}
+  function refuel(){for(const c of allCars())c.fuel=tankOf(c);if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of city.av?.planes||[])p.fuel=tankMax(p);changed();return''}
+  function repair_(){for(const p of city.av?.planes||[]){p.cond=100;p.cause=''}changed();return''}
+  const WEATHER={clear:{sky:0,spd:0,dir:0},cloudy:{sky:1,spd:4,dir:1},rain:{sky:2,spd:7,dir:2},storm:{sky:3,spd:11,dir:2.5}};
+  function setWeather(a){if(a==='auto'){WX_FORCE=null;return''}if(!own(WEATHER,a))return'clear, cloudy, rain, storm or auto';WX_FORCE={...WEATHER[a]};return''}
+  /* a camera that leaves you standing where you are */
+  function setFree(a){
+    const want=a?a!=='off':!free;if(want&&mode!=='walk')return'Get out and stand still first';
+    free=want?{x:me.x,y:(me.y||0)+(me.base||0)+6,z:me.z}:null;return'';
+  }
+  function freeCam(dt){
+    if(!free||!on()||mode!=='walk'){free=null;return null}
+    const s=Math.sin(look.yaw),c=Math.cos(look.yaw),cp=Math.cos(look.pitch),sp=Math.sin(look.pitch),f=-input.y,r=input.x,v=(input.sprint||input.lock?70:22)*dt;
+    free.x=clamp(free.x+(s*cp*f-c*r)*v,-4e4,4e4);free.z=clamp(free.z+(c*cp*f+s*r)*v,-4e4,4e4);free.y=clamp(free.y-sp*f*v,.6,900);
+    return{eye:[free.x,free.y,free.z],at:[free.x+s*cp*10,free.y-sp*10,free.z+c*cp*10],fov:1,focus:[free.x,free.z],radius:90,fogFar:2500,far:9000};
+  }
+  function despawn(a){
+    let n=0;
+    if(!a||a==='cars'){for(const c of devCars.slice())if(!(mode==='drive'&&car.own===c)){devCars.splice(devCars.indexOf(c),1);n++}}
+    if(!a||a==='jet'||a==='aircraft'){const list=city.av?.planes||[];for(let i=list.length-1;i>=0;i--)if(list[i].dev&&!(mode==='fly'&&flying===list[i])){list.splice(i,1);n++}}
+    changed();return n?'':'Nothing spawned to remove';
+  }
   /* name: [help, action]. An action returns '' when done, or why not. */
   const CMDS={
     money:['city money',a=>{money+=num(a,10000);changed();return''}],
@@ -10091,41 +10160,47 @@ const Dev=(()=>{
     tp:['city, airport, friend or an island',a=>teleport(String(a||'city').toLowerCase())],
     car:['spawn a car',a=>spawnCar(a)],
     plane:['spawn an aircraft',a=>spawnPlane(a)],
-    spawn:['aircraft NAME, or car',(a,b)=>a==='aircraft'?spawnPlane(b):a==='car'?spawnCar(b):'/spawn aircraft '+Object.keys(AV.planes).join(' | ')],
+    spawn:['choose, or name it',(a,b)=>spawn(a,b),()=>'Spawned'],
+    despawn:['remove spawned vehicles',a=>despawn(a)],
+    materials:['add materials',(a,b)=>materials(a,b)],
+    level:['set city level',a=>setLevel(a)],
+    unlockall:['every level and all land',()=>unlockAll()],
+    refuel:['fill every tank',()=>refuel()],
+    repair:['repair your aircraft',()=>repair_()],
+    weather:['clear / cloudy / rain / storm / auto',a=>setWeather(a)],
+    freecam:['fly the camera on / off',a=>setFree(a)],
+    noclip:['walk through things on / off',a=>{noclip=a?a!=='off':!noclip;return''}],
     time:['day / night / cycle',a=>{if(!['day','night','cycle'].includes(a))return'day, night or cycle';settings.time=a;return''}],
     debug:['on / off',a=>{debug=a!=='off';if(!debug)overlay.classList.add('hide');return''}],
     help:['list commands',()=>Object.entries(CMDS).map(([k,v])=>'/'+k+' ('+v[0]+')').join('  ')],
-    lock:['turn developer mode off',()=>{lock();return''}]};
+    lock:['turn developer mode off',()=>{lock();return''}],
+    devlock:['turn developer mode off',()=>{lock();return''}]};
+  const say=t=>{if(typeof chatAdd==='function')chatAdd(t,'dev');toast(t)};
+  const DONE={money:a=>'City money increased by $'+num(a,10000).toLocaleString(),cash:a=>'Personal funds increased by $'+num(a,10000).toLocaleString(),refuel:()=>'Vehicles and aircraft refuelled.',repair:()=>'Aircraft repaired.',lock:()=>'Developer Mode locked.',devlock:()=>'Developer Mode locked.'};
+  function complete(text){
+    if(!on())return[];const parts=String(text).toLowerCase().split(' ');
+    if(parts.length<2)return Object.keys(CMDS).filter(k=>('/'+k).startsWith(parts[0])).map(k=>'/'+k);
+    if(parts[0]==='/spawn')return Object.keys(CFG.cars).concat(Object.keys(AV.planes)).filter(k=>k.startsWith(parts[1])).map(k=>'/spawn '+k);
+    return[];
+  }
   /* true if the text was a command (whether or not it was allowed to run) */
   function run(text){
     const s=String(text||'').trim();if(!s.startsWith('/'))return false;
-    if(!on()){toast(DEV_LOCKED);return true}
-    const[name,arg,arg2]=s.slice(1).split(/\s+/),c=Object.prototype.hasOwnProperty.call(CMDS,name.toLowerCase())&&CMDS[name.toLowerCase()];
-    if(!c){toast('Unknown command. Try /help');return true}
-    if(!session||title){toast('Open a city first');return true}
-    let out;try{out=c[1](arg,arg2)}catch(e){out='That did not work'}toast(out||'Done');return true;
+    if(!on()){say(DEV_LOCKED);return true}
+    const[name_,arg,arg2]=s.slice(1).split(/\s+/),name=name_.toLowerCase(),c=Object.prototype.hasOwnProperty.call(CMDS,name)&&CMDS[name];
+    if(!c){say('Unknown command. Try /help');return true}
+    if(!session||title){say('Open a city first');return true}
+    let out;try{out=c[1](arg,arg2)}catch(e){out='That did not work'}
+    say(out||(DONE[name]?DONE[name](arg):name==='spawn'||name==='plane'||name==='car'?'Spawned '+(arg==='aircraft'||arg==='car'?arg2:arg)+'.':'Done.'));return true;
   }
-  return{on,lock,unlock,run,spots:()=>on()?spots():[],flags:()=>({unlimited,debug})};
+  return{on,lock,unlock,run,complete,registry,freeCam,spots:()=>on()?spots():[],flags:()=>({unlimited,debug,noclip:noclip&&on(),freecam:!!free&&on()})};
 })();
 
 /* ---------- screens ---------- */
 function advancedScreen(back){
-  const p=screenBase('Advanced settings',back),r=el('div',undefined,p,'line');
-  if(mpGuest())el('div','Developer Mode is for the host only.',p,'note');
-  else if(title||!session)el('div','Open a city first, then come back here to use Developer Mode.',p,'note');
-  else btn(Dev.on()?'🔓 Developer Mode (on)':'🔒 Developer Mode',r,()=>Dev.on()?devTools(back):devAsk(back)).id='devOpen';
-}
-function devAsk(back){
-  const p=screenBase('Developer Access');el('div','Enter the developer passcode to unlock developer tools.',p,'note');
-  const i=el('input',undefined,el('div',undefined,p,'line'));i.id='devCode';i.type='password';i.inputMode='numeric';i.pattern='[0-9]*';i.maxLength=6;i.autocomplete='off';i.setAttribute('aria-label','Developer passcode');
-  const why=el('div','',p,'note');why.id='devWhy';why.setAttribute('role','alert');
-  let busy=false;
-  const go=async()=>{if(busy)return;busy=true;const code=i.value;i.value='';why.textContent='Checking…';const out=await Dev.unlock(code);busy=false;
-    if(!i.isConnected){if(!out)Dev.lock();return} /* the window was closed while we were asking */
-    if(out){why.textContent=out;i.focus()}else devTools(back)};
-  i.oninput=()=>{i.value=i.value.replace(/\D/g,'').slice(0,6)};
-  i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go();else if(e.key==='Escape')advancedScreen(back)};
-  const r=el('div',undefined,p,'line');btn('Cancel',r,()=>advancedScreen(back)).id='devCancel';btn('Unlock',r,go,true).id='devGo';i.focus();
+  const p=screenBase('Advanced settings',back),r=el('div',undefined,p,'line');r.style.flexWrap='wrap';
+  el('div',Dev.on()?'🔓 Developer Mode: unlocked':'🔒 Developer Mode: locked',p,'note').id='devStatus';
+  if(Dev.on()){btn('Developer tools',r,()=>devTools(back)).id='devOpen';btn('Lock Developer Mode',r,()=>{Dev.lock();advancedScreen(back)}).id='devOff'}
 }
 function devTools(back){
   if(!Dev.on())return advancedScreen(back);
@@ -10145,14 +10220,90 @@ function devTools(back){
   el('b','Command line',p);const i=el('input',undefined,row());i.id='devLine';i.type='text';i.placeholder='/help';i.autocomplete='off';i.spellcheck=false;i.setAttribute('aria-label','Developer command');
   i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&i.value.trim()){const t=i.value.trim();i.value='';Dev.run(t.startsWith('/')?t:'/'+t)}};
   el('div','Changes to money, XP and aircraft are saved with this city. Back it up first if it matters. Spawned cars are not saved.',p,'note');
-  btn('Disable Developer Mode',row(),()=>{Dev.lock();advancedScreen(back)}).id='devOff';
+  btn('Lock Developer Mode',row(),()=>{Dev.lock();advancedScreen(back)}).id='devOff';
 }
-/* on a computer, the ` key opens a one-line command box ("/" already lists the controls) */
-addEventListener('keydown',e=>{
-  if(e.code!=='Backquote'||title||typing()||modalOpen()||$('devCmd'))return;e.preventDefault();e.stopImmediatePropagation();releaseAll();
-  const i=el('input',undefined,document.body);i.id='devCmd';i.value='/';i.maxLength=60;i.autocomplete='off';i.setAttribute('aria-label','Command');
-  i.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter'){const t=i.value;i.remove();Dev.run(t)}else if(ev.key==='Escape')i.remove()};i.onblur=()=>setTimeout(()=>i.remove());i.focus();
-},true);
+
+/* ===================== chat and the private developer console =====================
+   One window for both. Anything starting with "/", and anything that looks like the unlock command, is handled here and
+   never reaches the other player. The unlock command is not logged, remembered, completed or saved anywhere. */
+const chatLog=[],chatPast=[];let chatUnread=0,chatAt=0,chatPick=null;
+const chatBtn=el('button','💬',document.body,'hide');chatBtn.id='chatBtn';chatBtn.setAttribute('aria-label','Chat');
+const chatBox=el('div',undefined,document.body,'hide');chatBox.id='chatBox';
+chatBox.innerHTML=`<div id="chatHead"><b>💬 Chat</b><span id="chatDev" class="hide">🛠 DEV</span><button id="chatX" aria-label="Close chat">✕</button></div>
+<div id="chatList" role="log"></div><div id="chatSpawn" class="hide"></div><div id="chatSug"></div>
+<div id="chatRow"><input id="chatIn" type="text" maxlength="80" placeholder="Type a message" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Chat message"><button id="chatSend">Send</button></div>`;
+const chatIn=$('chatIn'),chatOpen=()=>!chatBox.classList.contains('hide');
+/* kind: '' someone's message, 'me' mine, 'dev' a private developer line, 'note' a private hint */
+function chatAdd(text,kind=''){
+  chatLog.push({text,kind});if(chatLog.length>60)chatLog.shift();
+  if(!chatOpen()&&kind===''){chatUnread++}chatPaint();
+}
+function chatPaint(){
+  const list=$('chatList');list.textContent='';
+  for(const m of chatLog){const d=el('div',undefined,list,'msg '+m.kind);if(m.kind==='dev')el('b','[DEV] ',d);d.append(m.text)}
+  if(!chatLog.length)el('div','No messages yet.',list,'msg note');list.scrollTop=list.scrollHeight;
+  $('chatDev').classList.toggle('hide',!Dev.on());chatBtn.classList.toggle('dev',Dev.on());chatBtn.dataset.n=chatUnread||'';
+}
+function openChat(start=''){
+  if(title||!session&&!mpGuest())return;releaseAll();clearInput();freeLock();if(typeof mpCloseTray==='function')mpCloseTray();
+  chatBox.classList.remove('hide');$('chatSpawn').classList.add('hide');document.body.classList.add('chatting');chatUnread=0;chatIn.value=start;chatAt=chatPast.length;chatPaint();chatTyped();
+  /* on a phone the keyboard waits until the box is tapped */
+  if(kbm)setTimeout(()=>chatIn.focus(),0);
+}
+function closeChat(){chatIn.value='';chatIn.blur();chatBox.classList.add('hide');$('chatSpawn').classList.add('hide');document.body.classList.remove('chatting');releaseAll();clearInput()}
+/* ---------- what was typed ---------- */
+const chatClean=v=>String(v).normalize('NFKC').replace(/[\u0000-\u001f\u007f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,'').trim().slice(0,80);
+/* anything that could be the unlock command, however it was mistyped */
+const looksSecret=s=>/^\W*dev\W*\d/i.test(s);
+/* true when the text is private: it has been dealt with and must not be sent */
+function chatPrivate(raw){
+  const s=chatClean(raw);
+  if(looksSecret(s)){const code=s.replace(/^\W*dev\W*/i,'');
+    Dev.unlock(code).then(out=>{chatAdd(out||'Developer Mode unlocked.','dev');if(!out)toast('🛠 Developer Mode unlocked.');else if(!chatOpen())toast(out)});return true}
+  if(!s.startsWith('/'))return false;
+  chatRemember(s);Dev.run(s);return true;
+}
+function chatRemember(s){if(chatPast[chatPast.length-1]!==s)chatPast.push(s);if(chatPast.length>30)chatPast.shift()}
+function chatSubmit(){
+  const raw=chatIn.value;chatIn.value='';chatTyped();const s=chatClean(raw);if(!s)return;
+  if(!chatPrivate(s)){
+    chatRemember(s);const p=typeof mp!=='undefined'&&mp&&mpFriend();
+    if(p){mpTell({t:'chat',s},p);chatAdd('You: '+s,'me')}else{chatAdd('You: '+s,'me');chatAdd('Nobody else is here. Messages reach a friend when they join your game.','note')}
+  }
+  chatAt=chatPast.length;
+}
+function chatTyped(){
+  const v=chatIn.value;chatIn.classList.toggle('secret',looksSecret(v));
+  const sug=$('chatSug');sug.textContent='';
+  if(!Dev.on()||!v.startsWith('/')||looksSecret(v))return;
+  for(const c of Dev.complete(v).slice(0,8))btn(c,sug,()=>{chatIn.value=c+' ';chatTyped();chatIn.focus()});
+}
+/* ---------- the spawn picker ---------- */
+function spawnPicker(){
+  if(!Dev.on())return;const box=$('chatSpawn');if(!chatOpen())openChat();box.classList.remove('hide');box.textContent='';chatIn.blur();
+  const items=Dev.registry(),cats=[...new Set(items.map(i=>i.cat))];if(!cats.includes(chatPick))chatPick=cats[0];
+  const head=el('div',undefined,box,'cats');for(const c of cats)btn(c,head,()=>{chatPick=c;spawnPicker()},c===chatPick);btn('✕',head,()=>box.classList.add('hide')).id='spawnX';
+  const list=el('div',undefined,box,'list');
+  for(const i of items.filter(i=>i.cat===chatPick)){const b=el('button',undefined,list,'pick');b.dataset.spawn=i.key;
+    const img=i.img();if(img)b.appendChild(img);const t=el('span',undefined,b);el('b',i.name,t);el('small',i.stats,t);
+    b.onclick=()=>{box.classList.add('hide');chatPrivate('/spawn '+i.key)}}
+}
+/* ---------- input ---------- */
+chatBtn.onclick=()=>chatOpen()?closeChat():openChat();
+$('chatX').onclick=closeChat;$('chatSend').onclick=chatSubmit;
+/* tapping Send must not drop the keyboard first */
+$('chatSend').addEventListener('pointerdown',e=>e.preventDefault());
+chatIn.addEventListener('input',chatTyped);
+chatIn.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){e.preventDefault();if(chatIn.value.trim())chatSubmit();else closeChat()}
+  else if(e.key==='Escape'){e.preventDefault();closeChat()}
+  else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();chatAt=clamp(chatAt+(e.key==='ArrowUp'?-1:1),0,chatPast.length);chatIn.value=chatPast[chatAt]||'';chatTyped()}
+  else if(e.key==='Tab'){e.preventDefault();const c=Dev.on()&&chatIn.value.startsWith('/')&&Dev.complete(chatIn.value);if(c&&c.length){chatIn.value=c[0]+' ';chatTyped()}}
+});
+chatIn.addEventListener('keyup',e=>e.stopPropagation());
+/* the button is there whenever you are in a city */
+setInterval(()=>{const show=(!!session||mpGuest())&&!title;chatBtn.classList.toggle('hide',!show);chatBtn.dataset.mode=mode;if(!show&&chatOpen())closeChat();if(chatBtn.classList.contains('dev')!==Dev.on())chatPaint()},250);
 
 /* ===================== ready-made sandbox cities =====================
    A template is a plan, not a saved file: the same plan builds the same city every time, out of the ordinary
