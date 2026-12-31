@@ -2722,7 +2722,10 @@ function render(dt){
   const on=(mode==="fly"?landOn:lights)&&mode!=='build';gl.uniform1f(u.lights,on?1:0);gl.uniform3f(u.hlPos,lp.x+lh*(landOn?5:2.2),(landOn?lp.y:0)+1.1,lp.z+lc*(landOn?5:2.2));gl.uniform3fv(u.hlDir,norm([lh,landOn?-.09:-.1,lc]));gl.uniform1f(u.hlLen,landOn?120:42);
   /* nearest lamps: street lights after dark, plus any lights in the home */
   const pts2=hooks.lights(cam);
-  if(mode==='fly'&&flying&&fc.cockpit&&sk.night>.3){const e=planeFrame(flying.x,flying.y,flying.z,flying.h,flying.th,flying.ph).at([0,PLANE[flying.type].eye[1]+.25,PLANE[flying.type].eye[2]+.3]);pts2.push({p:e,r:1.7,c:[.5*sk.night,.34*sk.night,.2*sk.night],d:-100})}
+  /* cabin lights after dark: one over the seats in front and a wider one down the cabin */
+  if(mode==='fly'&&flying&&fc.cockpit&&sk.night>.3){const F=planeFrame(flying.x,flying.y,flying.z,flying.h,flying.th,flying.ph),[,ey,ez]=PLANE[flying.type].eye,n=sk.night;
+    pts2.push({p:F.at([0,ey+.25,ez+.3]),r:2.4,c:[.75*n,.55*n,.34*n],d:-100});
+    const aft=CABIN_AFT[flying.type];if(aft!==undefined)pts2.push({p:F.at([0,ey+.1,(ez+aft)/2-.3]),r:(ez-aft)*.9+1,c:[.8*n,.62*n,.42*n],d:-99})}
   if(sk.night>.3&&Q.detail)for(const c of chunks.values())if(Math.hypot(c.x-fx,c.z-fz)<CM*1.2)for(const s of c.list)if(s.t==='road'){const d=Math.hypot(s.x-fx,s.z-fz);if(d<70)pts2.push({p:[s.x,6.6,s.z],r:19,c:[1.5*sk.night,1.04*sk.night,.48*sk.night],d})}
   fieldLights(pts2,sk.night,fx,fz);falconLights(pts2);intLights(pts2,sk.night,fx,fz);
   pts2.sort((a,b)=>a.d-b.d);const n=Math.min(8,pts2.length);gl.uniform1i(u.npl,n);
@@ -5447,10 +5450,10 @@ function lettering(m,rings,text,z0,y,h,col){
 /* the angle round a cross section that sits at a given height */
 const angleAt=(R,y)=>{const cs=clamp((y-R[1])/R[3],-.985,.985);return Math.acos(Math.sign(cs)*Math.pow(Math.abs(cs),1.25))};
 /* a rounded window laid on the skin: a chrome rim with dark glass inside */
-function porthole(m,rings,z,a,hz,ha,inside){
+function porthole(m,rings,z,a,hz,ha){
   const n=planeLow?8:20,pow=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);
   const oval=(k,dz,da,off)=>{const t=k/n*6.283185,aa=a+pow(Math.sin(t))*da;return sect(ringAt(rings,z+pow(Math.cos(t))*dz),aa,off)};
-  for(const[dz,da,off,col,mat]of inside?[[hz+.04,ha+.055,.009,0x3b424b,0],[hz,ha,-.004,0x6c93b4,0]]:[[hz+.035,ha+.05,.009,0xc9ced4,9],[hz,ha,.016,0x1b2b3d,11]])
+  for(const[dz,da,off,col,mat]of[[hz+.035,ha+.05,.009,0xc9ced4,9],[hz,ha,.016,0x1b2b3d,11]])
     for(let k=0;k<n;k++)for(let r=0;r<3;r++){const f=r/3,g=(r+1)/3,A=oval(k,dz*f,da*f,off),B=oval(k,dz*g,da*g,off),C=oval(k+1,dz*g,da*g,off),D=oval(k+1,dz*f,da*f,off),up=sect(ringAt(rings,z),a,1),mid=sect(ringAt(rings,z),a,0),nm=norm(V(up,mid));
       m.quadN(A,B,C,D,nm,nm,nm,nm,col,mat)}
 }
@@ -5484,13 +5487,13 @@ function strut(m,p,q,w,d,col){for(const[dz,r]of[[d*.3,w],[0,w*1.2],[-d*.3,w*.7]]
 const LINE_IN=.035;
 function cabinSkin(m,rings,front,aft,open,col,only){
   const n=32,ang=k=>k/n*6.283185-3.141593,kind=(i,k)=>{if(i<0||i>=rings.length-1)return undefined;const z=(rings[i][0]+rings[i+1][0])/2;if(z>front||z<aft)return undefined;const a=ang(((k%n)+n)%n+.5);return open(z,a)||null};
-  const wall=(i,k)=>{if(kind(i,k)===undefined)return false;if(!only)return kind(i,k)===null;const z=(rings[i][0]+rings[i+1][0])/2,a=ang(k+.5);return only(z,a)&&kind(i,k)!=='win'};
+  const wall=(i,k)=>{if(kind(i,k)===undefined)return false;if(kind(i,k)==='port')return false;if(!only)return kind(i,k)===null;const z=(rings[i][0]+rings[i+1][0])/2,a=ang(k+.5);return only(z,a)&&kind(i,k)!=='win'};
   const inward=(i,a)=>skinNormal(rings,i,a).map(v=>-v);
   for(let i=0;i<rings.length-1;i++)for(let k=0;k<n;k++){
     if(!wall(i,k))continue;const A=rings[i],B=rings[i+1],a=ang(k),b=ang(k+1);
     m.quadN(sect(A,a,-LINE_IN),sect(B,a,-LINE_IN),sect(B,b,-LINE_IN),sect(A,b,-LINE_IN),inward(i,a),inward(i+1,a),inward(i+1,b),inward(i,b),col((A[0]+B[0])/2,(a+b)/2),0);
     /* a surround wherever a wall meets a window or a doorway: it also closes the thickness of the body */
-    const edge=(j,l)=>only?kind(j,l)==='win':!!kind(j,l),bar=(p,q)=>m.tube(p,q,.02,.02,4,0x2b3038,0),O=-.018;
+    const edge=(j,l)=>only?kind(j,l)==='win':!!kind(j,l)&&kind(j,l)!=='port',bar=(p,q)=>m.tube(p,q,.02,.02,4,0x2b3038,0),O=-.018;
     if(edge(i,k-1))bar(sect(A,a,O),sect(B,a,O));if(edge(i,k+1))bar(sect(A,b,O),sect(B,b,O));
     if(edge(i-1,k))bar(sect(A,a,O),sect(A,b,O));if(edge(i+1,k))bar(sect(B,a,O),sect(B,b,O));
   }
@@ -5512,6 +5515,33 @@ function splitLine(pick,rings,z0,z1,a,edges,w,col,mat=0){
   const zs=[z0,...edges.filter(z=>z<z0&&z>z1).sort((p,q)=>q-p),z1];
   for(let i=0;i<zs.length-1;i++)skinLine(pick((zs[i]+zs[i+1])/2),rings,[[zs[i],a],[zs[i+1],a]],w,col,mat);
 }
+/* ---------- the Twin's oval cabin windows are real holes ----------
+   The skin leaves a patch of cells out around each one, and the patch is refilled with everything but the oval. */
+const TWIN_PORTS=[.8,.06,-.4,-.86,-1.32,-1.78],PORT_A=1.13,PORT_HZ=.165,PORT_HA=.24;
+const portPatch=(z,a)=>Math.abs(a)>4*ASEG&&Math.abs(a)<7*ASEG&&TWIN_PORTS.some(c=>Math.abs(z-c)<.2);
+/* a point of the fuselage, flat between the same angles the skin is built on */
+function skinPt(rings,z,a,off){const R=ringAt(rings,z),k=Math.floor(a/ASEG+1e-6),t=a/ASEG-k;return lerp3(sect(R,k*ASEG,off),sect(R,(k+1)*ASEG,off),clamp(t,0,1))}
+const portPow=v=>Math.sign(v)*Math.pow(Math.abs(v),.72),portOval=(zc,s,t,k=1)=>[zc+portPow(Math.cos(t))*PORT_HZ*k,s*(PORT_A+portPow(Math.sin(t))*PORT_HA*k)];
+/* the edge of the patch, each point paired with the point of the oval on the way to it from the middle */
+function portEdge(zc,s){
+  const lo=4*ASEG,hi=7*ASEG,c=[[zc+.2,lo],[zc+.2,hi],[zc-.2,hi],[zc-.2,lo]],out=[];
+  for(let e=0;e<4;e++){const p=c[e],q=c[(e+1)%4];for(let j=0;j<6;j++){const z=p[0]+(q[0]-p[0])*j/6,a=p[1]+(q[1]-p[1])*j/6,u=(z-zc)/PORT_HZ,v=(a-PORT_A)/PORT_HA,
+    t=Math.atan2(Math.sign(v)*Math.pow(Math.abs(v),1/.72),Math.sign(u)*Math.pow(Math.abs(u),1/.72));out.push({edge:[z,s*a],t})}}
+  return out}
+const portNormal=(rings,z,a)=>norm(V(sect(ringAt(rings,z),a,1),sect(ringAt(rings,z),a,0)));
+function portWall(m,rings,zc,s,off,col,mat,inward){
+  const E=portEdge(zc,s),P=([z,a])=>skinPt(rings,z,a,off),nm=([z,a])=>{const n=portNormal(rings,z,a);return inward?n.map(v=>-v):n};
+  for(let i=0;i<E.length;i++){const A=E[i],B=E[(i+1)%E.length],oa=portOval(zc,s,A.t),ob=portOval(zc,s,B.t);
+    m.quadN(P(oa),P(A.edge),P(B.edge),P(ob),nm(oa),nm(A.edge),nm(B.edge),nm(ob),col,mat)}
+}
+function portBand(m,rings,zc,s,k0,off0,k1,off1,col,mat){
+  const n=24;for(let i=0;i<n;i++){const t=i/n*6.283185,u=(i+1)/n*6.283185,P=(t,k,off)=>{const[z,a]=portOval(zc,s,t,k);return skinPt(rings,z,a,off)},nm=portNormal(rings,zc,s*PORT_A);
+    m.quadN(P(t,k0,off0),P(t,k1,off1),P(u,k1,off1),P(u,k0,off0),nm,nm,nm,nm,col,mat)}
+}
+function portGlass(m,rings,zc,s){
+  const n=24,P=t=>{const[z,a]=portOval(zc,s,t);return skinPt(rings,z,a,-.004)},c=skinPt(rings,zc,s*PORT_A,-.004),nm=portNormal(rings,zc,s*PORT_A);
+  for(let i=0;i<n;i++){const p=P(i/n*6.283185),q=P((i+1)/n*6.283185);m.quadN(c,p,q,q,nm,nm,nm,nm,0x55799a,6)}
+}
 /* ---------- the aircraft ---------- */
 const PLANE={
   solo:{rings:[[3.36,1.3,.3,.28],[3.2,1.3,.4,.37],[2.75,1.3,.49,.44],[2.1,1.32,.56,.5],[1.6,1.45,.62,.68],[1.05,1.57,.66,.83],[.45,1.58,.66,.84],[-.35,1.58,.65,.83],[-1.2,1.53,.52,.68],[-2.3,1.55,.31,.42],[-3.4,1.62,.17,.26],[-4.35,1.7,.05,.11]],
@@ -5529,7 +5559,7 @@ const CABIN_AFT={solo:-1.5,sparrow:-1.95,duo:-2.05,atlas:-3.32},CABIN_FLOOR=.93;
 function aircraftModel(type,paintIx,hi){
   if(type==='atlas')return atlasModel(paintIx,hi);
   if(type==='falcon')return falconModel(paintIx,hi);
-  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,CABIN_AFT[type]]);
+  planeLow=!hi;const SK=skinOf(paintIx),{base,trim}=SK,twin=type==='duo',sp=type==='sparrow',P=PLANE[type],n=32,rings=withCuts(smoothRows(P.rings,hi?3:1),[...P.wind,...P.side,...P.door,P.door[0]+.07,P.door[0]-.07,twin?1.02:P.side[0],-.4,-1.15,-1.32,-1.85,CABIN_AFT[type],...(twin?TWIN_PORTS.flatMap(z=>[z-.2,z+.2]):[])]);
   const body=new Model(),glass=new Model(),airframe=new Model(),nose=new Model(),liner=new Model(),furn=new Model(),parts={};
   const part=(k,at,fn)=>{const m=new Model();fn(m);parts[k]={at,m}};
   /* paint scheme: a two tone belly and a sweeping side stripe */
@@ -5543,7 +5573,7 @@ function aircraftModel(type,paintIx,hi){
     return type==='solo'&&z<-.4&&z>-1.15&&b<.7};
   /* the engine section is kept apart so the cockpit view can still show the nose */
   const front=P.wind[1];
-  skin(rings,n,(z,a)=>{const to=z>front?nose:body;if(windowAt(z,a))return{to:glass,col:0x55799a,mat:6};if(inDoor(z,a)||inBag(z,a))return null;return{to,col:paint(z,a),mat:7}});
+  skin(rings,n,(z,a)=>{if(twin&&portPatch(z,a))return null;const to=z>front?nose:body;if(windowAt(z,a))return{to:glass,col:0x55799a,mat:6};if(inDoor(z,a)||inBag(z,a))return null;return{to,col:paint(z,a),mat:7}});
   if(sp){ /* the locker door hinges along its front edge */
     const hz=-1.32,R=ringAt(rings,-1.45),o=[-R[2],R[1],hz],dm=new Model();
     skin(rings,n,(z,a)=>inBag(z,a)?{to:dm,col:paint(z,a),mat:7}:null,.004);
@@ -5553,9 +5583,9 @@ function aircraftModel(type,paintIx,hi){
   /* doors: the same skin, hinged at the front edge */
   for(const s of doorSides){const hz=P.door[1],R=ringAt(rings,hz-.05),o=[s*R[2],R[1],hz];
     const dm=new Model(),dg=new Model();
-    skin(rings,n,(z,a)=>{if(a*s<0||!inDoor(z,a))return null;return windowAt(z,a)?{to:dg,col:0x55799a,mat:6}:{to:dm,col:paint(z,a),mat:7}},.004);
+    skin(rings,n,(z,a)=>{if(a*s<0||!inDoor(z,a)||twin&&portPatch(z,a))return null;return windowAt(z,a)?{to:dg,col:0x55799a,mat:6}:{to:dm,col:paint(z,a),mat:7}},.004);
     const z0=P.door[1],z1=P.door[0];
-    cabinSkin(dm,rings,P.wind[1],CABIN_AFT[type],(z,a)=>windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>SILL?0x8a8378:0xd8d3c6,(z,a)=>a*s>0&&inDoor(z,a));
+    cabinSkin(dm,rings,P.wind[1],CABIN_AFT[type],(z,a)=>twin&&portPatch(z,a)?'port':windowAt(z,a)?'win':null,(z,a)=>Math.abs(a)>SILL?0x8a8378:0xd8d3c6,(z,a)=>a*s>0&&inDoor(z,a));
     /* inside the door: armrest, pull and latch, which swing with it */
     {const R=ringAt(rings,z1+.45),x=s*(R[2]-.08);dm.rbox(x,1.2,z1+.45,.06,.07,.46,.02,0x1d2127);dm.tube([x,1.45,z1+.25],[x,1.45,z1+.45],.018,.018,6,0xc9ced4,9)}
     skinLine(dm,rings,[[z0,s*CABIN_TOP],[z1,s*CABIN_TOP],[z1,s*DOOR_LOW],[z0,s*DOOR_LOW],[z0,s*CABIN_TOP]],.011,0x3a3f46);
@@ -5563,10 +5593,9 @@ function aircraftModel(type,paintIx,hi){
     {const h=sect(ringAt(rings,z1+.2),s*1.55,.035);dm.tube(h,[h[0],h[1],h[2]+.16],.022,.022,6,0xc9ced4,9)}
     for(const m of[dm,dg])for(let i=0;i<m.d.length;i+=13){m.d[i]-=o[0];m.d[i+1]-=o[1];m.d[i+2]-=o[2]}
     parts['door'+(s>0?'L':'R')]={at:o,m:dm};parts['pane'+(s>0?'L':'R')]={at:o,m:dg}}
-  cabinSkin(liner,rings,P.wind[1],CABIN_AFT[type],(z,a)=>inDoor(z,a)||inBag(z,a)?'door':windowAt(z,a)?'win':null,(z,a)=>{const b=Math.abs(a);return b>1.75*1.25?0x55524c:b>SILL?0x8f887c:0xd8d3c6});
+  cabinSkin(liner,rings,P.wind[1],CABIN_AFT[type],(z,a)=>twin&&portPatch(z,a)?'port':inDoor(z,a)||inBag(z,a)?'door':windowAt(z,a)?'win':null,(z,a)=>{const b=Math.abs(a);return b>1.75*1.25?0x55524c:b>SILL?0x8f887c:0xd8d3c6});
   cabinFloor(liner,rings,P.wind[1]-.02,CABIN_AFT[type],CABIN_FLOOR,0x33373d);
   bulkhead(liner,rings,CABIN_AFT[type],1,0x9a9387);bulkhead(liner,rings,P.wind[1]-.015,-1,0x262b33,P.eye[1]-.3);
-  if(twin)for(const s of[1,-1]){const inner=rings.map(r=>[r[0],r[1],r[2]-.06,r[3]-.06]);for(const z of[.06,-.4,-.86,-1.32,-1.78])porthole(liner,inner,z,s*1.13,.165,.24,true)}
   const doorOf_=(z,side)=>z>P.door[0]&&z<P.door[1]&&doorSides.includes(side)?parts['door'+(side>0?'L':'R')].rel:body;
   for(const s of doorSides)parts['door'+(s>0?'L':'R')].rel=new Model();
   /* windscreen and window frames */
@@ -5579,7 +5608,12 @@ function aircraftModel(type,paintIx,hi){
   skinLine(body,rings,[[P.wind[1],0],[P.wind[0],0]],.012,0x2c3138);
   /* windows and lines that cross a door travel with it */
   const bagLines=sp?new Model():null,onSide=(z,side)=>sp&&side<0&&z>-1.85&&z<-1.32?bagLines:doorOf_(z,side);
-  if(twin)for(const s of[1,-1])for(const z of[.8,.06,-.4,-.86,-1.32,-1.78])porthole(onSide(z,s),rings,z,s*1.13,.165,.24);
+  if(twin)for(const s of[1,-1])for(const z of TWIN_PORTS){
+    const inDoorway=z>P.door[0]&&z<P.door[1],d=inDoorway?parts['door'+(s>0?'L':'R')]:null,skinM=d?d.rel:body,lineM=d?d.rel:liner,o=d?d.at:[0,0,0];
+    portWall(skinM,rings,z,s,d?.004:0,paint(z,s*PORT_A),7);portWall(lineM,rings,z,s,-LINE_IN,d?0x8a8378:0x8f887c,0,true);
+    portBand(skinM,rings,z,s,1,d?.004:0,1,-LINE_IN,0x2b3038,0);portBand(skinM,rings,z,s,1,.009,1.16,.009,0xc9ced4,9);portBand(lineM,rings,z,s,1,-LINE_IN-.004,1.2,-LINE_IN-.004,0x3b424b,0);
+    const g=new Model();portGlass(g,rings,z,s);for(let i=0;i<g.d.length;i+=13){g.d[i]-=o[0];g.d[i+1]-=o[1];g.d[i+2]-=o[2]}
+    (d?parts['pane'+(s>0?'L':'R')].m:glass).d.push(...g.d)}
   if(SK.style!==3){const gold=SK.stripe===0xe9a23b||SK.stripe===0xf7d75a?0x22303f:0xd2a032,mid=twin?1.3:sp?1.34:1.27,
       rise=z=>{const k=clamp((-.6-z)/(twin?3.4:3),0,1);return SK.style===1?0:k*k*(twin?.42:.36)},
       drop=z=>clamp((z-(twin?2.6:1.9))/2.2,0,1)*.08,line=o=>z=>mid+o+rise(z)-drop(z),a=twin?-4.05:-3.7,b=twin?4.75:3.05,pick=(z,side)=>z>P.wind[1]?nose:onSide(z,side);
@@ -9764,7 +9798,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='ce42eb7945',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='5c424dc478',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
