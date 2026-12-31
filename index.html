@@ -46,7 +46,7 @@ body.dressing #play,body.dressing #hud{visibility:hidden}body.dressing #toast{z-
 #chatHead{display:flex;align-items:center;gap:8px}#chatHead b{flex:1}#chatDev{color:#ffb02e;font-weight:800;font-size:12px}#chatX{width:40px;height:32px;padding:0}
 #chatList{overflow-y:auto;min-height:40px;flex:1;user-select:text}#chatList .msg{padding:1px 0;word-break:break-word}#chatList .me{color:#9fd4ff}#chatList .dev{color:#ffd23f}#chatList .note{opacity:.65;font-weight:500}
 #chatRow{display:flex;gap:6px}#chatIn{flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:9px;border:0}#chatIn.secret{-webkit-text-security:disc}#chatSend{padding:0 14px;height:40px}
-#chatSug{display:flex;gap:5px;overflow-x:auto;flex:none}#chatSug:empty{display:none}#chatSug button{flex:none;padding:5px 9px;font-size:12px}
+#chatSug{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:4px;overflow-y:auto;flex:0 1 auto;min-height:0;touch-action:pan-y}#chatBox.sugging #chatList{display:none}#chatBox.sugging{max-height:calc(100% - 16px)}#chatSug:empty{display:none}#chatSug button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;min-height:40px;padding:4px 9px;font-size:13px;line-height:1.2;text-align:left}#chatSug small{font-weight:500;font-size:10px;opacity:.75}
 #chatSpawn{display:flex;flex-direction:column;gap:6px;min-height:0;flex:4}#chatSpawn .cats{display:flex;gap:5px;overflow-x:auto;flex:none}#chatSpawn .cats button{flex:none;padding:6px 9px;font-size:12px}
 #chatSpawn .list{overflow-y:auto;display:flex;flex-direction:column;gap:5px}#chatSpawn .pick{display:flex;align-items:center;gap:8px;text-align:left;padding:5px;flex:none}#chatSpawn .pick img{width:76px;height:46px;object-fit:contain;margin:0}#chatSpawn .pick small{display:block;font-weight:500;opacity:.8}
 #chatSpawn:not(.hide)~#chatSug,#chatSpawn:not(.hide)~#chatRow{display:none}
@@ -2458,7 +2458,7 @@ function camera(dt){
   }
   let o=mode==='drive'?car:me,y=mode==='drive'?1.4:1.55+me.y+(me.base||0)-(me.pose?.5:0),s=Math.sin(look.yaw),c=Math.cos(look.yaw),cp=Math.cos(look.pitch),sp=Math.sin(look.pitch);
   if(mode==='walk'&&first)return{eye:[o.x,y+.15,o.z],at:[o.x+s*cp,y+.15-sp,o.z+c*cp],fov:1.05,focus:[o.x,o.z],radius:55};
-  let d=mode==='drive'?(carView?14:8)+camSm.kick:4.6;
+  let d=mode==='drive'?(carView?14:8)*zoom.car+camSm.kick:zoom.walk;
   /* follow softly; jump straight there after a teleport */
   if(!camSm.on||Math.hypot(o.x-camSm.x,o.z-camSm.z)>6){camSm.on=true;camSm.x=o.x;camSm.y=y;camSm.z=o.z;camSm.d=d}
   else{const k=ease(mode==='drive'?22:18,dt),ky=ease(10,dt);camSm.x+=(o.x-camSm.x)*k;camSm.z+=(o.z-camSm.z)*k;camSm.y+=(y-camSm.y)*ky}
@@ -2467,7 +2467,7 @@ function camera(dt){
   if(mode==='walk'&&(intIn||fieldRoomAt(me.x,me.z)||hooks.indoors())){let k=0;const f=!intIn&&portFrame(),r=f&&fieldRoomAt(me.x,me.z),out=(x,z)=>{ /* never back out through a doorway and end up looking at the front of the building */
       const[a,b]=intIn?intIn.F.local(x,z):r?f.local(x,z):[0,0],B=intIn?INTERIORS[intIn.k]:r;return!!B&&(a<B.x0+.35||a>B.x1-.35||b<B.z0+.35||b>B.z1-.35)};
     while(k<d){const t=Math.min(d,k+.2),x=o.x-s*cp*t,z=o.z-c*cp*t;if(out(x,z)||solid(x,z,.2,Math.min(y+sp*t+.3,2.7)))break;k=t}d=Math.max(.7,k)}
-  else while(d>2&&solid(o.x-s*cp*d,o.z-c*cp*d,.2,y+sp*d))d-=.25;
+  else while(d>1.4&&solid(o.x-s*cp*d,o.z-c*cp*d,.2,y+sp*d))d-=.25;
   /* come in quickly when something is in the way, drift back out gently */
   camSm.d+=(d-camSm.d)*ease(d<camSm.d?28:4,dt);d=camSm.d;
   if(mode==='drive'&&hooks.roofAt?.(o.x-s*cp*d,o.z-c*cp*d))return{eye:[o.x-s*cp*d,10.5,o.z-c*cp*d],at:[o.x,y,o.z],fov:1,focus:[o.x,o.z],radius:55}; /* rise over your own roof instead of passing through it */
@@ -2607,7 +2607,7 @@ function drawMini(){
 
 /* ---------- render ---------- */
 let scale=1;
-function resize(){const r=Math.min(devicePixelRatio||1,Q.ratio)*scale;canvas.width=Math.round(innerWidth*r);canvas.height=Math.round(innerHeight*r)}
+function resize(){const r=Math.min(devicePixelRatio||1,Q.ratio)*scale;const w=Math.round(innerWidth*r),h=Math.round(innerHeight*r);if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h} /* setting a size, even the same one, throws the picture away */
 addEventListener('resize',()=>{releaseAll();resize()});
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 let clock=.4,time=0;
@@ -2626,12 +2626,53 @@ function sky(){
 }
 /* me on foot: the live skeleton, except for the few held poses (in bed, emotes) */
 const meAnim=animNew(0);
+/* computer: the scroll wheel zooms like Roblox; all the way in is first person (or the driver's seat, or the cockpit) */
+const zoom={walk:4.6,car:1};
+function wheelZoom(k){
+  if(mode==='walk'){
+    if(first){if(k>1){first=false;zoom.walk=1.8;camSm.on=false}}
+    else if(k<1&&zoom.walk<=1.5){first=true;zoom.walk=1.5}
+    else zoom.walk=clamp(zoom.walk*k,1.5,14);
+  }else if(mode==='drive'){
+    if(carView===2){if(k>1){carView=0;zoom.car=.55;look.yaw=car.h}}
+    else if(k<1&&zoom.car<=.5){carView=2;look.yaw=car.h}
+    else zoom.car=clamp(zoom.car*k,.5,1.8);
+  }else if(mode==='fly'){
+    const z=fc.zoom||1,cockpit=on=>{fc.cockpit=on;look.yaw=0;look.pitch=on?.17:.18;camF=null};
+    if(fc.cockpit){if(k>1){cockpit(false);fc.zoom=.65}}
+    else if(k<1&&z<=.6)cockpit(true);
+    else fc.zoom=clamp(z*k,.6,2.2);
+  }
+}
+/* your own arms in first person, swinging as you walk */
+let vmPhase=0,vmAmp=0,vmLast=0;
+const vmArms={};
+function viewArm(side){
+  const key=side+':'+avatarRev;if(vmArms[key])return vmArms[key];
+  const w=avatar.wear,skin=AV_SKIN[avatar.skin],sleeve=w.outer?.c??w.top.c,long=!!w.outer||['hoodie','buttonup','silk'].includes(w.top.id),m=new Model(),x=-side*.05;
+  m.tube([0,0,0],[x*.5,-.03,.2],.062,.052,12,sleeve);
+  m.tube([x*.5,-.03,.2],[x,0,.42],long?.052:.044,long?.04:.031,12,long?sleeve:skin);
+  m.rbox(x,-.035,.465,.07,.05,.1,.022,skin);
+  m.ball(x-side*.038,-.008,.45,.019,skin,8,1,1.8);
+  return vmArms[key]=meshOf(m);
+}
+function drawArms(){
+  const now=performance.now()/1000,dt=clamp(now-vmLast,0,.1);vmLast=now;
+  const speed=me.moving?me.auto?2.4:me.speed||0:0;
+  vmAmp+=(clamp(speed/3,0,1.4)-vmAmp)*ease(8,dt);vmPhase+=dt*(4+Math.min(speed,8)*1.25)*(speed>.1?1:0);
+  const y=1.55+me.y+(me.base||0)+.15,s=Math.sin(look.yaw),c=Math.cos(look.yaw),sp=Math.sin(look.pitch),cp=Math.cos(look.pitch);
+  for(const side of[-1,1]){
+    const sw=Math.sin(vmPhase)*side*vmAmp,r=side*.25,u=-.3+Math.abs(sw)*.025+Math.sin(now*1.6)*.004+(me.y>.05?.05:0),f=.2+sw*.11;
+    /* r is towards the left of the screen, u up it and f into it */
+    emit(viewArm(side),me.x+c*r+s*sp*u+s*cp*f,y+cp*u-sp*f,me.z-s*r+c*sp*u+c*cp*f,look.yaw,1,null,look.pitch-sw*.2-(me.y>.05?.15:0));
+  }
+}
 function drawMe(first){
   const held=(me.pose&&me.pose!==9)||(mp&&mpMyPose()),now=performance.now()/1000,y=(me.pose?.05:hooks.floorAt?.(me.x,me.z)?.075:.115)+me.y+(me.base||0);
   if(held){if(!first&&me.pose!==10)emit(avatarMesh('body',me.pose||mpMyPose()),me.x,y,me.z,me.h,1,null);return}
   const moving=me.moving&&!me.pose,fall=animStep(meAnim,now,{speed:moving?me.auto?2.4:me.speed||0:0,vx:me.auto?undefined:me.vx,vz:me.auto?undefined:me.vz,h:me.h,y:me.y,sit:me.pose===9});
   if(fall&&!me.pose){const t=at(tileOf(me.x),tileOf(me.z));sfx('step',hooks.indoors()||intIn?'floor':t==='road'?'road':surfaceAt(me.x,me.z)===2?'dirt':'grass')}
-  if(first)return;
+  if(first){if(!me.pose)drawArms();return}
   const blink=now%4.3<.13;skinEmit(skinFor('me'+avatarRev,avatar,1,blink),meAnim,me.x,y-(SKIN_LIFT-.019),me.z,me.h,null);
 }
 function put(mesh,x,y,z,rot,s,c,pitch=0,roll=0,sx=0,sz=0){mesh.list.push(x,y,z,rot,s,c?c[0]:1,c?c[1]:1,c?c[2]:1,pitch,roll,sx,sz)}
@@ -2759,6 +2800,8 @@ function frame(now){
   if(paused){mapUI.classList.add('hide'); /* the title screen keeps the city slowly turning behind the menu */
     if(title&&ready&&now-last>30){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;if(mode==='build')view.yaw+=dt*.04;render(dt)}else if(!title)last=now;return}
   if(Q.fps<60&&now-last<1000/Q.fps-3)return;
+  /* while the chat is up, draw less often so the phone has time left for the keyboard: 30 a second, 20 while typing */
+  const chatting=chatOpen();if(chatting&&now-last<(document.activeElement===chatIn?50:33)-3)return;
   const real=(now-last)/1000||.016,dt=Math.min(.05,real);last=now;time+=dt;if(session)session.playtime+=Math.min(real,1);
   if(settings.time==='cycle')clock=(clock+dt/240)%1;
   tax+=dt;if(tax>5){tax=0;hooks.salary();hud()}
@@ -2768,7 +2811,7 @@ function frame(now){
   render(dt);paintMap();stat.frames++;
   if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly')&&(mini+=dt)>.1){mini=0;drawMini();const a=mode==='walk'&&nearest();$('bAct').classList.toggle('hide',!a);if(a)$('bAct').textContent=(kbm?keyFor('walk','use')+' — ':'')+a.label}
   /* drop or restore resolution to hold a playable frame rate */
-  if(real<.5){slow+=((real>1/28?1:real<1/50?-.5:0))*real;
+  if(real<.5&&!chatting){slow+=((real>1/28?1:real<1/50?-.5:0))*real;
     if(slow>2&&scale>.55){scale-=.15;resize();slow=0}else if(slow<-4&&scale<1){scale=Math.min(1,scale+.15);resize();slow=0}slow=clamp(slow,-5,3)}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNow();releaseAll();cancelAnimationFrame(raf);raf=0;if(mode!=='build'&&!title&&!paused&&!dress.state)showPause()}else if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}});
@@ -4870,7 +4913,7 @@ const PSOUND={atlas:{fire:52,blade:3,engines:[0],body:.75,turbine:true},sparrow:
 function planeSoundState(){
   const p=flying;if(mode!=='fly'||!p||mapFrozen())return null;
   const rpm=fc.on?rpmOf():fc.rpm>.03?fc.rpm*700:0; /* winds down after shutdown */
-  return{p,rpm,inside:!!fc.cockpit,speed:p.v,load:fc.thr,ground:planeAt(p)};
+  return{p,rpm,inside:!!fc.cockpit,speed:p.v||0,load:fc.thr,ground:planeAt(p)};
 }
 function makePlaneSound(type){
   const S=PSOUND[type],out=ac.createGain(),muffle=ac.createBiquadFilter();muffle.type='lowpass';muffle.frequency.value=2600;out.gain.value=0;muffle.connect(out).connect(bus.effects);
@@ -5000,7 +5043,7 @@ const specOf=c=>CFG.cars[c&&c.type]||CFG.cars.sedan;
 const topSpeed=type=>Math.min(CFG.cars[type].mph,CFG.drive.maxMph)/MPS;
 const tankOf=c=>specOf(c).tank;
 const fuelOf=c=>Number.isFinite(c.fuel)?clamp(c.fuel,0,tankOf(c)):tankOf(c);
-const fuelMode=()=>sandbox?city.fuelMode:'normal';
+const fuelMode=()=>Dev.flags().fuel?'unlimited':sandbox?city.fuelMode:'normal';
 const rangeMiles=(type,gal)=>gal*CFG.cars[type].mpg/CFG.fuel.mult;
 const fmtGal=g=>g.toFixed(1)+' gal',fmtCash=v=>'$'+(Math.round(v*100)/100).toFixed(2);
 const funds=()=>freeSelf()?1e9:wallet;
@@ -6167,6 +6210,9 @@ Object.assign(CFG.goods,{electronics:['Advanced electronics',0,15,'import',{},12
   luxstone:['Luxury stone',0,15,'import',{},90],rareplant:['Rare plants',0,15,'import',{},70]});
 NAMES.air='Airport';
 const KT=.51444,FT=3.28084;
+/* the highest each kind can fly, in feet, and how far below it the warning starts */
+const MAX_ALT={prop:4000,jet:10000,warn:600};
+const maxAltFt=p=>specA(p).fighter?MAX_ALT.jet:MAX_ALT.prop,maxAltM=p=>maxAltFt(p)/FT;
 const newAv=()=>({port:null,planes:[],active:0,runs:0,units:0,debt:0,xpPort:false,projects:{},bought:{t:0,q:{}},ms:0,tut:{step:0,done:false,offered:false},dest:'cay',orders:[],log:[],tier:1,hangar:false});
 const av=()=>city.av||(city.av=newAv());
 function fixAv(a){
@@ -6503,7 +6549,7 @@ function doProject(k){const[name,g,n]=AV.projects[k];if(av().projects[k]||(!sand
 
 /* ---------- condition, repairs, fuel and upgrades ---------- */
 const condText=c=>c>=AV.dmg.minor?'Fully operational':c>=AV.dmg.grounded?'Minor damage: a little less power':c>=AV.dmg.severe?'Significant damage: repair before flying':'Severe damage: major repairs needed';
-function hurt(p,amount,cause){if(!(amount>0))return 0;const a=Math.round(Math.min(amount,p.cond));p.cond-=a;p.cause=cause;return a}
+function hurt(p,amount,cause){if(!(amount>0)||Dev.flags().nodamage)return 0;const a=Math.round(Math.min(amount,p.cond));p.cond-=a;p.cause=cause;return a}
 const repairCost=(p,to=100)=>Math.round(Math.max(0,to-p.cond)*specA(p).price*AV.dmg.repairRate*(p.cond<AV.dmg.severe?1.5:1)*tierRepair());
 function repair(p,to){const c=repairCost(p,to);if(p.cond>=to)return false;payOwn(c,'Aircraft repairs',true);p.cond=to;if(to>=100)p.cause='';saveNow();hud();toast('🔧 Repaired to '+Math.round(to)+'%');return true}
 function buyFuel(p,gal,price){
@@ -6573,8 +6619,13 @@ const sockMesh=lazy(()=>{const m=new Model();for(let i=0;i<5;i++)m.tube([0,0,i*.
 function emitSock(x,y,z){const w=weather(),lift=clamp(w.spd/7,0,1),swing=w.spd>.5?Math.sin(time*3.1+x)*.06:0;
   emit(sockMesh(),x,y,z,w.dir+swing,1,null,(1-lift)*1.25)}
 const rainEl=el('div',undefined,document.body);rainEl.id='rain';rainEl.className='hide';
-rainEl.style.cssText='position:fixed;inset:-80px 0 0 0;pointer-events:none;z-index:0;opacity:.35;background-image:repeating-linear-gradient(100deg,transparent 0 14px,rgba(210,225,240,.55) 14px 15px,transparent 15px 37px);animation:rainfall .35s linear infinite';
-{const s=el('style','@keyframes rainfall{from{transform:translate(0,0)}to{transform:translate(-14px,80px)}}#rain.hide{display:none}',document.head)}
+rainEl.style.cssText='position:fixed;inset:-420px -25% 0 -25%;pointer-events:none;z-index:0;animation:rainfall .55s linear infinite';
+/* a tile of short, scattered drops (never long unbroken stripes, which look like scratches on the screen) */
+{const c=document.createElement('canvas');c.width=256;c.height=384;const g=c.getContext('2d');g.lineCap='round';
+  for(let i=0;i<70;i++){const x=2+Math.random()*252,y=Math.random()*384,len=7+Math.random()*13,a=.14+Math.random()*.26;g.strokeStyle='rgba(215,230,245,'+a.toFixed(2)+')';g.lineWidth=1+Math.random()*.4;
+    for(const dy of[0,-384]){g.beginPath();g.moveTo(x,y+dy);g.lineTo(x,y+dy+len);g.stroke()}}
+  rainEl.style.backgroundImage='url('+c.toDataURL()+')'}
+{const s=el('style','@keyframes rainfall{from{transform:rotate(9deg) translateY(0)}to{transform:rotate(9deg) translateY(384px)}}#rain.hide{display:none}',document.head)}
 setInterval(()=>{const on=!title&&session&&mode!=='build'&&mode!=='home'&&weather().rain&&!(mode==='walk'&&(intIn||fieldRoomAt(me.x,me.z)||hooks.indoors()));rainEl.classList.toggle('hide',!on)},400);
 
 /* ===================== water: the ocean round the city and the islands =====================
@@ -7147,13 +7198,15 @@ function drawAngles(p){
 function airStep(p,c,env,dt){
   const s=simOf(p),H=HANDLING[env.type],A=ASSIST[env.level],vs=env.vs,flaps=env.flaps;s.t+=dt;
   const l=qRot(s.q,[1,0,0]),u=qRot(s.q,[0,1,0]),f=qRot(s.q,[0,0,1]),vel=s.vel;
+  /* past the ceiling it stays stalled until it has sunk well back under */
+  if(env.limit&&p.y>env.limit)s.thin=true;else if(!env.limit||p.y<env.limit-60)s.thin=false;
   const V=Math.max(.5,Math.hypot(...vel)),vh=vel.map(x=>x/V),vf=dot(vel,f),vu=dot(vel,u),vl=dot(vel,l);
   const aoa=Math.atan2(-vu,vf),slip=Math.atan2(-vl,Math.abs(vf)+1e-6); /* slip > 0: moving to the right of the nose */
   const path=Math.asin(clamp(vh[1],-1,1)),bank=Math.atan2(l[1],u[1]),pitch=Math.asin(clamp(f[1],-1,1)),q2=(V/vs)*(V/vs);
   const near_=p.y<7&&vel[1]<=1,ground=near_?1.14:1; /* the cushion of air over the runway */
   const mass=env.mass||1; /* fuel and cargo aboard: more to pull through the air, and slower to answer */
   /* ---- forces ---- */
-  const cn=liftCurve(aoa,flaps)*ground,lift=G*cn*q2,along=dot(u,vh);let ld=[u[0]-vh[0]*along,u[1]-vh[1]*along,u[2]-vh[2]*along];const ll=Math.hypot(...ld);ld=ll>1e-4?ld.map(x=>x/ll):[0,0,0];
+  const cn=liftCurve(aoa,flaps)*ground*(s.thin?.45:1),lift=G*cn*q2,along=dot(u,vh);let ld=[u[0]-vh[0]*along,u[1]-vh[1]*along,u[2]-vh[2]*along];const ll=Math.hypot(...ld);ld=ll>1e-4?ld.map(x=>x/ll):[0,0,0];
   const top=env.vtop,k=Math.max(.2,env.thrustTop-G*H.induced*(vs/top)*(vs/top))/(top*top);
   const drag=k*env.drag*V*V+Math.min(14,G*H.induced*cn*cn*q2*mass*(near_?.72:1))+Math.max(0,Math.abs(aoa)-AOA_STALL)*7*Math.min(1,q2)+Math.abs(Math.sin(slip))*2*Math.min(1.5,q2);
   const side=clamp(vl*.9*Math.min(1,V/vs),-12,12);
@@ -7164,7 +7217,7 @@ function airStep(p,c,env,dt){
       +Math.max(0,Math.abs(aoa)-AOA_STALL)*7*Math.min(1,q2)+Math.abs(Math.sin(slip))*2*Math.min(1.5,q2);
     total=drag*(1-gl.dead)+polar*gl.dead+(1-gl.dead)*G*x*x*gl.windmill/(2*gl.ratio);
   }else if(gl&&near_&&gl.dead>0){const x=Math.max(.55,V/gl.vbg);total=drag*(1-gl.dead)+gl.dead*(G*(x*x*(1+gl.extra)+.72/(x*x))/(2*gl.ratio))}
-  const acc=[0,1,2].map(i=>ld[i]*lift-vh[i]*total+f[i]*env.thrust-l[i]*side);acc[1]-=G;
+  const acc=[0,1,2].map(i=>ld[i]*lift-vh[i]*total+f[i]*env.thrust*(s.thin?.2:1)-l[i]*side);acc[1]-=G;
   /* ---- attitude: controls ask for rates, the air keeps the nose pointing the way the aircraft moves ---- */
   const eff=clamp(V/(vs*1.35),.22,1)+.12*env.thr*(V<vs?1:0);
   const dot_=dot(acc,vh),perp=[acc[0]-vh[0]*dot_,acc[1]-vh[1]*dot_,acc[2]-vh[2]*dot_],Vr=Math.max(V,vs*.6),turn=cross(vh,perp).map(x=>x/Vr);
@@ -7189,7 +7242,8 @@ function airStep(p,c,env,dt){
     const held=trim+(env.trim||0)*.075;
     want=c.pitch>0?held+c.pitch*Math.max(0,AOA_STALL*A.over-held):held+c.pitch*(held+AOA_STALL*(env.level==='off'?1:.6));
   }
-  const stalled=p.y>1.5&&(aoa>AOA_STALL*(env.level==='full'?1.2:1.02)||V<vs*(env.level==='full'&&p.y<8?.82:.9));
+  if(s.thin)want=aoa-.22; /* the nose drops */
+  const stalled=s.thin||p.y>1.5&&(aoa>AOA_STALL*(env.level==='full'?1.2:1.02)||V<vs*(env.level==='full'&&p.y<8?.82:.9));
   if(stalled)want-=env.level==='full'?.14:.05;
   const maxP=env.gmax?Math.min(H.pitch*eff,G*env.gmax/Math.max(V,1)):H.pitch*eff;
   let pr=clamp((want-aoa)*H.stiff*Math.max(.55,Math.min(1.2,V/vs)),-maxP,maxP); /* nose up rate */
@@ -7215,7 +7269,7 @@ function airStep(p,c,env,dt){
   /* ---- move ---- */
   for(let i=0;i<3;i++)vel[i]+=acc[i]*dt;
   const V2=Math.hypot(...vel);const cap=env.vmax||125;if(V2>cap)for(let i=0;i<3;i++)vel[i]*=cap/V2;
-  p.x+=vel[0]*dt;p.y+=vel[1]*dt;p.z+=vel[2]*dt;const top_=env.ceil||1200;if(p.y>top_){p.y=top_;vel[1]=Math.min(vel[1],0)}
+  p.x+=vel[0]*dt;p.y+=vel[1]*dt;p.z+=vel[2]*dt;const top_=env.ceil||(env.limit?env.limit+150:1200);if(p.y>top_){p.y=top_;vel[1]=Math.min(vel[1],0)}
   if(env.airborne<2.5&&env.thr>.5&&c.pitch>.1&&p.y<.1){p.y=.1;vel[1]=Math.max(vel[1],0)} /* no skipping back onto the runway */
   s.n=Math.abs(lift)/G;s.aoa=aoa;s.slip=slip;s.stalled=stalled;
   readAngles(p,s);
@@ -7316,7 +7370,7 @@ function step(p,dt){
   if(ground&&overweight(p))thr=Math.min(thr,.22); /* it can taxi, but not take off */
   if(p.cond<AV.dmg.grounded)thr=Math.min(thr,.32);
   const power=p.cond>=AV.dmg.minor?1:p.cond>=AV.dmg.grounded?.9:.8;
-  if(fc.on){const was=p.fuel/tankMax(p),used=Math.min(p.fuel,(engCount(p)-en.out)/engCount(p)*burnRate(p)*burnFactor(weightShare(p))*(.12+1.17*thr)*(burner?FAL.abBurn:1)*dt*(sandbox&&city.fuelMode==='unlimited'?0:1));p.fuel-=used;p.burned=(p.burned||0)+used;const now=p.fuel/tankMax(p);
+  if(fc.on){const was=p.fuel/tankMax(p),used=Math.min(p.fuel,(engCount(p)-en.out)/engCount(p)*burnRate(p)*burnFactor(weightShare(p))*(.12+1.17*thr)*(burner?FAL.abBurn:1)*dt*(fuelMode()==='unlimited'?0:1));p.fuel-=used;p.burned=(p.burned||0)+used;const now=p.fuel/tankMax(p);
     if(was>.2&&now<=.2)toast('⛽ Low fuel');if(was>.08&&now<=.08)toast('⛽ Fuel critically low: land soon')}
   const F=s.thrust*(p.up.engine?1.08:1)*power/lf*(burner?FAL.ab:1),vtop=s.fighter?cruiseMs(p):cruiseMs(p)/Math.sqrt(.75),thrustTop=s.thrust*(p.up.engine?1.08:1),k=thrustTop/(vtop*vtop),
     drag=1+.35*fc.flapPos+(s.gear?.3*fc.gear:0)+(s.fighter?1.4*(fc.sb||0):0),vs=stallSpeed(p);
@@ -7350,12 +7404,16 @@ function step(p,dt){
   const ap=apControls(p,vs),wind=weather(),low=clamp(.35+p.y/30,.35,1),gust=wind.spd>5&&p.y>8?Math.sin(fc.air*2.7)*Math.sin(fc.air*1.3)*(wind.spd-5)*.05:0;
   const q=airStep(p,ap?{pitch:0,roll:ap.roll,yaw:0}:{pitch:fc.cp,roll:clamp(fc.cr+gust,-1,1),yaw:fc.cy},{gamma:ap?.climb,type:p.type,vs,thr:thr*en.share,thrust:F*thr*en.share,thrustTop,vtop,drag,
     glide:{dead:en.dead,vbg:bestGlide(p),ratio:s.glide.ratio,extra:glideExtra(p),windmill:en.out?glideExtra(p)-s.glide.flap*fc.flapPos-(s.gear?s.glide.gear*fc.gear:0):0},
-    asym:en.asym*thr*(settings.autoRudder||settings.flyAssist==='full'?.1:1),flaps:fc.flapPos,level:ap?'full':settings.flyAssist,roll:s.roll,airborne:fc.air,mass:lf,trim:p.trim||0,...(s.fighter?{gmax:FAL.gmax,vmax:FAL.vmax,ceil:FAL.ceil}:{}),adverse:!settings.autoRudder&&settings.flyAssist!=='full'},dt);
+    asym:en.asym*thr*(settings.autoRudder||settings.flyAssist==='full'?.1:1),flaps:fc.flapPos,level:ap?'full':settings.flyAssist,roll:s.roll,airborne:fc.air,mass:lf,trim:p.trim||0,limit:maxAltM(p),...(s.fighter?{gmax:FAL.gmax,vmax:FAL.vmax}:{}),adverse:!settings.autoRudder&&settings.flyAssist!=='full'},dt);
   /* the air itself is moving: the wind carries the aircraft, less so close to the ground */
   p.x+=wind.x*low*dt;p.z+=wind.z*low*dt;
-  if(q.stalled&&!fc.stall&&fc.warned<=0){fc.warned=3;toast(fc.on?'⚠️ Stall: lower the nose and add power':'⚠️ Stall: lower the nose');sfx('land')}
-  fc.warned-=dt;fc.stall=q.stalled;fc.load=q.n;
-  const over=q.n-HANDLING[p.type].limit;
+  const thin=simOf(p).thin;
+  if(thin&&!fc.thin){fc.warned=3;apOff('too high');toast('⚠️ Above max altitude: stall!');sfx('land');if(navigator.vibrate&&settings.haptics)navigator.vibrate([80,60,80])}
+  fc.thin=thin;
+  if(q.stalled&&!thin&&!fc.stall&&fc.warned<=0){fc.warned=3;toast(fc.on?'⚠️ Stall: lower the nose and add power':'⚠️ Stall: lower the nose');sfx('land')}
+  fc.warned-=dt;fc.stall=q.stalled;fc.load=s.fighter?clamp(q.n,-FAL.gmax,FAL.gmax):q.n;
+  /* the jet's flight computer holds it inside its limits, so hard flying (afterburner included) never wears it out */
+  const over=s.fighter?0:q.n-HANDLING[p.type].limit;
   if(over>0){hurt(p,dt*over*7,'Overstressed the airframe');if(fc.warned<=0){fc.warned=3;toast('⚠️ Too many g: ease off')}}
   if(isleHeightAt(p.x,p.z)>Math.max(.5,p.y))return crash(p,'Hit the hillside');
   const floor=onLandAt(p.x,p.z)?0:-1.4;
@@ -7373,6 +7431,9 @@ function groundAdvice(){
     else if(p.park&&fc.thr>.15)t='🅿️ The parking brake is on';
     else if(fc.on&&fc.thr>.8&&p.v>stallSpeed(p)*1.02&&p.th<.07)t=document.body.classList.contains('desktop')?`Hold ${keyFor('fly','up')} to lift off`:settings.flyPush?'Push the stick up to lift off':'Pull the stick down to lift off';
   }
+  if(p&&!planeAt(p)){const ft=p.y*FT,max=maxAltFt(p),n=max.toLocaleString('en-US')+' ft';
+    if(fc.thin)t='🛑 Above max altitude ('+n+'): STALL. Let the nose drop';
+    else if(ft>max-MAX_ALT.warn)t='⚠️ Approaching max altitude ('+n+'): stall imminent'}
   w.classList.toggle('hide',!t);if(w.textContent!==t)w.textContent=t;
 }
 const atHomeField=p=>inPort(p);
@@ -7394,10 +7455,11 @@ function touchdown(p,floor){
 }
 /* ---------- recovery: nobody is ever stuck, and nothing is free ---------- */
 function crash(p,cause,dmg=60){
-  const tough=freeOpt('noDmg'),was=p.cond;if(tough)dmg=0;
+  const dev=Dev.flags().nodamage,tough=dev||freeOpt('noDmg'),was=p.cond;if(tough)dmg=0;
   if(audio())damageSound();
   const before=p.cond;p.cond=tough?was:Math.max(10,Math.min(p.cond-dmg,35));p.cause=cause;
-  const lost=cargoCount(p),job=p.job;p.cargo={};delete p.job;p.off=[];p.feather=[];recover(p,cause,AV.dmg.recoveryRate,(lost?' The '+lost+' cargo units aboard were lost.':'')+(job?' The '+job.name.toLowerCase()+' contract is cancelled.':'')+' Condition '+Math.round(before)+'% → '+Math.round(p.cond)+'%.');
+  /* with developer no-damage on, a crash only puts you back: no fee, and the cargo and contract stay */
+  const lost=dev?0:cargoCount(p),job=dev?null:p.job;if(!dev){p.cargo={};delete p.job}p.off=[];p.feather=[];recover(p,cause,dev?0:AV.dmg.recoveryRate,(lost?' The '+lost+' cargo units aboard were lost.':'')+(job?' The '+job.name.toLowerCase()+' contract is cancelled.':'')+' Condition '+Math.round(before)+'% → '+Math.round(p.cond)+'%.');
 }
 function recover(p,cause,rate,extra){
   const d=islandNear(p.x,p.z),c=islandCentre(d),home=!portFrame()?false:Math.hypot(p.x-portFrame().x,p.z-portFrame().z)<Math.hypot(p.x-c.x,p.z-c.z);
@@ -7454,7 +7516,7 @@ function avEmit(cam,near){
   if(mode!=='build'){const f=portFrame();if(f&&portOpen()&&near(f.x,f.z)<600){const q=f.at(-150,8);emitSock(q.x,5.45,q.z)}
     if(city.av?.port||city.av?.planes.length){const d=islandNear(cam.eye[0],cam.eye[2]),c=islandCentre(d);if(near(c.x,c.z)<900)emitSock(c.x-96,5.45,c.z-58)}}
   tierEmit(cam,near);
-  for(const p of city.av?.planes||[]){const d=near(p.x,p.z),mine=mode==='fly'&&p===flying;if(d>(topView()?4000:1500))continue;
+  for(const p of city.av?.planes||[]){const d=Math.hypot(p.x-cam.eye[0],p.y-cam.eye[1],p.z-cam.eye[2]),mine=mode==='fly'&&p===flying;if(!mine&&d>(topView()?4000:1500))continue;
     /* cabin doors open when you come up to a parked aircraft, and close when the engine is to be started */
     const parked_=p.y<=.01&&p.v<.3,open=parked_&&(mine?!fc.on:mode==='walk'&&Math.hypot(me.x-p.x,me.z-p.z)<6)?1:0;
     const door=doorOf.get(p)??0;if(open!==(doorWant.get(p)??0)){doorWant.set(p,open);if(mine||Math.hypot(me.x-p.x,me.z-p.z)<14)sfx('door')}
@@ -7713,7 +7775,7 @@ AV.planes.falcon={name:'Falcon-17 · developer jet',short:'Falcon-17',alias:['je
   glide:{kias:180,ratio:7,flap:.35,gear:.5,windmill:0,feathers:false},weight:2,handling:'Very fast and agile. Give it a long, straight approach.',
   seats:1,paint:0,stand:66,reg:'FX17',cat:'Developer exclusive',desc:'A fictional early-jet fighter with afterburner.',cam:16,loadK:.2,empty:8600,mtow:11900};
 HANDLING.falcon={pitch:1.5,yaw:.45,answer:6.5,stiff:3,limit:15,induced:.07};
-const FAL={ab:1.5,abBurn:3.2,vmax:340,gmax:8.5,ceil:3000,y:1.62};
+const FAL={ab:1.5,abBurn:4.5,vmax:340,gmax:8.5,ceil:3000,y:1.62};
 PLANE.falcon={rings:[[5.2,1.62,.5,.5],[4.9,1.62,.57,.57],[4,1.62,.66,.68],[2.7,1.64,.72,.76],[1.4,1.66,.76,.8],[0,1.65,.76,.78],[-1.6,1.64,.7,.72],[-3.2,1.64,.6,.63],[-4.5,1.64,.5,.52],[-5.25,1.64,.45,.46]],
   wind:[2.35,3.0],side:[.7,2.35],door:[.9,1.9],eye:[0,2.64,1.45],dash:2.2,span:4.85};
 const FAL_SILVER=[0xc4cad0,0xb9c0c8,0xcfd4d9,0xbfc3c6];
@@ -9684,7 +9746,7 @@ document.addEventListener('mousemove',e=>{
 });
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch')setKbm(false);else if(e.pointerType==='mouse'&&e.isTrusted)setKbm(true)},true);
 canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0&&kbm&&playing())askLock()});
-canvas.addEventListener('wheel',e=>{if(mode==='fly'&&!wmap){e.preventDefault();fc.zoom=clamp((fc.zoom||1)*Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-240,240)*.0012),.6,2.2);return}if(!topView()&&mode!=='home')return;e.preventDefault();glide.x=glide.z=0;zoomView(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-240,240)*.0016))},{passive:false});
+canvas.addEventListener('wheel',e=>{if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly')){e.preventDefault();if(e.deltaY)wheelZoom(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-240,240)*.0018));return}if(!topView()&&mode!=='home')return;e.preventDefault();glide.x=glide.z=0;zoomView(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-240,240)*.0016))},{passive:false});
 function zoomView(k){view.dist=clamp(view.dist*k,mode==='home'?9:22,maxZoom())}
 function panView(mx,my){const k=view.dist*.64/innerHeight,s=Math.sin(view.yaw),c=Math.cos(view.yaw),v=my/Math.sin(view.pitch);
   view.x+=(c*mx+s*v)*k;view.z+=(-s*mx+c*v)*k;clampView()}
@@ -9770,7 +9832,7 @@ function toggleHelp(on=!helpOpen()){
   const box=el('div',undefined,keyHelp,'panel'),head=el('div',undefined,box,'line');el('span','⌨️ Keyboard and mouse',head,'head');btn('✕',head,()=>toggleHelp(false)).id='helpX';
   const k=(c,...ids)=>ids.map(i=>keyFor(c,i)).join(' ');
   for(const[name,text]of[['Building',`${k('build','panU','panL','panD','panR')} or middle-drag to move · wheel to zoom · right-drag or ${k('build','turnL','turnR')} to turn · click to place · ${k('build','rotate')} rotate · ${k('build','menu')} build menu · ${k('build','erase')} demolish · ${k('build','undo')} undo · ${k('build','map')} world map · right-click to spawn there`],
-    ['Walking',`${k('walk','fwd','left','back','right')} move · ${k('walk','sprint')} sprint · ${k('walk','jump')} jump · ${k('walk','use')} use · ${k('walk','cam')} camera · click to look with the mouse`],
+    ['Walking',`${k('walk','fwd','left','back','right')} move · ${k('walk','sprint')} sprint · ${k('walk','jump')} jump · ${k('walk','use')} use · ${k('walk','cam')} camera · scroll to zoom, all the way in for first person · click to look with the mouse`],
     ['Driving',`${k('drive','gas')} gas · ${k('drive','brake')} brake and reverse · ${k('drive','left','right')} steer · ${k('drive','hand')} handbrake · ${k('drive','use')} get out · ${k('drive','lights')} lights · ${k('drive','horn')} horn`],
     ['Flying',`${k('fly','down')} / ${k('fly','up')} nose down / up · ${k('fly','rollL','rollR')} roll · ${k('fly','yawL','yawR')} rudder · ${k('fly','thrUp')} / ${k('fly','thrDn')} throttle · ${k('fly','flapDn','flapUp')} flaps · ${k('fly','gear')} gear · ${k('fly','brake')} brakes · ${k('fly','engine')} engine · ${k('fly','exit')} get out · ${k('fly','map')} map`],
     ['Anywhere',`Esc pause, close or free the mouse · ${k('general','help')} this list · change keys in Settings`]]){const c=el('div',undefined,box,'city');el('b',name,c);el('div',text,c,'note')}
@@ -9799,7 +9861,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='de950fc457',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='bc5bef2a19',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -10177,7 +10239,8 @@ function mpPlanes(){const out=[],now=performance.now();for(const p of mp.peers.v
   if(q&&(q.md===1||q.md===2)&&q.v&&q.v.plane&&q.y<.6)out.push({type:q.v.t,x:q.x,z:q.z,h:q.h});
   for(const v of p.parked||[])if(v.plane&&(v.y||0)<.6&&!(q?.v&&q.v.id===v.id))out.push({type:v.t,x:v.x,z:v.z,h:v.h})}return out}
 function mpDrawVehicle(peer,v,driver,near){
-  const d=near(v.x,v.z);
+  /* aircraft are measured in all three directions, so two friends high up still see each other */
+  const d=v.plane&&cam_?Math.hypot(v.x-cam_.eye[0],(v.y||0)-cam_.eye[1],v.z-cam_.eye[2]):near(v.x,v.z);
   if(v.plane){if(d>(v.live?5000:1500))return;emitPlane(v.t,lookOf({type:v.t,paint:v.p,look:v.l||undefined}),v.x,v.y,v.z,v.h,{pitch:v.pc||0,roll:v.rl||0,gear:v.live?v.ge:1,on:v.on,
     eng:v.live&&v.eg?v.eg.map((s,i)=>s===1?{on:true,rpm:1,spin:(time*30+i)%6.283}:s===2&&v.y>1?{on:true,rpm:.3,spin:(time*7+i)%6.283}:{on:false,rpm:0,spin:.5}):null,rpm:v.on?1:0,spin:time*30%6.283},d)}
   else{if(d>Math.max(Q.draw,220))return;emitCar(v.t,v.x,v.z,v.h,v.c,d,v.r,{st:(v.st||0)*.4,spin:v.live?(peer.roll=(peer.roll||0)+v.sp*.05)%6.283:0,head:v.live&&sky().night>.4})}
@@ -10535,10 +10598,10 @@ function mpFunMini(c,k){if(!race||(race.phase!=='run'&&race.phase!=='count'))ret
    their own copy. The server check keeps the passcode secret; it cannot make the player's device trustworthy. */
 const DEV_LOCKED='Developer access required.';
 const Dev=(()=>{
-  let unlocked=false,noclip=false,free=null,unlimited=false,debug=false,fails=0,waitUntil=0,timer=0,seen=[0,0];
+  let unlocked=false,noclip=false,free=null,unlimited=false,endless=false,tough=false,debug=false,fails=0,waitUntil=0,timer=0,seen=[0,0];
   const guest=()=>!!mp&&!mp.host,on=()=>unlocked&&!guest();
   const overlay=el('div',undefined,document.body,'hide');overlay.id='devInfo';
-  function lock(){if(unlocked)WX_FORCE=null;unlocked=unlimited=debug=noclip=false;free=null;clearInterval(timer);timer=0;overlay.classList.add('hide')}
+  function lock(){if(unlocked)WX_FORCE=null;unlocked=unlimited=endless=tough=debug=noclip=false;free=null;clearInterval(timer);timer=0;overlay.classList.add('hide')}
   /* returns '' when unlocked, otherwise what to tell the player. The code itself is never repeated back. */
   async function unlock(code){
     if(guest())return'Only the host can use Developer Mode.';
@@ -10559,6 +10622,7 @@ const Dev=(()=>{
   }
   function tick(){
     if(!on())return lock();
+    if(endless&&session&&!title){if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of city.av?.planes||[])p.fuel=tankMax(p)}
     if(unlimited&&session&&!title){money=Math.max(money,1e7);wallet=Math.max(wallet,1e7);for(const g in CFG.goods)city.inv[g]=Math.max(city.inv[g]||0,30);
       if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of city.av?.planes||[])p.fuel=tankMax(p);hud()}
     overlay.classList.toggle('hide',!debug||title);
@@ -10662,6 +10726,8 @@ const Dev=(()=>{
     materials:['add materials',(a,b)=>materials(a,b)],
     level:['set city level',a=>setLevel(a)],
     unlockall:['every level and all land',()=>unlockAll()],
+    fuel:['unlimited fuel on / off',a=>{endless=a?a!=='off':!endless;if(endless)refuel();return''}],
+    nodamage:['no vehicle damage on / off',a=>{tough=a?a!=='off':!tough;if(tough)repair_();return''}],
     refuel:['fill every tank',()=>refuel()],
     repair:['repair your aircraft',()=>repair_()],
     weather:['clear / cloudy / rain / storm / auto',a=>setWeather(a)],
@@ -10673,10 +10739,11 @@ const Dev=(()=>{
     lock:['turn developer mode off',()=>{lock();return''}],
     devlock:['turn developer mode off',()=>{lock();return''}]};
   const say=t=>{if(typeof chatAdd==='function')chatAdd(t,'dev');toast(t)};
-  const DONE={money:a=>'City money increased by $'+num(a,10000).toLocaleString(),cash:a=>'Personal funds increased by $'+num(a,10000).toLocaleString(),refuel:()=>'Vehicles and aircraft refuelled.',repair:()=>'Aircraft repaired.',lock:()=>'Developer Mode locked.',devlock:()=>'Developer Mode locked.'};
+  const DONE={fuel:()=>'Unlimited fuel '+(endless?'on.':'off.'),nodamage:()=>'Vehicle damage '+(tough?'off.':'back on.'),money:a=>'City money increased by $'+num(a,10000).toLocaleString(),cash:a=>'Personal funds increased by $'+num(a,10000).toLocaleString(),refuel:()=>'Vehicles and aircraft refuelled.',repair:()=>'Aircraft repaired.',lock:()=>'Developer Mode locked.',devlock:()=>'Developer Mode locked.'};
   function complete(text){
     if(!on())return[];const parts=String(text).toLowerCase().split(' ');
-    if(parts.length<2)return Object.keys(CMDS).filter(k=>('/'+k).startsWith(parts[0])).map(k=>'/'+k);
+    if(parts.length<2)/* the most used first */
+    {const top=['fuel','nodamage','spawn','money','cash','tp'],rank=k=>(top.indexOf(k)+1)||99;return Object.keys(CMDS).filter(k=>('/'+k).startsWith(parts[0])).sort((a,b)=>rank(a)-rank(b)).map(k=>'/'+k)}
     if(parts[0]==='/spawn')return Object.keys(CFG.cars).concat(Object.keys(AV.planes)).filter(k=>k.startsWith(parts[1])).map(k=>'/spawn '+k);
     return[];
   }
@@ -10690,7 +10757,9 @@ const Dev=(()=>{
     let out;try{out=c[1](arg,arg2)}catch(e){out='That did not work'}
     say(out||(DONE[name]?DONE[name](arg):name==='spawn'||name==='plane'||name==='car'?AV.planes[findKey(AV.planes,arg==='aircraft'?arg2:arg)]?.dev?'Falcon-17 successfully spawned.':'Spawned '+(arg==='aircraft'||arg==='car'?arg2:arg)+'.':'Done.'));return true;
   }
-  return{on,lock,unlock,run,complete,registry,freeCam,spots:()=>on()?spots():[],flags:()=>({unlimited,debug,noclip:noclip&&on(),freecam:!!free&&on()})};
+  /* what a command does, for the list that pops up as you type */
+  const hint=t=>{const k=String(t).slice(1);return on()&&!k.includes(' ')&&own(CMDS,k)?CMDS[k][0]:''};
+  return{hint,on,lock,unlock,run,complete,registry,freeCam,spots:()=>on()?spots():[],flags:()=>({unlimited,fuel:endless&&on(),nodamage:tough&&on(),debug,noclip:noclip&&on(),freecam:!!free&&on()})};
 })();
 
 /* ---------- screens ---------- */
@@ -10708,6 +10777,8 @@ function devTools(back){
   r=row('Your money');cmd(r,'+$10k','/cash 10000');cmd(r,'+$1M','/cash 1000000');
   r=row('XP');cmd(r,'+1000','/xp 1000');cmd(r,'Max level','/maxlevel');
   const f=Dev.flags();cmd(row('Unlimited money, materials and fuel'),f.unlimited?'On':'Off','/unlimited '+(f.unlimited?'off':'on'),false,f.unlimited);
+  cmd(row('Unlimited fuel'),f.fuel?'On':'Off','/fuel '+(f.fuel?'off':'on'),false,f.fuel);
+  cmd(row('No vehicle damage'),f.nodamage?'On':'Off','/nodamage '+(f.nodamage?'off':'on'),false,f.nodamage);
   cmd(row('Building work'),'Finish now','/finish');
   el('b','Teleport',p);r=row();for(const s of Dev.spots())cmd(r,s.name,'/tp '+s.key,true);
   el('b','Spawn a car beside you',p);r=row();for(const[k,v]of Object.entries(CFG.cars))cmd(r,v.name,'/car '+k,true);
@@ -10771,9 +10842,10 @@ function chatSubmit(){
 }
 function chatTyped(){
   const v=chatIn.value;chatIn.classList.toggle('secret',looksSecret(v));
-  const sug=$('chatSug');sug.textContent='';
+  const sug=$('chatSug');sug.textContent='';chatBox.classList.remove('sugging');
   if(!Dev.on()||!v.startsWith('/')||looksSecret(v))return;
-  for(const c of Dev.complete(v).slice(0,8))btn(c,sug,()=>{chatIn.value=c+' ';chatTyped();chatIn.focus()});
+  for(const c of Dev.complete(v)){const b=btn(c,sug,()=>{chatIn.value=c+' ';chatTyped();chatIn.focus()}),h=Dev.hint(c);b.dataset.sug=c;if(h)el('small',h,b)}
+  chatBox.classList.toggle('sugging',!!sug.firstChild);sug.scrollTop=0;
 }
 /* ---------- the spawn picker ---------- */
 function spawnPicker(){
