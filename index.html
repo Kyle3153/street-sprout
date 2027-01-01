@@ -3018,9 +3018,9 @@ function frame(now){
   const t0=performance.now();intUpdate(dt);cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
   if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt);else if(mode==='boat')helmKeys(dt);boatFrame(dt);oceanTick(dt);shipsTick(dt);terminalTick();crashTick(dt);mapFlight(dt)}hooks.frame(dt);
   stepFx(dt);if(!mapFrozen()&&!(topView()&&view.dist>2500)&&!(mode==='fly'&&flying&&(Math.abs(flying.x)>HALF+200||Math.abs(flying.z)>HALF+200||flying.y>150)))agents(dt,...(topView()||mode==='home'?[view.x,view.z]:mode==='drive'?[car.x,car.z]:mode==='fly'&&flying?[flying.x,flying.z]:[me.x,me.z]));
-  const t1=performance.now(),tq_=gpuBegin();render(dt);gpuEnd(tq_);if(warmList.length&&bud.ms<=0&&performance.now()-t0<7){const w0=performance.now();warmList.shift()();bud.ms+=performance.now()-w0}Lab.measured(t1-t0,performance.now()-t1,now);paintMap();stat.frames++;
+  const t1=performance.now(),tq_=gpuBegin();render(dt);gpuEnd(tq_);if(warmList.length&&(bud.ms<=0&&performance.now()-t0<7||stat.frames%40===0)){const w0=performance.now();warmList.shift()();bud.ms+=performance.now()-w0}Lab.measured(t1-t0,performance.now()-t1,now);paintMap();stat.frames++;
   if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly'||mode==='boat')&&(mini+=dt)>.1){mini=0;drawMini();const a=mode==='walk'&&nearest();$('bAct').classList.toggle('hide',!a);if(a)$('bAct').textContent=(kbm?hintFor('walk','use')+' — ':'')+a.label}
-  const k_=govScale();if(scale!==k_){scale=k_;resize()}gov.js+=performance.now()-t0;gov.jsN++;lagTick(now,performance.now()-t0);gov.w=Math.max(gov.w,real);if(!chatting&&!warmList.length)govern(real);
+  const k_=govScale();if(scale!==k_){scale=k_;resize()}gov.js+=performance.now()-t0;gov.jsN++;lagTick(now,performance.now()-t0);gov.w=Math.max(gov.w,real);if(!chatting&&(!warmList.length||(gov.w0=(gov.w0||0)+real)>6))govern(real);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNow();releaseAll();cancelAnimationFrame(raf);raf=0;if(mode!=='build'&&!title&&!paused&&!dress.state)showPause()}else if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}});
 
@@ -9865,6 +9865,9 @@ const gpuName=(()=>{try{const e=gl.getExtension('WEBGL_debug_renderer_info');ret
    long smooth spell, and a step that proves too much is tried again later and later. What works is remembered for the next visit */
 const GOV={steps:['glow','far','.85','near','.7','view','.55'],size:1.6,settle:1.2};
 const gov={level:clamp(store.get(PREFIX+'smooth')|0,0,7),n:0,t:0,wait:3,good:0,again:40,from:0,start:0,stuck:false,fps:0,js:0,worst:0,jsN:0,w:0};
+/* a step that would change nothing at this quality is passed over */
+const govLook=l=>{const k=gov.level;gov.level=l;const q=qualityNow(),t=[q.post||0,q.shadow2,q.shadow,q.draw,govScale()].join();gov.level=k;return t};
+function govNext(d){let l=gov.level;const was=govLook(l);do l+=d;while(l>0&&l<GOV.steps.length&&govLook(l)===was);return clamp(l,0,GOV.steps.length)}
 const govScale=()=>{let s=1;if(settings.gfx.autoRes)for(const k of GOV.steps.slice(0,gov.level))if(+k)s=+k;return s};
 function govSet(l){gov.level=l;gov.n=gov.t=0;gov.wait=GOV.settle;store.set(PREFIX+'smooth',l);applyGraphics()}
 function govern(real){
@@ -9873,11 +9876,11 @@ function govern(real){
   G.n++;G.t+=real;if(G.t<GOV.size)return;const fps=G.n/G.t,goal=Math.min(60,Q.fps||60);G.n=G.t=0;
   if(fps<goal*.8){G.good=0;if(G.stuck||G.level>=GOV.steps.length)return;
     if(G.raised){G.again=Math.min(900,G.again*2);G.raised=false}
-    if(!G.start){G.start=fps;G.from=G.level}
+    if(!G.start){G.start=fps;G.from=G.level;G.done=0}
     /* three steps and no better: the picture is not what is slow, so give it back */
-    if(G.level-G.from>=3&&fps<G.start*1.08){G.stuck=true;govSet(G.from);return}
-    govSet(G.level+1)}
-  else{G.start=0;if(fps>goal*.95&&G.level){G.good+=GOV.size;if(G.good>G.again){G.good=0;G.raised=true;govSet(G.level-1)}}else{G.good=0}if(G.raised&&G.good>12)G.raised=false}
+    if(G.done>=4&&fps<G.start*1.08){G.stuck=true;govSet(G.from);return}
+    let l=govNext(1);G.done++;if(fps<goal*.5&&l<GOV.steps.length){gov.level=l;l=govNext(1);G.done++}govSet(l)}
+  else{G.start=0;if(fps>goal*.95&&G.level){G.good+=GOV.size;if(G.good>G.again){G.good=0;G.raised=true;govSet(govNext(-1))}}else{G.good=0}if(G.raised&&G.good>12)G.raised=false}
 }
 /* a sensible first choice; the player's own choice is never overridden */
 function suggestQuality(){
@@ -11736,7 +11739,7 @@ function leave(){
   btn('Save and leave',r,async()=>{if(await save())go();else confirmScreen('Saving failed','Leaving now will lose your latest changes.','Leave anyway',go,()=>showPause())},true);
 }
 /* shown in Settings only; the changelog and restore guide use the same number */
-const GAME_VERSION='0.10.4';
+const GAME_VERSION='0.10.5';
 function showSettings(back){
   const p=screenBase('Settings',back),again=()=>{const y=p.scrollTop;showSettings(back);p.scrollTop=y};
   const row=label=>{const r=el('div',undefined,p,'line');if(label)el('span',label,r);return r};
@@ -12092,7 +12095,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='152fdf70c5',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='9e461d4052',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
