@@ -41,12 +41,12 @@ body.dressing #play,body.dressing #hud{visibility:hidden}body.dressing #toast{z-
 #cardNote{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99;max-width:min(440px,86vw);background:#0d1c2ef5;color:#fff;border:2px solid #ffb02e;border-radius:14px;padding:14px 18px;font:500 15px/1.45 system-ui}#fpsBox{white-space:pre;text-align:left}
 #chatBtn{position:fixed;left:max(10px,env(safe-area-inset-left));top:146px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;z-index:30;pointer-events:auto}
 #chatBtn[data-mode="build"],#chatBtn[data-mode="home"]{left:max(78px,calc(env(safe-area-inset-left) + 68px));top:102px}
-#chatBtn.hide,#chatBox.hide,#chatBox .hide{display:none}#chatBtn.dev{outline:3px solid #ffb02e}
+#chatBtn.hide,#chatBox.hide,#chatBox .hide{display:none}#chatBtn.dev{background:#c9780c}
 #chatBtn:not([data-n=""]):after{content:attr(data-n);position:absolute;right:-4px;top:-4px;background:#e5484d;color:#fff;border-radius:9px;min-width:18px;font:800 11px/18px system-ui}
 #chatBox{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:min(360px,62vw);max-height:min(72vh,calc(100% - 16px));display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:#0d1c2ef2;color:#fff;font:600 13px/1.4 system-ui;z-index:60;pointer-events:auto}
 #chatHead{display:flex;align-items:center;gap:8px}#chatHead b{flex:1}#chatDev{color:#ffb02e;font-weight:800;font-size:12px}#chatX{width:40px;height:32px;padding:0}
 #chatList{overflow-y:auto;min-height:40px;flex:1;user-select:text}#chatList .msg{padding:1px 0;word-break:break-word}#chatList .me{color:#9fd4ff}#chatList .dev{color:#ffd23f}#chatList .note{opacity:.65;font-weight:500}
-#chatRow{display:flex;gap:6px}#chatIn{flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:9px;border:0}#chatIn.secret{-webkit-text-security:disc}#chatSend{padding:0 14px;height:40px}
+#chatRow{display:flex;gap:6px}#chatIn{flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:9px;border:0}#chatSend{padding:0 14px;height:40px}
 #chatSug{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:4px;overflow-y:auto;flex:0 1 auto;min-height:0;touch-action:pan-y}#chatBox.sugging #chatList{display:none}#chatBox.sugging{max-height:calc(100% - 16px)}#chatSug:empty{display:none}#chatSug button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;min-height:40px;padding:4px 9px;font-size:13px;line-height:1.2;text-align:left}#chatSug small{font-weight:500;font-size:10px;opacity:.75}
 #chatSpawn{display:flex;flex-direction:column;gap:6px;min-height:0;flex:4}#chatSpawn .cats{display:flex;gap:5px;overflow-x:auto;flex:none}#chatSpawn .cats button{flex:none;padding:6px 9px;font-size:12px}
 #chatSpawn .list{overflow-y:auto;display:flex;flex-direction:column;gap:5px}#chatSpawn .pick{display:flex;align-items:center;gap:8px;text-align:left;padding:5px;flex:none}#chatSpawn .pick img{width:76px;height:46px;object-fit:contain;margin:0}#chatSpawn .pick small{display:block;font-weight:500;opacity:.8}
@@ -3018,9 +3018,9 @@ function frame(now){
   const t0=performance.now();intUpdate(dt);cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
   if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt);else if(mode==='boat')helmKeys(dt);boatFrame(dt);oceanTick(dt);shipsTick(dt);terminalTick();crashTick(dt);mapFlight(dt)}hooks.frame(dt);
   stepFx(dt);if(!mapFrozen()&&!(topView()&&view.dist>2500)&&!(mode==='fly'&&flying&&(Math.abs(flying.x)>HALF+200||Math.abs(flying.z)>HALF+200||flying.y>150)))agents(dt,...(topView()||mode==='home'?[view.x,view.z]:mode==='drive'?[car.x,car.z]:mode==='fly'&&flying?[flying.x,flying.z]:[me.x,me.z]));
-  const t1=performance.now();render(dt);if(warmList.length&&bud.ms<=0&&performance.now()-t0<7){const w0=performance.now();warmList.shift()();bud.ms+=performance.now()-w0}Lab.measured(t1-t0,performance.now()-t1,now);paintMap();stat.frames++;
+  const t1=performance.now(),tq_=gpuBegin();render(dt);gpuEnd(tq_);if(warmList.length&&bud.ms<=0&&performance.now()-t0<7){const w0=performance.now();warmList.shift()();bud.ms+=performance.now()-w0}Lab.measured(t1-t0,performance.now()-t1,now);paintMap();stat.frames++;
   if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly'||mode==='boat')&&(mini+=dt)>.1){mini=0;drawMini();const a=mode==='walk'&&nearest();$('bAct').classList.toggle('hide',!a);if(a)$('bAct').textContent=(kbm?hintFor('walk','use')+' — ':'')+a.label}
-  const k_=govScale();if(scale!==k_){scale=k_;resize()}gov.js+=performance.now()-t0;gov.jsN++;gov.w=Math.max(gov.w,real);if(!chatting&&!warmList.length)govern(real);
+  const k_=govScale();if(scale!==k_){scale=k_;resize()}gov.js+=performance.now()-t0;gov.jsN++;lagTick(now,performance.now()-t0);gov.w=Math.max(gov.w,real);if(!chatting&&!warmList.length)govern(real);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNow();releaseAll();cancelAnimationFrame(raf);raf=0;if(mode!=='build'&&!title&&!paused&&!dress.state)showPause()}else if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}});
 
@@ -9965,7 +9965,26 @@ if(noCard&&!navigator.webdriver)setTimeout(()=>cardNote('Your browser is not usi
 const fpsBox=el('div','',document.body,'hide');fpsBox.id='fpsBox';let fpsN=0,fpsT=performance.now();
 function fpsTick(now){
   fpsBox.classList.toggle('hide',!settings.gfx.fps);fpsN++;
-  if(now-fpsT>500){if(settings.gfx.fps){const G=gov;fpsBox.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS · slowest frame '+Math.round(G.w*1000)+' ms · game code '+(G.js/Math.max(1,G.jsN)).toFixed(1)+' ms\n'+settings.quality+(G.level?' −'+G.level:'')+' · '+canvas.width+'×'+canvas.height+' · '+(stat.tris/1e6).toFixed(1)+'M · '+gpuShort}gov.js=gov.jsN=gov.w=0;fpsN=0;fpsT=now}
+  if(now-fpsT>500){if(settings.gfx.fps){const G=gov;fpsBox.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS · slowest frame '+Math.round(G.w*1000)+' ms · game '+(G.js/Math.max(1,G.jsN)).toFixed(1)+' ms · card '+(gpuMs===null?'?':gpuMs.toFixed(1))+' ms\n'+settings.quality+(G.level?' −'+G.level:'')+' · '+canvas.width+'×'+canvas.height+' · '+(stat.tris/1e6).toFixed(1)+'M · '+gpuShort}gov.js=gov.jsN=gov.w=0;fpsN=0;fpsT=now}
+}
+/* ---------- lag check: what changed, measured on the player's own computer ----------
+   One line a second: frames, the game's own time, the graphics card's time, resolution. When developer mode is switched on the seconds before are
+   compared with the half minute after, and only if it got clearly slower is the player shown the figures. Nothing is sent anywhere. */
+const TQ=gl.getExtension('EXT_disjoint_timer_query_webgl2'),lagRows=[];let gpuQ=null,gpuMs=null,gpuEvery=0,lagAt=null,lagN=0,lagT=performance.now(),lagJs=0;
+function gpuBegin(){if(!TQ||gpuQ||++gpuEvery%45)return false;gpuQ=gl.createQuery();gl.beginQuery(TQ.TIME_ELAPSED_EXT,gpuQ);return true}
+function gpuEnd(started){if(started)gl.endQuery(TQ.TIME_ELAPSED_EXT);else if(gpuQ&&gpuEvery%5===0&&gl.getQueryParameter(gpuQ,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(TQ.GPU_DISJOINT_EXT))gpuMs=gl.getQueryParameter(gpuQ,gl.QUERY_RESULT)/1e6;gl.deleteQuery(gpuQ);gpuQ=null}}
+const strangers=()=>{const o=new Map();for(const e of document.querySelectorAll('html>*:not(head):not(body),iframe,body *'))if(e.localName.includes('-')||e.localName==='iframe'||e.parentElement===document.documentElement)o.set(e.localName,(o.get(e.localName)||0)+1);return[...o].map(([k,n])=>k+(n>1?'×'+n:'')).slice(0,6).join(', ')};
+function lagTick(now,js){
+  lagN++;lagJs+=js;if(now-lagT<1000)return;const r={fps:lagN*1000/(now-lagT),js:lagJs/lagN,gpu:gpuMs,w:canvas.width,h:canvas.height,lv:gov.level,tris:stat.tris/1e6,mode};lagN=lagJs=0;lagT=now;
+  lagRows.push(r);if(lagRows.length>12&&!lagAt)lagRows.shift();
+  if(lagAt&&lagRows.length>=lagAt.n+30){const A=lagAt.before,B=lagRows.slice(-15),what=lagAt.what,had=lagAt.had;lagAt=null;lagRows.splice(0,lagRows.length-12);const a=lagMean(A),b=lagMean(B);if(a.fps>20&&b.fps<a.fps*.8)lagShow(what,a,b,had)}
+}
+const lagMean=L=>{const m=k=>{const v=L.map(r=>r[k]).filter(Number.isFinite).sort((x,y)=>x-y);return v.length?v[v.length>>1]:null};const l=L.at(-1)||{};return{fps:m('fps'),js:m('js'),gpu:m('gpu'),tris:m('tris'),w:l.w,h:l.h,lv:l.lv,mode:l.mode}};
+function lagCheck(what){if(lagRows.length>4)lagAt={what,before:lagRows.slice(-8),n:lagRows.length,had:strangers()}}
+function lagShow(what,a,b,had){
+  const line=(t,r)=>`${t}: ${Math.round(r.fps)} FPS · game ${r.js.toFixed(1)} ms · card ${r.gpu===null?'?':r.gpu.toFixed(1)} ms · ${r.w}×${r.h} −${r.lv} · ${r.tris.toFixed(1)}M · ${r.mode}`,now_=strangers();
+  $('cardNote')?.remove();cardNote('Lag check: slower since '+what,'Please send a photo of this box.');const d=document.createElement('pre');d.id='lagText';d.style.cssText='white-space:pre-wrap;font:600 13px/1.5 monospace;margin:8px 0';
+  d.textContent=[line('Before',a),line('Now',b),gpuShort+' · '+settings.quality+' · '+Math.round(innerWidth)+'×'+Math.round(innerHeight)+' @'+devicePixelRatio,'Added to the page: '+(now_||'nothing')+(now_!==had?' (before: '+(had||'nothing')+')':'')].join('\n');$('cardNote').insertBefore(d,$('cardNote').lastChild)
 }
 function graphicsSettings(p,again){
   const g=settings.gfx,row=l=>{const r=el('div',undefined,p,'line');el('span',l,r);return r},set=(k,v)=>{g[k]=v;saveSettings();gov.stuck=false;gov.start=0;govSet(0);again()};
@@ -11693,7 +11712,7 @@ function leave(){
   btn('Save and leave',r,async()=>{if(await save())go();else confirmScreen('Saving failed','Leaving now will lose your latest changes.','Leave anyway',go,()=>showPause())},true);
 }
 /* shown in Settings only; the changelog and restore guide use the same number */
-const GAME_VERSION='0.10.2';
+const GAME_VERSION='0.10.3';
 function showSettings(back){
   const p=screenBase('Settings',back),again=()=>{const y=p.scrollTop;showSettings(back);p.scrollTop=y};
   const row=label=>{const r=el('div',undefined,p,'line');if(label)el('span',label,r);return r};
@@ -12049,7 +12068,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='06ec924e5c',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='5aa9ee0e3a',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -12813,14 +12832,14 @@ const Dev=(()=>{
       if(!res.ok)return'The server could not check the passcode. Try again later.';
       r=await res.json()}catch(e){return'Could not reach the server. Check your internet.'}
     if(guest())return'Only the host can use Developer Mode.';
-    if(r&&r.ok===true){unlocked=true;fails=0;waitUntil=0;clearInterval(timer);timer=setInterval(tick,400);return''}
+    if(r&&r.ok===true){unlocked=true;fails=0;waitUntil=0;clearInterval(timer);timer=setInterval(tick,400);lagCheck('developer mode');return''}
     if(r&&r.setup)return'Developer Mode has not been set up on the server yet.';
     fails++;const wait=Number(r&&r.wait)||0;
     if(wait>0||fails>=5){fails=0;waitUntil=Date.now()+(wait||60)*1000;return'Incorrect passcode. Too many wrong tries: wait '+Math.ceil(wait||60)+' s.'}
     return'Incorrect passcode. '+Math.min(5-fails,Number(r&&r.left)||5)+' tries left.';
   }
   function tick(){
-    if(!on())return lock();
+    if(!on())return lock();if(!endless&&!unlimited&&!debug){if(!overlay.classList.contains('hide'))overlay.classList.add('hide');return}
     if(endless&&session&&!title){if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of[...(city.av?.planes||[]),...fleet()])p.fuel=tankMax(p)}
     if(unlimited&&session&&!title){money=Math.max(money,1e7);wallet=Math.max(wallet,1e7);for(const g in CFG.goods)city.inv[g]=Math.max(city.inv[g]||0,30);
       if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of city.av?.planes||[])p.fuel=tankMax(p);hud()}
@@ -13056,7 +13075,7 @@ const chatBox=el('div',undefined,document.body,'hide');chatBox.id='chatBox';
 chatBox.innerHTML=`<div id="chatHead"><b>💬 Chat</b><span id="chatDev" class="hide">🛠 DEV</span><button id="chatX" aria-label="Close chat">✕</button></div>
 <div id="chatList" role="log"></div><div id="chatSpawn" class="hide"></div><div id="chatSug"></div>
 <div id="chatRow"><input id="chatIn" type="text" maxlength="80" placeholder="Type a message" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Chat message"><button id="chatSend">Send</button></div>`;
-const chatIn=$('chatIn'),chatOpen=()=>!chatBox.classList.contains('hide');
+const chatIn=$('chatIn'),chatRow=$('chatRow'),chatOpen=()=>!chatBox.classList.contains('hide');
 /* kind: '' someone's message, 'me' mine, 'dev' a private developer line, 'note' a private hint */
 function chatAdd(text,kind=''){
   chatLog.push({text,kind});if(chatLog.length>60)chatLog.shift();
@@ -13070,15 +13089,24 @@ function chatPaint(){
 }
 function openChat(start=''){
   if(title||!session&&!mpGuest())return;releaseAll();clearInput();freeLock();if(typeof mpCloseTray==='function')mpCloseTray();
-  chatBox.classList.remove('hide');$('chatSpawn').classList.add('hide');document.body.classList.add('chatting');chatUnread=0;chatIn.value=start;chatAt=chatPast.length;chatPaint();chatTyped();
+  if(!chatRow.isConnected)chatBox.appendChild(chatRow);chatBox.classList.remove('hide');$('chatSpawn').classList.add('hide');document.body.classList.add('chatting');chatUnread=0;chatIn.value=start;chatAt=chatPast.length;chatPaint();chatTyped();
   /* on a phone the keyboard waits until the box is tapped */
   if(kbm)setTimeout(()=>chatIn.focus(),0);
 }
-function closeChat(){chatIn.value='';chatIn.blur();chatBox.classList.add('hide');$('chatSpawn').classList.add('hide');document.body.classList.remove('chatting');releaseAll();clearInput()}
+function closeChat(){chatIn.value='';chatHid='';chatIn.blur();chatBox.classList.add('hide');$('chatSpawn').classList.add('hide');document.body.classList.remove('chatting');chatRow.remove();releaseAll();clearInput()}
 /* ---------- what was typed ---------- */
 const chatClean=v=>String(v).normalize('NFKC').replace(/[\u0000-\u001f\u007f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,'').trim().slice(0,80);
 /* anything that could be the unlock command, however it was mistyped */
 const looksSecret=s=>/^\W*dev\W*\d/i.test(s);
+/* the digits of the unlock command never stay in the text box: they are kept here and the box holds dots. So nothing on the page looks like a
+   password field, which password managers and extensions would start watching */
+let chatHid='';const DOT='•',hasSecret=s=>looksSecret(s)||/^\W*dev.*•/i.test(s);
+function chatMask(){
+  const m=/^(\W*dev\W*?)([•\d][•\d ]*)$/i.exec(chatIn.value);if(!m){chatHid='';return}
+  let i=0,out='';for(const c of m[2])if(c===DOT)out+=chatHid[i++]||'';else if(c!==' ')out+=c;
+  chatHid=out.slice(0,20);const t=m[1]+DOT.repeat(chatHid.length);if(chatIn.value!==t)chatIn.value=t;
+}
+const chatRaw=()=>{const v=chatIn.value,i=v.indexOf(DOT);return i<0||!chatHid?v:v.slice(0,i)+chatHid};
 /* true when the text is private: it has been dealt with and must not be sent */
 function chatPrivate(raw){
   const s=chatClean(raw);
@@ -13089,7 +13117,7 @@ function chatPrivate(raw){
 }
 function chatRemember(s){if(chatPast[chatPast.length-1]!==s)chatPast.push(s);if(chatPast.length>30)chatPast.shift()}
 function chatSubmit(){
-  const raw=chatIn.value;chatIn.value='';chatTyped();const s=chatClean(raw);if(!s)return;
+  const raw=chatRaw();chatIn.value='';chatHid='';chatTyped();const s=chatClean(raw);if(!s)return;
   if(!chatPrivate(s)){
     chatRemember(s);const p=typeof mp!=='undefined'&&mp&&mpFriend();
     if(p){mpTell({t:'chat',s},p);chatAdd('You: '+s,'me')}else{chatAdd('You: '+s,'me');chatAdd('Nobody else is here. Messages reach a friend when they join your game.','note')}
@@ -13097,9 +13125,9 @@ function chatSubmit(){
   chatAt=chatPast.length;
 }
 function chatTyped(){
-  const v=chatIn.value;chatIn.classList.toggle('secret',looksSecret(v));
+  chatMask();const v=chatIn.value;
   const sug=$('chatSug');sug.textContent='';chatBox.classList.remove('sugging');
-  if(!Dev.on()||!v.startsWith('/')||looksSecret(v))return;
+  if(!Dev.on()||!v.startsWith('/')||hasSecret(v))return;
   for(const c of Dev.complete(v)){const b=btn(c,sug,()=>{chatIn.value=c+' ';chatTyped();chatIn.focus()}),h=Dev.hint(c);b.dataset.sug=c;if(h)el('small',h,b)}
   chatBox.classList.toggle('sugging',!!sug.firstChild);sug.scrollTop=0;
 }
@@ -13128,7 +13156,8 @@ chatIn.addEventListener('keydown',e=>{
 });
 chatIn.addEventListener('keyup',e=>e.stopPropagation());
 /* the button is there whenever you are in a city */
-setInterval(()=>{const show=(!!session||mpGuest())&&!title;chatBtn.classList.toggle('hide',!show);chatBtn.dataset.mode=mode;if(!show&&chatOpen())closeChat();if(chatBtn.classList.contains('dev')!==Dev.on())chatPaint()},250);
+chatRow.remove();
+setInterval(()=>{const show=(!!session||mpGuest())&&!title;chatBtn.classList.toggle('hide',!show);if(chatBtn.dataset.mode!==mode)chatBtn.dataset.mode=mode;if(!show&&chatOpen())closeChat();if(chatBtn.classList.contains('dev')!==Dev.on())chatPaint()},250);
 
 /* ===================== ready-made sandbox cities =====================
    A template is a plan, not a saved file: the same plan builds the same city every time, out of the ordinary
