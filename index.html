@@ -38,6 +38,7 @@ body.dressing #play,body.dressing #hud{visibility:hidden}body.dressing #toast{z-
 @media (orientation:portrait){#dress{flex-direction:column}#dPanel{width:auto;height:55vh}}
 #fPanel{right:max(8px,env(safe-area-inset-right));top:114px;display:grid;grid-template-columns:repeat(3,76px);gap:5px;background:#0d1c2ee0;border-radius:14px;padding:7px;pointer-events:auto;z-index:3}
 #fPanel.hide{display:none}
+#cardNote{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99;max-width:min(440px,86vw);background:#0d1c2ef5;color:#fff;border:2px solid #ffb02e;border-radius:14px;padding:14px 18px;font:500 15px/1.45 system-ui}#fpsBox{white-space:pre;text-align:left}
 #chatBtn{position:fixed;left:max(10px,env(safe-area-inset-left));top:146px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;z-index:30;pointer-events:auto}
 #chatBtn[data-mode="build"],#chatBtn[data-mode="home"]{left:max(78px,calc(env(safe-area-inset-left) + 68px));top:102px}
 #chatBtn.hide,#chatBox.hide,#chatBox .hide{display:none}#chatBtn.dev{outline:3px solid #ffb02e}
@@ -2739,7 +2740,7 @@ $('bAnyway').onclick=()=>$('rotate').classList.add('hide');
 
 let tiltValue=0,tiltSeen=false;
 addEventListener('deviceorientation',e=>{if(e.beta===null)return;tiltSeen=true;const a=(screen.orientation&&screen.orientation.angle)??window.orientation??0;tiltValue=a===90?e.beta:(a===270||a===-90)?-e.beta:e.gamma});
-function setQuality(q){settings.quality=q;applyGraphics();fillPeds();placeParked();store.set(PREFIX+'settings',settings)}
+function setQuality(q){settings.quality=q;gov.stuck=false;gov.start=0;gov.level=0;store.set(PREFIX+'smooth',0);applyGraphics();fillPeds();placeParked();store.set(PREFIX+'settings',settings)}
 function el(tag,text,parent,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;parent&&parent.appendChild(e);return e}
 function btn(text,parent,fn,on){const b=el('button',text,parent,on?'on':'');b.onclick=fn;return b}
 function applyJoy(){document.documentElement.style.setProperty('--j',settings.joy+'px')}
@@ -3002,7 +3003,7 @@ function warmCity(ms=450){
   warmList=L;const end=performance.now()+ms;while(L.length&&performance.now()<end)L.shift()();
 }
 /* ---------- loop: paused or hidden means no work at all ---------- */
-let last=0,tax=0,mini=0,slow=0,raf=0,dirtyFrame=true;
+let last=0,tax=0,mini=0,raf=0,dirtyFrame=true;
 function frame(now){
   raf=requestAnimationFrame(frame);
   if(dress.state==='open'){last=now;dressRender();return}
@@ -3015,14 +3016,11 @@ function frame(now){
   if(settings.time==='cycle')clock=(clock+dt/240)%1;
   tax+=dt;if(tax>5){tax=0;hooks.salary();hud()}
   const t0=performance.now();intUpdate(dt);cityTick(Math.min(real,1));avTick(dt);cityFrame(dt);moodTick(dt);audioTick(dt);camKick(dt);vehiclesFrame(dt);spawnFrame();
-  if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt);else if(mode==='boat')helmKeys(dt);boatFrame(dt);oceanTick(dt);shipsTick(dt);terminalTick();crashTick(dt)}hooks.frame(dt);
+  if(!mapFrozen()){if(mode==='walk'){if(!mpRide)walk(dt)}else if(mode==='drive')drive(dt);else if(mode==='fly')flight(dt);else if(mode==='boat')helmKeys(dt);boatFrame(dt);oceanTick(dt);shipsTick(dt);terminalTick();crashTick(dt);mapFlight(dt)}hooks.frame(dt);
   stepFx(dt);if(!mapFrozen()&&!(topView()&&view.dist>2500)&&!(mode==='fly'&&flying&&(Math.abs(flying.x)>HALF+200||Math.abs(flying.z)>HALF+200||flying.y>150)))agents(dt,...(topView()||mode==='home'?[view.x,view.z]:mode==='drive'?[car.x,car.z]:mode==='fly'&&flying?[flying.x,flying.z]:[me.x,me.z]));
   const t1=performance.now();render(dt);if(warmList.length&&bud.ms<=0&&performance.now()-t0<7){const w0=performance.now();warmList.shift()();bud.ms+=performance.now()-w0}Lab.measured(t1-t0,performance.now()-t1,now);paintMap();stat.frames++;
   if(!wmap&&(mode==='walk'||mode==='drive'||mode==='fly'||mode==='boat')&&(mini+=dt)>.1){mini=0;drawMini();const a=mode==='walk'&&nearest();$('bAct').classList.toggle('hide',!a);if(a)$('bAct').textContent=(kbm?hintFor('walk','use')+' — ':'')+a.label}
-  /* drop or restore resolution to hold a playable frame rate */
-  if(!settings.gfx.autoRes){if(scale!==1){scale=1;resize()}}
-  else if(real<.5&&!chatting){slow+=((real>1/28?1:real<1/50?-.5:0))*real;
-    if(slow>2&&scale>.55){scale-=.15;resize();slow=0}else if(slow<-4&&scale<1){scale=Math.min(1,scale+.15);resize();slow=0}slow=clamp(slow,-5,3)}
+  const k_=govScale();if(scale!==k_){scale=k_;resize()}gov.js+=performance.now()-t0;gov.jsN++;gov.w=Math.max(gov.w,real);if(!chatting&&!warmList.length)govern(real);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNow();releaseAll();cancelAnimationFrame(raf);raf=0;if(mode!=='build'&&!title&&!paused&&!dress.state)showPause()}else if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}});
 
@@ -8577,7 +8575,7 @@ function step(p,dt){
   const ap=apControls(p,vs),wind=weather(),low=clamp(.35+p.y/30,.35,1),gust=wind.spd>5&&p.y>8?Math.sin(fc.air*2.7)*Math.sin(fc.air*1.3)*(wind.spd-5)*.05:0;
   const pad=padY(p.x,p.z);p.y-=pad;const q=airStep(p,ap?{pitch:0,roll:ap.roll,yaw:0}:{pitch:fc.cp,roll:clamp(fc.cr+gust,-1,1),yaw:fc.cy},{gamma:ap?.climb,type:p.type,vs,thr:thr*en.share,thrust:F*thr*en.share,thrustTop,vtop,drag,
     glide:{dead:en.dead,vbg:bestGlide(p),ratio:s.glide.ratio,extra:glideExtra(p),windmill:en.out?glideExtra(p)-s.glide.flap*fc.flapPos-(s.gear?s.glide.gear*fc.gear:0):0},
-    asym:en.asym*thr*(settings.autoRudder||settings.flyAssist==='full'?.1:1),flaps:fc.flapPos,level:ap?'full':settings.flyAssist,roll:s.roll,airborne:fc.air,mass:lf,hook:!!pad&&!!p.hookOut,trim:p.trim||0,limit:maxAltM(p),...(s.fighter?{gmax:FAL.gmax,vmax:FAL.vmax}:{}),adverse:!settings.autoRudder&&settings.flyAssist!=='full'},dt);p.y+=pad;
+    asym:en.asym*thr*(settings.autoRudder||settings.flyAssist==='full'?.1:1),flaps:fc.flapPos,level:ap||wmap?'full':settings.flyAssist,roll:s.roll,airborne:fc.air,mass:lf,hook:!!pad&&!!p.hookOut,trim:p.trim||0,limit:maxAltM(p),...(s.fighter?{gmax:FAL.gmax,vmax:FAL.vmax}:{}),adverse:!settings.autoRudder&&settings.flyAssist!=='full'},dt);p.y+=pad;
   /* the air itself is moving: the wind carries the aircraft, less so close to the ground */
   p.x+=wind.x*low*dt;p.z+=wind.z*low*dt;
   const thin=simOf(p).thin;
@@ -9839,6 +9837,24 @@ const GFX_DEFAULTS={shadows:'auto',post:'auto',view:1,scale:1,cap:'auto',autoRes
 settings.gfx={...GFX_DEFAULTS,...(settings.gfx||{})};
 const SHADOW_CHOICES={off:[0,0],low:[1024,0],medium:[2048,0],high:[2048,2048],ultra:[4096,4096]};
 const gpuName=(()=>{try{const e=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}catch(e){return''}})();
+/* keeps the game smooth: when the frame rate stays low, costly extras go one at a time, least noticeable first. They come back only after a
+   long smooth spell, and a step that proves too much is tried again later and later. What works is remembered for the next visit */
+const GOV={steps:['glow','far','.85','near','.7','view','.55'],size:1.6,settle:1.2};
+const gov={level:clamp(store.get(PREFIX+'smooth')|0,0,7),n:0,t:0,wait:3,good:0,again:40,from:0,start:0,stuck:false,fps:0,js:0,worst:0,jsN:0,w:0};
+const govScale=()=>{let s=1;if(settings.gfx.autoRes)for(const k of GOV.steps.slice(0,gov.level))if(+k)s=+k;return s};
+function govSet(l){gov.level=l;gov.n=gov.t=0;gov.wait=GOV.settle;store.set(PREFIX+'smooth',l);applyGraphics()}
+function govern(real){
+  const G=gov;
+  if(!settings.gfx.autoRes||real>.5||document.hidden)return;if(G.wait>0){G.wait-=real;return}
+  G.n++;G.t+=real;if(G.t<GOV.size)return;const fps=G.n/G.t,goal=Math.min(60,Q.fps||60);G.n=G.t=0;
+  if(fps<goal*.8){G.good=0;if(G.stuck||G.level>=GOV.steps.length)return;
+    if(G.raised){G.again=Math.min(900,G.again*2);G.raised=false}
+    if(!G.start){G.start=fps;G.from=G.level}
+    /* three steps and no better: the picture is not what is slow, so give it back */
+    if(G.level-G.from>=3&&fps<G.start*1.08){G.stuck=true;govSet(G.from);return}
+    govSet(G.level+1)}
+  else{G.start=0;if(fps>goal*.95&&G.level){G.good+=GOV.size;if(G.good>G.again){G.good=0;G.raised=true;govSet(G.level-1)}}else{G.good=0}if(G.raised&&G.good>12)G.raised=false}
+}
 /* a sensible first choice; the player's own choice is never overridden */
 function suggestQuality(){
   if(/swiftshader|llvmpipe|basic render/i.test(gpuName))return'low';
@@ -9851,6 +9867,7 @@ function qualityNow(){
   if(s){q.shadow=s[0];q.shadow2=s[1]}
   if(g.post!=='auto')q.post=g.post==='on'?Math.max(1,q.post||0):0;
   q.draw=Math.round(q.draw*g.view);if(g.cap!=='auto')q.fps=+g.cap;
+  if(g.autoRes)for(const k of GOV.steps.slice(0,gov.level)){if(k==='glow'&&g.post==='auto')q.post=0;if(k==='far'&&g.shadows==='auto')q.shadow2=0;if(k==='near'&&g.shadows==='auto')q.shadow=Math.min(q.shadow,1024);if(k==='view')q.draw=Math.round(q.draw*.7)}
   q.shadow=Math.min(q.shadow,top);q.shadow2=Math.min(q.shadow2||0,top);return q;
 }
 let firstLook=true;
@@ -9940,20 +9957,25 @@ const post={on:false,w:0,h:0,ready:false,bad:false,
   }};
 
 /* ---------- frame rate counter and the settings page ---------- */
+const gpuShort=gpuName.replace(/^ANGLE \([^,]*, ?/,'').replace(/ ?(\(0x|Direct3D|, D3D|OpenGL).*$/,'').slice(0,60)||'unknown card',noCard=/swiftshader|llvmpipe|basic render/i.test(gpuName);
+/* the browser is drawing without the graphics card: nothing in the game can make that fast, so say so once */
+function cardNote(title_,text,run,label){const b=el('div',undefined,document.body);b.id='cardNote';el('b',title_,b);el('div',text,b);const r=el('div',undefined,b,'line');if(run)btn(label,r,run,true);btn('Close',r,()=>b.remove())}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{saveNow()}catch(x){}if(!$('cardNote'))cardNote('The graphics card restarted','Your city is saved. Reload to carry on.',()=>location.reload(),'Reload')});
+if(noCard&&!navigator.webdriver)setTimeout(()=>cardNote('Your browser is not using the graphics card','The game will be slow until it does. In Chrome: Settings → System → turn on “Use graphics acceleration when available”, then Relaunch.'),2500);
 const fpsBox=el('div','',document.body,'hide');fpsBox.id='fpsBox';let fpsN=0,fpsT=performance.now();
 function fpsTick(now){
   fpsBox.classList.toggle('hide',!settings.gfx.fps);fpsN++;
-  if(now-fpsT>500){if(settings.gfx.fps)fpsBox.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS';fpsN=0;fpsT=now}
+  if(now-fpsT>500){if(settings.gfx.fps){const G=gov;fpsBox.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS · slowest frame '+Math.round(G.w*1000)+' ms · game code '+(G.js/Math.max(1,G.jsN)).toFixed(1)+' ms\n'+settings.quality+(G.level?' −'+G.level:'')+' · '+canvas.width+'×'+canvas.height+' · '+(stat.tris/1e6).toFixed(1)+'M · '+gpuShort}gov.js=gov.jsN=gov.w=0;fpsN=0;fpsT=now}
 }
 function graphicsSettings(p,again){
-  const g=settings.gfx,row=l=>{const r=el('div',undefined,p,'line');el('span',l,r);return r},set=(k,v)=>{g[k]=v;saveSettings();applyGraphics();again()};
+  const g=settings.gfx,row=l=>{const r=el('div',undefined,p,'line');el('span',l,r);return r},set=(k,v)=>{g[k]=v;saveSettings();gov.stuck=false;gov.start=0;govSet(0);again()};
   const pick=(label,k,opts)=>{const r=row(label);r.dataset.gfx=k;for(const[v,n]of opts)btn(n,r,()=>set(k,v),g[k]===v)};
   const slide=(label,k,a,b)=>{const r=row(label),i=el('input',undefined,r),o=el('span',Math.round(g[k]*100)+'%',r);i.type='range';i.min=a;i.max=b;i.step=.05;i.value=g[k];i.setAttribute('aria-label',label);i.oninput=()=>{g[k]=+i.value;o.textContent=Math.round(g[k]*100)+'%'};i.onchange=()=>set(k,+i.value)};
   pick('Shadows','shadows',[['auto','Preset'],['off','Off'],['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra']]);
   pick('Soft shading and glow','post',[['auto','Preset'],['on','On'],['off','Off']]);
   slide('View distance','view',.5,2);slide('Render resolution','scale',.5,1.5);slide('Field of view','fov',.8,1.35);
   pick('Frame rate limit','cap',[['auto','Preset'],['30','30'],['60','60'],['120','120'],['0','None']]);
-  pick('Lower resolution when slow','autoRes',[[true,'On'],[false,'Off']]);pick('Show frame rate','fps',[[true,'On'],[false,'Off']]);
+  pick('Lower detail when slow','autoRes',[[true,'On'],[false,'Off']]);pick('Show frame rate','fps',[[true,'On'],[false,'Off']]);
   btn('Reset graphics options',row(''),()=>{settings.gfx={...GFX_DEFAULTS};saveSettings();applyGraphics();again()}).id='gfxReset';
   if(gpuName)el('div','Graphics card: '+gpuName.replace(/^ANGLE \((.*)\)$/,'$1').slice(0,90),p,'note');
 }
@@ -10844,7 +10866,8 @@ function setMarker(id){if(AV.islands.some(d=>d.id===id))av().dest=id;fc.dest=id;
 let wmap=null,mapDest=null;
 const topView=()=>mode==='build'||!!wmap;
 /* with friends connected the world keeps running while you look at the map */
-const mapFrozen=()=>!!wmap&&!(typeof mp!=='undefined'&&mp&&mp.peers.size);
+/* walking, driving and boating wait while the map is open, unless someone is playing with you. Flying carries on */
+const mapFrozen=()=>!!wmap&&mode!=='fly'&&!(typeof mp!=='undefined'&&mp&&mp.peers.size);
 /* outer: take in the outer banks as well */
 let mapOuter=false;
 function worldBox(outer=true){
@@ -10881,7 +10904,19 @@ function closeMap(){
   releaseAll();clearInput();pts.clear();tap=null;glide.x=glide.z=0;
   Object.assign(view,wmap.view);wmap=null;document.body.classList.remove('wmap');paintMap();
 }
-function recentre(){const o=mapSubject();if(!o)return;view.x=o.x;view.z=o.z;view.dist=Math.min(view.dist,wmap&&mode!=='fly'&&mode!=='boat'?700:4200);glide.x=glide.z=0}
+/* flying with the map open: the aircraft holds itself level, the map goes along with it until you drag, and it closes by itself when you are needed */
+function mapFlight(dt){
+  if(!wmap||mode!=='fly'||!flying)return;const p=flying,W=wmap,air=!planeAt(p);W.t=(W.t||0)+dt;
+  if(W.px!==undefined&&view.x===W.vx&&view.z===W.vz){view.x+=p.x-W.px;view.z+=p.z-W.pz;clampView()}else if(W.px!==undefined)W.vx=NaN;
+  W.px=p.x;W.pz=p.z;if(W.vx===W.vx){W.vx=view.x;W.vz=view.z}
+  if(impact||dying||p.wreck){closeMap();return}if(W.t<4)return;let why='';
+  if(air){const vy=W.y===undefined?0:(p.y-W.y)/dt,s=Math.sin(p.h)*p.v,c=Math.cos(p.h)*p.v;
+    if(fc.stall||fc.thin)why='Stall';else if(!fc.on&&p.y<250)why='Engine off and low';else if(vy<-.5&&p.y/-vy<10)why='Getting low';
+    else for(let t=1;t<9&&!why;t++){const x=p.x+s*t,z=p.z+c*t,y=p.y+vy*t;if(isleHeightAt(x,z)>y-15||y<160&&planeHit(x,z,Math.max(0,y),8))why='Something ahead'}}
+  else if(p.v>8)why='Still rolling';
+  W.y=p.y;if(why){closeMap();toast('⚠️ '+why+': map closed');sfx('land')}
+}
+function recentre(){const o=mapSubject();if(!o)return;view.x=o.x;view.z=o.z;view.dist=Math.min(view.dist,wmap&&mode!=='fly'&&mode!=='boat'?700:4200);glide.x=glide.z=0;if(wmap){wmap.vx=view.x;wmap.vz=view.z;wmap.px=o.x;wmap.pz=o.z}}
 
 /* ---------- destinations ---------- */
 function places(){
@@ -10962,7 +10997,7 @@ function paintMap(){
   glideMap(cam,wmap);placeCache.clear();for(const q of list)placeCache.set(q.id,q);rangeMap(cam);mq('#mapRange').classList.toggle('on',settings.rangeRing);mq('#mapRoutePlan').classList.toggle('hide',!d||mpv||!/^(dock|ship):/.test(d.q.id));mq('#mapPort').classList.toggle('hide',!d||!d.q.id.startsWith('dock:'));
   mq('#mapResume').classList.toggle('hide',!wmap);mq('#mapCity').classList.toggle('hide',!wmap||mode==='fly');mq('#mapFit').classList.toggle('hide',!wmap);
   mq('#mapCentre').classList.toggle('hide',!o);
-  if(wmap){mq('#mapResume').textContent='▶ Resume '+(mode==='fly'?'flight':mode==='boat'?'boating':mode==='drive'?'driving':'walking');mq('#mapCentre').textContent=mode==='fly'?'◎ My aircraft':mode==='boat'?'◎ My boat':'◎ Recentre'}
+  if(wmap){mq('#mapResume').textContent=(mode==='fly'?'✕ Back to ':'▶ Resume ')+(mode==='fly'?'flight':mode==='boat'?'boating':mode==='drive'?'driving':'walking');mq('#mapCentre').textContent=mode==='fly'?'◎ My aircraft':mode==='boat'?'◎ My boat':'◎ Recentre'}
   else mq('#mapCentre').textContent='◎ My aircraft';
 }
 
@@ -11658,7 +11693,7 @@ function leave(){
   btn('Save and leave',r,async()=>{if(await save())go();else confirmScreen('Saving failed','Leaving now will lose your latest changes.','Leave anyway',go,()=>showPause())},true);
 }
 /* shown in Settings only; the changelog and restore guide use the same number */
-const GAME_VERSION='0.10.1';
+const GAME_VERSION='0.10.2';
 function showSettings(back){
   const p=screenBase('Settings',back),again=()=>{const y=p.scrollTop;showSettings(back);p.scrollTop=y};
   const row=label=>{const r=el('div',undefined,p,'line');if(label)el('span',label,r);return r};
@@ -12014,7 +12049,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='a8257116d4',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='06ec924e5c',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -12797,11 +12832,15 @@ const Dev=(()=>{
   /* where you can go: the city, the airport, the islands and a connected friend */
   const spots=()=>places().map(q=>({key:q.id.startsWith('mp:')?'friend':q.id==='home'?(q.rw?'airport':'city'):q.id,name:q.id.startsWith('mp:')?q.name:q.id==='home'&&!q.rw?'🏙 Your city':q.name.replace('🔒 ',''),x:q.x,z:q.z}))
     .concat(portOpen()?[{key:'city',name:'🏙 City centre',x:wx(OFF+4),z:wx(MID)}]:[]);
+  const PLACE_WORDS={horizon:/^(ac|cv|carrier|aircraftcarrier|boat|ship|cvhor+i[sz]on|hor+i[sz]on)$/,sentinel:/^(fort|base|fs|fortsentinel|sentinel|army|military)$/};
   function teleport(key){
+    const word=key.replace(/^mil:/,'').replace(/[^a-z0-9]/g,'');for(const k in PLACE_WORDS)if(PLACE_WORDS[k].test(word))key='mil:'+k;
     const q=spots().find(s=>s.key===key||s.name.toLowerCase().includes(key));if(!q)return'No such place';
     if(mode==='fly'&&flying&&(!planeAt(flying)||flying.v>2))return'Land first';
     if(mode!=='walk'){if(mode==='home')exitEditor();if(mode==='drive')car.vf=car.vl=0;if(mode==='fly')exitPlane();setMode('walk')}
     if(mode!=='walk')return'Stop and get out first';
+    /* a ship is a deck, not a spot in the sea */
+    if(key==='mil:horizon'){const f=milFrames().ship;for(const[a,b]of[[-3,-40],[4,-60],[12,-30],[0,10],[14,20],[-3,70]]){const s=f.at(a,b);if(deckSolid(s.x,s.z,.5)||hitsPlane(s.x,s.z,1))continue;me.pose=0;Object.assign(me,{x:s.x,z:s.z,y:0,vy:0,vx:0,vz:0,base:MIL.ship.deck,h:f.r});swim.on=false;look.yaw=f.r;camSm.on=false;fadeNow();return''}return'No clear space on the deck'}
     for(let r=0;r<200;r+=3)for(let k=0;k<12;k++){const a=k*.524,x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r;
       if(onLandAt(x,z)&&!solid(x,z,.4)&&!hitsVehicle(x,z,.4)){me.pose=0;Object.assign(me,{x,z,y:0,vy:0,base:0});camSm.on=false;fadeNow();return''}}
     return'No clear ground there';
@@ -12817,18 +12856,39 @@ const Dev=(()=>{
     for(const[x,z]of[[d.stand,14],[d.stand+14,14],[d.stand,0],[d.stand+28,14],[-d.stand,14],[d.stand,-24],[0,-24],[30,-24]]){const s=f.at(x,z,Math.PI);
       if(!planeHit(s.x,s.z,.2,5.6)&&[[0,0],[0,4.5],[0,-4.5],[4.2,-1.5],[-4.2,-1.5]].every(([a,b])=>!solid(s.x+a,s.z+b,.4)&&onLandAt(s.x+a,s.z+b)))return s}
     return null}
-  function spawnPlane(type){
+  /* open, level ground (or carrier deck) close to you, big enough to taxi away from; null if there is none */
+  function besideMe(type,but){
+    if(mode!=='walk')return null;const deck=me.base>8&&onDeck(me.x,me.z),y=deck?MIL.ship.deck:0;if(!deck&&(Math.abs(me.base||0)>.3||!onLandAt(me.x,me.z)))return null;
+    const wide=AV.planes[type].dev?6:7.5,long=AV.planes[type].dev?7:6.5,others=av().planes.filter(p=>p!==but);
+    for(let r=9;r<46;r+=3)for(let k=0;k<16;k++){const a=look.yaw+(k%2?-1:1)*Math.ceil(k/2)*.393,x=me.x+Math.sin(a)*r,z=me.z+Math.cos(a)*r,h=deck?milFrames().ship.r:look.yaw;
+      if(others.some(p=>Math.hypot(p.x-x,p.z-z)<wide*2)||vehicles(null).some(o=>o!==but&&Math.hypot(o.x-x,o.z-z)<wide+3))continue;let ok=true;
+      for(let i=-1;i<=1&&ok;i+=.5)for(let j=-1;j<=1&&ok;j+=.5){const u=i*wide,v=j*long,X=x+Math.cos(h)*u+Math.sin(h)*v,Z=z-Math.sin(h)*u+Math.cos(h)*v;
+        if(deck?!onDeck(X,Z)||deckSolid(X,Z,.6):!onLandAt(X,Z)||onDeck(X,Z)||solid(X,Z,.5)||planeHit(X,Z,.2,.8)||Math.abs(isleHeightAt(X,Z))>.3||['road','bridge'].includes(at(tileOf(X),tileOf(Z))))ok=false}
+      if(ok)return{x,z,h,y}}
+    return null;
+  }
+  /* one you already own comes back to you, mended and full, whatever happened to it */
+  function bringPlane(p){
+    if(flying===p)return'You are flying it';if(impact?.p===p||dying)return'Wait for the crash to finish';
+    const s=besideMe(p.type,p),home_=!s&&portOpen()&&(AV.planes[p.type].dev?jetSpot(p.type):standSpot(p.type)),q=s||home_;if(!q)return'No clear space for it here: step into the open';
+    if(pult.p===p)pult.p=null;if(trap.p===p)trap.p=null;delete p.wreck;delete p.svc;delete p.moor;
+    Object.assign(p,{x:q.x,z:q.z,h:q.h,y:q.y||0,v:0,g:0,th:0,ph:0,park:false,trim:0,gearUp:false,flaps:0,hookOut:false,cond:100,cause:'',fuel:tankMax(p)});if(p.hook)p.hook.cond=100;
+    av().active=av().planes.indexOf(p);changed();brought=s?'repaired and beside you.':'repaired and waiting at your airport.';return'';
+  }
+  let brought='';
+  function spawnPlane(type){brought='';
     if(!Object.prototype.hasOwnProperty.call(AV.planes,type))return'Planes: '+Object.keys(AV.planes).join(', ');
-    if(!portOpen())return'Build an airport first';if(ownPlane(type))return'You already have that one';
-    const s=AV.planes[type].dev?jetSpot(type):standSpot(type);if(!s)return'No clear space at your airport for it';av().planes.push({type,...(AV.planes[type].dev?{dev:true}:{}),up:{tank:0,engine:0,eff:0,cargo:0,avio:0},paint:AV.planes[type].paint,x:s.x,z:s.z,h:s.h,y:0,v:0,g:0,th:0,ph:0,fuel:AV.planes[type].fuel,cond:100,cause:'',cargo:{}});
+    if(city.av&&ownPlane(type))return bringPlane(ownPlane(type));if(!portOpen())return'Build an airport first';
+    const s=besideMe(type)||(AV.planes[type].dev?jetSpot(type):standSpot(type));if(!s)return'No clear space at your airport for it';av().planes.push({type,...(AV.planes[type].dev?{dev:true}:{}),up:{tank:0,engine:0,eff:0,cargo:0,avio:0},paint:AV.planes[type].paint,x:s.x,z:s.z,h:s.h,y:s.y||0,v:0,g:0,th:0,ph:0,fuel:AV.planes[type].fuel,cond:100,cause:'',cargo:{}});
     changed();return'';
   }
   /* a boat goes in open water near you, or at a free berth; never into a dock, ship or shallow */
   function spawnBoat(type){
-    if(ownBoat(type))return'You already have that one';const b=newBoat(type,{dev:true}),near=mode==='walk'?me:mode==='boat'&&sailing?sailing:null;let s=null;
+    const mine=ownBoat(type);if(mine&&mine===sailing)return'You are at the helm';const b=mine||newBoat(type,{dev:true}),near=mode==='walk'?me:mode==='boat'&&sailing?sailing:null;let s=null;
     if(near&&(Math.abs(near.x)>HALF+180||Math.abs(near.z)>HALF+180))for(let r=8;r<60&&!s;r+=4)for(let k=0;k<16&&!s;k++){const x=near.x+Math.sin(k*.393)*r,z=near.z+Math.cos(k*.393)*r;for(const h of[k*.393,k*.393+1.571])if(!s&&waterDepth(x,z)>1.4&&!hullHit(b,x,z,h))s={x,z,h}}
     if(!s&&marinaOpen())s=freeBerth(dockById('home'),b,['slip','fuel','cargo']);if(!s)return'Stand by deep water, or build a marina first';
-    Object.assign(b,{x:s.x,z:s.z,h:s.h});if(s.b)b.moor={d:'home',b:s.b.id};const L=boatMeta().list;L.push(b);city.boats.active=L.length-1;changed();return'';
+    if(mine){delete mine.wreck;delete mine.svc;delete mine.moor;Object.assign(mine,{cond:100,v:0,vl:0,r:0,out:false,fuel:tankMax(mine)})}
+    Object.assign(b,{x:s.x,z:s.z,h:s.h});if(s.b)b.moor={d:'home',b:s.b.id};const L=boatMeta().list;if(!mine)L.push(b);else brought='repaired and back.';city.boats.active=L.indexOf(b);changed();return'';
   }
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const CAR_CAT={hatch:'Cars',sedan:'Cars',lux:'Cars',pickup:'Trucks',ppickup:'Trucks',suv:'SUVs',sport:'Sports cars',super:'Sports cars',muscle:'Classic cars'};
@@ -12892,7 +12952,7 @@ const Dev=(()=>{
     maxlevel:['highest level',()=>CMDS.xp[1](Math.max(0,CFG.levels[CFG.levels.length-1]-city.xp)||1)],
     unlimited:['on / off',a=>{unlimited=a!=='off';return''}],
     finish:['finish building work',()=>{const now=Date.now();for(const r of Object.values(city.b)){if(r.site?.end)r.site.end=now;for(const j of r.q||[])j.end=now}if(city.av?.port?.end>now)city.av.port.end=now;cityChanged();changed();return''}],
-    tp:['city, airport, friend or an island',a=>teleport(String(a||'city').toLowerCase())],
+    tp:['city, airport, ac (carrier), fort, friend, island',(a,b)=>teleport([a||'city',b].filter(Boolean).join(' ').toLowerCase())],
     car:['spawn a car',a=>spawnCar(a)],
     plane:['spawn an aircraft',a=>spawnPlane(a)],
     spawn:['choose, or name it',(a,b)=>spawn(a,b),()=>'Spawned'],
@@ -12931,6 +12991,7 @@ const Dev=(()=>{
     if(parts.length<2)/* the most used first */
     {const top=['fuel','nodamage','spawn','money','cash','tp'],rank=k=>(top.indexOf(k)+1)||99;return Object.keys(CMDS).filter(k=>('/'+k).startsWith(parts[0])).sort((a,b)=>rank(a)-rank(b)).map(k=>'/'+k)}
     if(parts[0]==='/spawn')return Object.keys(CFG.cars).concat(Object.keys(AV.planes),['boat','speedboat','viper38','hauler32','titan50','coastal24']).filter(k=>k.startsWith(parts[1])).map(k=>'/spawn '+k);
+    if(parts[0]==='/tp')return['ac','airport','city','fort','friend',...AV.islands.map(d=>d.id)].filter(k=>k.startsWith(parts[1])).map(k=>'/tp '+k);
     if(/^\/(militaryclearance|mc|militarydefense|carrierqualification|militarycontracts)$/.test(parts[0]))return['on','off',...(/clearance/.test(parts[0])?['status']:[])].filter(k=>k.startsWith(parts[1])).map(k=>parts[0]+' '+k);
     return[];
   }
@@ -12942,7 +13003,7 @@ const Dev=(()=>{
     if(!c){say('Unknown command. Try /help');return true}
     if(!session||title){say('Open a city first');return true}
     let out;try{out=c[1](arg,arg2)}catch(e){out='That did not work'}
-    say(out||(DONE[name]?DONE[name](arg):c[2]?c[2](arg):name==='spawn'||name==='plane'||name==='car'?AV.planes[findKey(AV.planes,arg==='aircraft'?arg2:arg)]?.dev?'Falcon-17 successfully spawned.':'Spawned '+(arg==='aircraft'||arg==='car'?arg2:arg)+'.':'Done.'));return true;
+    say(out||(brought&&/^(spawn|plane)$/.test(name)?'Your '+(arg==='aircraft'||arg==='boat'?arg2:arg)+' is '+brought:DONE[name]?DONE[name](arg):c[2]?c[2](arg):name==='spawn'||name==='plane'||name==='car'?AV.planes[findKey(AV.planes,arg==='aircraft'?arg2:arg)]?.dev?'Falcon-17 successfully spawned.':'Spawned '+(arg==='aircraft'||arg==='car'?arg2:arg)+'.':'Done.'));return true;
   }
   /* what a command does, for the list that pops up as you type */
   const hint=t=>{const k=String(t).slice(1);return on()&&!k.includes(' ')&&own(CMDS,k)?CMDS[k][0]:''};
@@ -16477,7 +16538,7 @@ let milT=0,milSay=0;
 function milTick(dt){
   if(title||!city||paused){milBanner.classList.add('hide');radioUI.classList.add('hide');radioBtn.classList.add('hide');ballUI.classList.add('hide');$('hookBtn').classList.add('hide');catBtn.classList.add('hide');return}
   if(MILX.city!==city){milReset();MILX.city=city;training=null;mayday=null;trap.p=null;watch_.stage=0;watch_.id=null;radioLines.length=0}
-  const p=mode==='fly'?flying:mode==='boat'?sailing:null;hookTick(dt);trainTick(dt);ballTick(p);catTick(p);if(!avOpen()&&!wmap)zoneTick(p&&(training?.p===p||introFor(p)&&zoneOf(p)?.id==='horizon')?null:p,dt);else milBanner.classList.add('hide');
+  const p=mode==='fly'?flying:mode==='boat'?sailing:null;hookTick(dt);trainTick(dt);ballTick(p);catTick(p);if(!avOpen()&&(!wmap||mode==='fly'))zoneTick(p&&(training?.p===p||introFor(p)&&zoneOf(p)?.id==='horizon')?null:p,dt);else milBanner.classList.add('hide');
   if((milT+=dt)<.4)return;milT=0;paintRadio();const n=radioNear(p);radioBtn.classList.toggle('hide',!n||avOpen()||!!wmap);
   if(p?.job?.mil)milDeliver(p);if(mayday&&(!maydayOn()||mayday.p.wreck))mayday=null;
   if(n&&n.id!==milSay&&n.d<14000){milSay=n.id;const z=zoneOf(p);if(!z&&!training)radioSay('Sentinel Control',milName(n.id)+' is '+(n.d/1000).toFixed(0)+' km away. '+(milMay(accessFor(n.id,p))||introFor(p)?'You are expected. Call for clearance when ready.':'The area is restricted: stay outside the red line on your chart.'))}else if(!n)milSay=0;
