@@ -411,7 +411,7 @@ body.flying #lab{right:auto;left:10px;top:160px;max-height:calc(100vh - 330px)}
 body:has(#menu:not(.hide)) #lab,body:has(#av:not(.hide)) #lab,body.dressing #lab{display:none}
 #radio{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);max-width:min(620px,70vw);z-index:3;pointer-events:none;font:600 14px/1.35 system-ui;color:#eaf6ff;display:flex;flex-direction:column;gap:4px;align-items:center}#radio.hide,#milWarn.hide,#ball.hide,#hookBtn.hide,#radioBtn.hide{display:none}#radio div{background:#08202fdd;border-left:4px solid #58d68d;border-radius:8px;padding:6px 12px}#radio .warn{border-color:#ffb347}#radio .bad{border-color:#ff4a3a;background:#3a0f12ee}
 #milWarn{position:fixed;left:50%;top:128px;transform:translateX(-50%);z-index:9;pointer-events:none;white-space:pre-line;text-align:center;font:800 16px/1.35 system-ui;color:#fff;background:#a3560fe6;border:2px solid #ffd28a;border-radius:12px;padding:8px 18px;max-width:78vw}#milWarn.bad{background:#a3161be6;border-color:#ff9a90;animation:milblink 1s infinite}@keyframes milblink{50%{background:#5e0c10e6}}
-#radioBtn,#hookBtn,#catBtn{position:fixed;z-index:8;right:14px;width:62px;height:48px;border-radius:12px;font:700 18px/1 system-ui;background:#0d2c44e6;color:#fff;border:1px solid #ffffff40;padding:2px}#radioBtn{top:182px}#hookBtn{top:236px}#catBtn{top:290px}#catBtn.hide{display:none}#hookBtn small,#catBtn small{display:block;font:800 9px/1.2 system-ui;margin-top:3px}#hookBtn.on,#catBtn.on{background:linear-gradient(#ffb457,#e5701c)}#hookBtn.bad{background:#a3161b}
+#radioBtn,#hookBtn,#catBtn{position:fixed;z-index:8;right:14px;width:62px;height:48px;border-radius:12px;font:700 18px/1 system-ui;background:#0d2c44e6;color:#fff;border:1px solid #ffffff40;padding:2px}#radioBtn{top:182px}#hookBtn{top:236px}#catBtn{top:290px}#catBtn.hide{display:none}@media(max-height:560px){#radioBtn,#hookBtn,#catBtn{top:127px!important;height:44px!important}#hookBtn{right:84px!important}#catBtn{right:154px!important}}#hookBtn small,#catBtn small{display:block;font:800 9px/1.2 system-ui;margin-top:3px}#hookBtn.on,#catBtn.on{background:linear-gradient(#ffb457,#e5701c)}#hookBtn.bad{background:#a3161b}
 #ball{position:fixed;left:calc(50% - 250px);top:150px;transform:translateX(-50%);width:130px;height:110px;z-index:7;pointer-events:none;background:#08202f99;border-radius:12px}#ball .bar{position:absolute;left:15px;right:15px;top:44px;height:3px;background:#3df07a}#ball b{position:absolute;left:50%;top:37px;width:17px;height:17px;border-radius:50%;background:#ffb347;transform:translate(-50%,0)}#ball b.off{background:#ff4a3a}#ball u{position:absolute;left:50%;top:14px;margin-left:-1px;width:3px;height:64px;background:#7fc8ff}#ball u.off{background:#ff4a3a}#ball span{position:absolute;left:-30px;right:-30px;bottom:3px;text-align:center;font:800 11px/1 system-ui;color:#fff}
 body.touch #radio{bottom:150px}
 #buildBar{left:50%;top:104px;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(760px,64vw)}#buildBar button{min-width:58px;height:46px;padding:3px 7px;font:800 17px/1 system-ui;background:#0d2c44e6;color:#fff;border:1px solid #ffffff40;border-radius:12px}#buildBar small{display:block;font:700 10px/1.2 system-ui;margin-top:3px}#buildBar button.on{background:linear-gradient(#ffb457,#e5701c)}#buildBar.hide{display:none}body:not(.desktop) #buildBar{top:64px}@media(min-height:560px){body:not(.desktop) #buildBar{top:96px}}body.blueprint #hud::before{content:'';position:fixed;inset:0;border:4px solid #4aa3ffaa;pointer-events:none}canvas.hood{width:132px;height:96px;border-radius:10px;display:block;margin:0 0 6px}
@@ -7626,7 +7626,11 @@ function payOwn(v,why,credit){v=Math.round(v);if(freeSelf())return true;if(walle
 const ownPlane=type=>av().planes.find(p=>p.type===type);
 const actPlane=()=>av().planes[av().active]||av().planes[0]||null;
 const planeOpen=type=>!AV.planes[type].dev&&(freeOpt('planes')||!!mpv||level()>=AV.planes[type].level);
-function standSpot(type){const f=portFrame();return f.at(AV.planes[type].stand,14,Math.PI)}
+function standSpot(type,but){
+  /* its own stand, or the next clear one if another aircraft is standing there */
+  const f=portFrame(),s=AV.planes[type].stand,clear=q=>!av().planes.some(o=>o!==but&&o.type!==type&&!o.svc&&Math.hypot(o.x-q.x,o.z-q.z)<9)&&!planeHit(q.x,q.z,.2,4);
+  for(const[x,z]of[[s,14],[s,0],[s,-12],[s+14,14],[s-14,14],[s+14,0],[s-14,0],[0,14],[0,0],[28,0],[-28,0],[28,-14],[-28,-14]]){const q=f.at(x,z,Math.PI);if(clear(q))return q}
+  return f.at(s,14,Math.PI)}
 function buyPlane(type){
   const d=AV.planes[type];if(!portOpen()||!planeOpen(type)||ownPlane(type))return false;
   if(!payOwn(d.price,'Aircraft')){toast('Not enough personal money');return false}
@@ -8445,7 +8449,7 @@ if(settings.flyAssist!=='mid'&&settings.flyAssist!=='off')settings.flyAssist=set
 const ASSIST_OPTS=[['full','Assisted'],['mid','Intermediate'],['off','Unrestricted']];
 const saveSettings=()=>store.set(PREFIX+'settings',settings);
 /* on the ground, or for a floatplane at sea, on the water */
-const planeAt=p=>p.y<=(specA(p).floats&&!onLandAt(p.x,p.z)?SEA_Y:padY(p.x,p.z))+.01;
+const planeAt=p=>!!p.wreck&&impact?.p!==p||p.y<=(onLandAt(p.x,p.z)||onDeck(p.x,p.z)?padY(p.x,p.z):SEA_Y)+.01;
 const stallSpeed=p=>specA(p).vs*(1-.07*fc.flapPos)*Math.sqrt(loadFactor(p));
 function planeHit(x,z,y,r){
   if(y<1.4&&(Math.abs(x)>HALF||Math.abs(z)>HALF)&&dockHit(x,z,Math.min(r,1.2)))return true;
@@ -8504,14 +8508,19 @@ function board(p){
   look.yaw=0;look.pitch=.18;look.idle=9;camF=null;setMode('fly');paintFly();
   toast(planeAt(p)?'Press Start, then push the throttle up to taxi.':'Back in the cockpit.');
 }
+/* may somebody stand here? Off the town map only real things count, not the map's edge */
+const blocked=(x,z)=>onDeck(x,z)?deckSolid(x,z,.36):footSolid(x,z,.36)||!onLandAt(x,z);
 function exitPlane(){
   const p=flying;if(!p||dying)return;if(impact){toast('Hold on until it stops');return}if(p.wreck?.water){closeAv();swimOut(p);return}if(!planeAt(p)){toast('Land before getting out');return}if(p.v>1.2){toast('Stop the aircraft first');return}
   p.v=0;fc.on=false;fc.thr=0;fc.rpm=0;
   if(p.moor&&stepAshore(p))return;
   if(isFloat(p)&&!onLandAt(p.x,p.z)){swimOut(p);toast('🏊 Swim to the shore or a dock');return}
   for(const[side,fwd]of[[1.6,1.9],[-1.6,1.9],[1.9,-1.9],[-1.9,-1.9],[2.2,2.6],[-2.2,2.6],[3,.3],[-3,.3],[0,-7.5],[0,7]]){const x=p.x-Math.cos(p.h)*side+Math.sin(p.h)*fwd,z=p.z+Math.sin(p.h)*side+Math.cos(p.h)*fwd;
-    if(!solid(x,z,.36)&&planeGap(p,x,z)>.32&&!hitsPlane(x,z,.32)){me.x=x;me.z=z;me.y=me.vy=0;me.base=padY(x,z);me.pose=0;me.h=look.yaw=p.h;setMode('walk');me.base=padY(x,z);return}}
-  toast('No room to open the door');
+    if(!blocked(x,z)&&planeGap(p,x,z)>.32&&!hitsPlane(x,z,.32)){me.x=x;me.z=z;me.y=me.vy=0;me.base=padY(x,z);me.pose=0;me.h=look.yaw=p.h;setMode('walk');me.base=padY(x,z);return}}
+  /* boxed in: the nearest clear spot round about, so you are never shut inside */
+  for(let r=4;r<26;r+=1.5)for(let k=0;k<16;k++){const x=p.x+Math.sin(k*.393)*r,z=p.z+Math.cos(k*.393)*r;if(blocked(x,z)||planeGap(p,x,z)<.32||hitsPlane(x,z,.32)||onDeck(x,z)!==onDeck(p.x,p.z))continue;
+    me.x=x;me.z=z;me.y=me.vy=0;me.pose=0;me.h=look.yaw=p.h;setMode('walk');me.base=padY(x,z);return}
+  if(!onLandAt(p.x,p.z)||p.wreck){swimOut(p);return}toast('No room to open the door');
 }
 /* ---------- the physics, stable at any frame rate ---------- */
 function flight(dt){
@@ -8561,6 +8570,8 @@ function step(p,dt){
       if(padY(p.x,p.z)&&!onDeck(nx,nz)){p.x=nx;p.z=nz;p.g=Math.min(.02,p.th*.3);fc.air=0;return} /* off the end of the deck: flying, or falling */
       if(!onLandAt(nx,nz)){if(!floats)return crash(p,'Rolled into the sea');p.y=-1.4}
       else if(floats){if(wet&&fc.gear<.5){p.v=0;if(fc.warned<=0){fc.warned=3;toast('⚠️ Gear down for land: put the wheels down to run up the beach')}return}p.y=padY(nx,nz)}
+      /* too steep to roll up */
+      if(Math.max(isleHeightAt(nx,nz),isleHeightAt(nx+fx*.6,nz+fz*.6))>.45&&!onDeck(nx,nz)&&isleHeightAt(nx,nz)>=isleHeightAt(p.x,p.z)){if(p.v>22)return crash(p,'Ran into the hillside');if(p.v>5)hurt(p,(p.v-5)*2,'Ran onto rough ground');if(fc.warned<=0){fc.warned=3;toast('⚠️ Too steep: turn round, or hold the brake with no power to roll back')}p.v=0;return}
       if(planeHit(nx+fx,nz+fz,.2+padY(nx,nz),1.6)||wingHit(p,nx,nz)&&!wingHit(p,p.x,p.z)||vehicles(null).some(o=>Math.hypot(o.x-nx,o.z-nz)<3.4)){
         if(p.v>22)return crash(p,'Collision on the ground');
         if(p.v>5){const d=hurt(p,(p.v-5)*3,'Taxi collision');if(d)toast('💥 Collision: -'+d+'% condition');sfx('land')}p.v=0;return}
@@ -9529,11 +9540,23 @@ function crashMeasure(p,cause){
 }
 let impact=null; /* the crash being played out */
 let camShake=0;
+/* what a wreck comes to rest on: the ship's deck, a hillside, flat ground or the sea */
+const restY=(x,z)=>onDeck(x,z)?MIL.ship.deck:onLandAt(x,z)?Math.max(0,isleHeightAt(x,z)):SEA_Y;
+/* an aircraft set back on its wheels: where it is if that is level, clear ground, otherwise on its stand at home */
+function putRight(p){
+  const afloat=isFloat(p)&&!onLandAt(p.x,p.z)&&!onDeck(p.x,p.z),here=afloat||onDeck(p.x,p.z)&&!deckSolid(p.x,p.z,2.5)||onLandAt(p.x,p.z)&&isleHeightAt(p.x,p.z)<.4&&!onDeck(p.x,p.z)&&!planeHit(p.x,p.z,.2,2.2);
+  if(!here&&portOpen()){const q=standSpot(p.type,p);p.x=q.x;p.z=q.z;p.h=q.h;delete p.moor}
+  delete p.wreck;Object.assign(p,{y:afloat?SEA_Y:padY(p.x,p.z),v:0,g:0,th:0,ph:0,off:[],feather:[],park:false,gearUp:afloat});
+  if(mode==='fly'&&flying===p){fc.on=false;fc.thr=fc.rpm=0;fc.ab=false;fc.gearDown=!afloat;fc.gear=afloat?0:1;fc.flaps=fc.flapPos=0;engReset(p,false);camF=null;look.yaw=0;paintFly()}
+  return here;
+}
+/* after loading: wrecks lie on what is under them, and nothing stands inside the ship */
+function settlePlanes(){if(!city.av?.port)return;for(const p of av().planes){if(p.wreck)p.y=p.wreck.water?SEA_Y:restY(p.x,p.z);else if(onDeck(p.x,p.z)&&p.y<MIL.ship.deck-.5)p.y=MIL.ship.deck}}
 function startCrash(p,cause,hint){
   const m=crashMeasure(p,cause),water=!onLandAt(p.x,p.z),safe=Dev.flags().nodamage||freeOpt('noDmg'),before=p.cond;
   const dmg=safe?0:Math.max(m.dmg,hint||0)+(water?8:0);
   p.cond=safe?before:clamp(Math.min(before-dmg,55),5,100);p.cause=cause;
-  const air=p.y>(water?-1.4:0)+.3,g=p.g||0;
+  const air=p.y>restY(p.x,p.z)+.3,g=p.g||0;
   impact={p,cause,fatal:m.fatal,water,before,t:0,safe,vy:air?p.v*Math.sin(g):0,hv:Math.max(0,p.v*Math.cos(g))*(/building|obstacle/.test(cause)?.15:1),roll:(p.ph||0)>=0?1:-1,
     big:m.fatal||dmg>65,hit:!air,lost:0,job:''};
   fc.on=false;fc.thr=0;fc.rpm=0;fc.x=fc.y=0;fc.kp=fc.kr=fc.kyaw=0;fc.cockpit=false;apOff?.('crash');
@@ -9551,7 +9574,7 @@ function impactBurst(){
 /* the airframe losing its speed: called instead of the flying physics */
 function crashStep(p,dt){
   const I=impact;if(!I||I.p!==p)return;I.t+=dt;
-  const floor=I.water?SEA_Y:padY(p.x,p.z);
+  const floor=I.water?SEA_Y:restY(p.x,p.z);
   if(p.y>floor+.02){I.vy-=9.81*dt;p.y=Math.max(floor,p.y+I.vy*dt);if(p.y<=floor+.02){p.y=floor;impactBurst();I.hv*=I.water?.55:.75}}
   else{if(!I.hit)impactBurst();p.y=floor;I.hv=Math.max(0,I.hv-(I.water?19:paved(p)?9:13)*dt)}
   const nx=p.x+Math.sin(p.h)*I.hv*dt,nz=p.z+Math.cos(p.h)*I.hv*dt;
@@ -9571,14 +9594,15 @@ function cargoDamage(p,frac){
   return{lost,job};
 }
 function crashRest(){
-  const I=impact,p=I.p;impact=null;p.v=0;p.y=I.water?SEA_Y:0;p.off=[];p.feather=[];p.park=true;
+  const I=impact,p=I.p;impact=null;p.v=0;p.y=I.water?SEA_Y:restY(p.x,p.z);p.off=[];p.feather=[];
   const frac=I.safe?0:I.fatal?.6:I.water?.35:p.cond<=35?.2:0,c=cargoDamage(p,frac);I.lost=c.lost;I.job=c.job;
-  if(I.safe&&!I.water)p.wreck=null;
-  if(devPlane(p)&&I.safe)p.wreck=null;
+  if(I.safe&&!putRight(p))toast('🛡️ No damage is on: the aircraft is back at your airport');
+  /* a wreck stays put; an aircraft that came to no harm is ready to go again, wheels down */
+  p.park=!!p.wreck;
   const info=crashSummary(p,I);saveNow();hud();
   if(I.fatal)die({kind:'crash',title:'💥 Fatal crash',lines:info,at:[p.x,p.y,p.z]});
-  else{paintFly();const box=avPanel(I.water?'💦 Ditched':'🛠️ Crash-landed');for(const t of info)note(box,t);
-    note(box,I.water?'You are unhurt. Get out before she goes under, and swim for land.':'You are unhurt. Press Exit to climb out.');act(box,'Continue',closeAv,true,'bCrashOk')}
+  else{paintFly();const box=avPanel(!p.wreck?'🛡️ No damage':I.water?'💦 Ditched':'🛠️ Crash-landed');for(const t of info)note(box,t);
+    note(box,!p.wreck?'No damage is switched on. The aircraft is ready to go again.':I.water?'You are unhurt. Get out before she goes under, and swim for land.':'You are unhurt. Press Exit to climb out.');act(box,'Continue',closeAv,true,'bCrashOk')}
 }
 const placeText=p=>{if(p.boat)return p.moor?'at '+(dockById(p.moor.d)?.name||'a dock'):'in the sea off '+(Math.max(Math.abs(p.x),Math.abs(p.z))<HALF+1500?'your city':islandNear(p.x,p.z).name);if(inPort(p))return'on your airport';if(isSunk(p)||p.wreck?.water)return'in the sea off '+islandNear(p.x,p.z).name;if(onIsland(p.x,p.z))return'on '+islandNear(p.x,p.z).name;
   if(Math.abs(p.x)<=HALF&&Math.abs(p.z)<=HALF)return'in your city';return'on the coast near your city'};
@@ -9667,9 +9691,9 @@ function orderService(p,want,plan){
 /* where recovered aircraft are left: the apron in front of the maintenance hangar */
 function bringHome(p){
   if(p.boat){boatToYard(p);return}
-  const f=portFrame();if(!f)return;const i=Math.max(0,av().planes.indexOf(p)),q=f.at(AV.planes[p.type].stand,14,Math.PI);
+  const f=portFrame();if(!f)return;const i=Math.max(0,av().planes.indexOf(p)),q=standSpot(p.type,p);
   const at_=inPort(p)&&!p.wreck?{x:p.x,z:p.z,h:p.h}:q;
-  if(mode==='walk'&&Math.hypot(me.x-at_.x,me.z-at_.z)<5){me.z+=8}
+  if(mode==='walk'&&Math.hypot(me.x-at_.x,me.z-at_.z)<5){const s=safeSpawn();me.x=s.x;me.z=s.z;me.base=me.y=0}
   Object.assign(p,{x:at_.x,z:at_.z,h:at_.h,y:0,v:0,g:0,th:0,ph:0,park:false,trim:0,gearUp:false});p.wreck=null;
 }
 /* timestamps, so orders carry on while the game is closed */
@@ -11494,7 +11518,7 @@ function restore(state){
   devCars=[];clearFx();car.fx={};closeWardrobe(false);wardOpen.clear();setAvatar(fixAvatar(state.avatar));apply(state);clock=state.clock;car.on=false;car.own=null;lastMode=null;resetAgents();view.x=view.z=0;view.yaw=.7;view.pitch=.85;view.dist=170;
   const p=state.player;first=!!p?.first;carView=p?.carView||0;lights=!!p?.lights;$('bLights').classList.toggle('on',lights);
   if(p?.view)Object.assign(view,p.view);
-  ensureStation();rebuild();loadVehicles(p);
+  ensureStation();rebuild();loadVehicles(p);settlePlanes();
   /* older saves did not record these: someone saved while out exploring had a car out */
   const out=p?.on??(p?.mode==='walk'||p?.mode==='drive');
   if(out)lastMode=p.last||(p.mode==='drive'?'drive':'walk');
@@ -11712,7 +11736,7 @@ function leave(){
   btn('Save and leave',r,async()=>{if(await save())go();else confirmScreen('Saving failed','Leaving now will lose your latest changes.','Leave anyway',go,()=>showPause())},true);
 }
 /* shown in Settings only; the changelog and restore guide use the same number */
-const GAME_VERSION='0.10.3';
+const GAME_VERSION='0.10.4';
 function showSettings(back){
   const p=screenBase('Settings',back),again=()=>{const y=p.scrollTop;showSettings(back);p.scrollTop=y};
   const row=label=>{const r=el('div',undefined,p,'line');if(label)el('span',label,r);return r};
@@ -12068,7 +12092,7 @@ function keyText(t){
    Messages travel through a relay that speaks the Supabase Realtime protocol. Nothing here runs unless someone
    chooses Host or Join. The host's game is the only place the city exists: a visitor receives a picture of it and
    can send back nothing but where they are standing. Everything after the handshake is encrypted end to end. */
-const MP_PROTO=3,MP_BUILD='5aa9ee0e3a',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
+const MP_PROTO=3,MP_BUILD='152fdf70c5',MP_SERVER={"url":"https://emwevryddwbtukbspxga.supabase.co","key":"sb_publishable_RyrJ23dN9j--09-9YeNEug_7y4rYBgh"},MP_MAX=1; /* visitors at once; raise to 3 for four players */
 const MP_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 var mp=null,mpCam=null;
 function mpGuest(){return!!mp&&!mp.host}
@@ -12888,7 +12912,7 @@ const Dev=(()=>{
   }
   /* one you already own comes back to you, mended and full, whatever happened to it */
   function bringPlane(p){
-    if(flying===p)return'You are flying it';if(impact?.p===p||dying)return'Wait for the crash to finish';
+    if(mode==='fly'&&flying===p){if(!p.wreck)return'You are flying it';if(impact||dying)return'Wait for the crash to finish';closeAv();const here=putRight(p);p.cond=100;p.cause='';p.fuel=tankMax(p);changed();brought=here?'repaired where it stands.':'repaired, and you are back at your airport.';return''}if(training)return'Finish the carrier practice first';if(impact?.p===p||dying)return'Wait for the crash to finish';
     const s=besideMe(p.type,p),home_=!s&&portOpen()&&(AV.planes[p.type].dev?jetSpot(p.type):standSpot(p.type)),q=s||home_;if(!q)return'No clear space for it here: step into the open';
     if(pult.p===p)pult.p=null;if(trap.p===p)trap.p=null;delete p.wreck;delete p.svc;delete p.moor;
     Object.assign(p,{x:q.x,z:q.z,h:q.h,y:q.y||0,v:0,g:0,th:0,ph:0,park:false,trim:0,gearUp:false,flaps:0,hookOut:false,cond:100,cause:'',fuel:tankMax(p)});if(p.hook)p.hook.cond=100;
@@ -12942,7 +12966,10 @@ const Dev=(()=>{
   }
   function unlockAll(){if(!sandbox)addXp(Math.max(1,CFG.levels[CFG.levels.length-1]-city.xp));city.land=city.land.map(()=>true);cityChanged();changed();return''}
   function refuel(){for(const c of allCars())c.fuel=tankOf(c);if(car.own){car.own.fuel=tankOf(car.own);car.power=1}for(const p of[...(city.av?.planes||[]),...fleet()])p.fuel=tankMax(p);changed();return''}
-  function repair_(){for(const p of[...(city.av?.planes||[]),...fleet().filter(b=>!b.wreck)]){p.cond=100;p.cause=''}changed();return''}
+  function repair_(){
+    if(impact||dying)return'Wait for the crash to finish';
+    for(const p of city.av?.planes||[]){if(p.svc&&p.svc.stage!=='ready'||p.wreck)putRight(p);delete p.svc;p.cond=100;p.cause='';if(p.hook)p.hook.cond=100}
+    for(const b of fleet()){if(b.wreck&&marinaOpen()&&b!==sailing)bringHome(b);if(!b.wreck){b.cond=100;b.cause=''}}changed();return''}
   const WEATHER={clear:{sky:0,spd:0,dir:0},cloudy:{sky:1,spd:4,dir:1},rain:{sky:2,spd:7,dir:2},storm:{sky:3,spd:11,dir:2.5}};
   function setWeather(a){if(a==='auto'){WX_FORCE=null;return''}if(!own(WEATHER,a))return'clear, cloudy, rain, storm or auto';WX_FORCE={...WEATHER[a]};return''}
   /* a camera that leaves you standing where you are */
